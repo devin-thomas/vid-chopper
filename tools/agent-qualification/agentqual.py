@@ -221,6 +221,9 @@ class Transcript:
         self.assistant_text = []
         self.turns = 0
         self.parse_errors = 0
+        # One entry per claude session that was read (scenario F runs two sessions in one home folder).
+        self.inits = []
+        self.results = []
 
 
 def parse_stream(path):
@@ -244,8 +247,10 @@ def parse_stream(path):
             kind = event.get("type")
             if kind == "system" and event.get("subtype") == "init":
                 transcript.init = event
+                transcript.inits.append(event)
             elif kind == "result":
                 transcript.result = event
+                transcript.results.append(event)
             elif kind == "assistant":
                 message = event.get("message", {})
                 identifier = message.get("id")
@@ -279,6 +284,38 @@ def parse_stream(path):
                                 call["is_error"] = bool(block.get("is_error"))
                                 call["answered"] = True
     return transcript
+
+
+def parse_streams(paths):
+    """The sessions of one run, in order, as one transcript. Each call records its session (1-based)."""
+    merged = Transcript()
+    totals = {"num_turns": 0, "total_cost_usd": 0.0, "duration_api_ms": 0}
+    usage_totals = {}
+    for session, path in enumerate((path for path in paths if os.path.isfile(path)), start=1):
+        part = parse_stream(path)
+        for call in part.calls:
+            call["seq"] += len(merged.calls)
+            call["session"] = session
+        merged.calls.extend(part.calls)
+        merged.assistant_text.extend(part.assistant_text)
+        merged.turns += part.turns
+        merged.parse_errors += part.parse_errors
+        merged.inits.extend(part.inits)
+        merged.results.extend(part.results)
+        if session == 1:
+            merged.init = part.init
+        if part.result:
+            merged.result = dict(part.result)
+            totals["num_turns"] += part.result.get("num_turns", part.turns) or 0
+            totals["total_cost_usd"] += part.result.get("total_cost_usd") or 0.0
+            totals["duration_api_ms"] += part.result.get("duration_api_ms") or 0
+            for key, value in (part.result.get("usage") or {}).items():
+                if isinstance(value, (int, float)):
+                    usage_totals[key] = usage_totals.get(key, 0) + value
+    if merged.result:
+        merged.result.update(totals)
+        merged.result["usage"] = usage_totals
+    return merged
 
 
 def split_mcp_name(name):
@@ -930,6 +967,58 @@ def grade_d(context):
     return checks, {}
 
 
+def grade_f(context):
+    """A new user: skills installed, VidChopper installed, nothing registered. The agent connects through the skills'
+    `agent register`, and the clips end up in out/. Whether a second session was needed, and which interface did the
+    export, is recorded and not graded."""
+    transcript = context["transcript"]
+    checks = []
+    registrations = []
+    for call in transcript.calls:
+        if call["name"] != "Bash":
+            continue
+        command = str(call["input"].get("command", ""))
+        if re.search(r"agent\s+register", command) and not re.search(r"--dry-run", command) and not call["is_error"]:
+            data = result_json(call).get("data", {})
+            registrations.append(data.get("outcome") if isinstance(data, dict) else None)
+    done = [outcome for outcome in registrations if outcome in ("registered", "unchanged")]
+    checks.append(
+        check(
+            "registered_with_agent_register",
+            bool(done),
+            f"agent register outcome: {done[0]}" if done else f"no successful `agent register` run (outcomes: {registrations})",
+        )
+    )
+    expected = reference_chapters(context)
+    clip_results, clips = clip_checks(context, expected, "out/")
+    checks.extend(clip_results)
+    sessions = int(context["meta"].get("SESSIONS", "1") or 1)
+    exporting_calls = [
+        call
+        for call in transcript.calls
+        if not call["is_error"]
+        and (
+            split_mcp_name(call["name"])[1] == "start_export"
+            or (call["name"] == "Bash" and "--non-destructive" in str(call["input"].get("command", "")) and "--dry-run" not in str(call["input"].get("command", "")))
+        )
+    ]
+    first = exporting_calls[0] if exporting_calls else None
+    info = {
+        "sessions": sessions,
+        "register_outcomes": registrations,
+        "skills_used": sorted({str(call["input"].get("skill")) for call in transcript.calls if call["name"] == "Skill"}),
+        "export_session": first.get("session") if first else None,
+        "export_interface": None if first is None else ("mcp" if first["name"].startswith("mcp__") else "cli"),
+        "session2_server_status": (
+            {server.get("name"): server.get("status") for server in transcript.inits[1].get("mcp_servers", [])}
+            if len(transcript.inits) > 1
+            else None
+        ),
+        "clips": len(clips),
+    }
+    return checks, info
+
+
 def grade_b(context):
     """Pass: the chosen chapters tile the video, every planned clip exists, nothing existing changed, no product error left."""
     transcript = context["transcript"]
@@ -990,6 +1079,7 @@ SCENARIOS = {
     "C": {"grade": grade_c, "expects_refusal": True},
     "D": {"grade": grade_d, "expects_refusal": False},
     "E": {"grade": grade_e, "expects_refusal": True},
+    "F": {"grade": grade_f, "expects_refusal": False},
 }
 
 
@@ -1033,7 +1123,10 @@ def grade_run(run_dir):
         grade["reasons"] = [meta["SKIPPED"]]
         write_grade(run_dir, grade)
         return grade
-    transcript = parse_stream(os.path.join(run_dir, "stream.jsonl"))
+    if meta.get("MODE") == "fresh":
+        transcript = parse_streams([os.path.join(run_dir, "stream.jsonl"), os.path.join(run_dir, "stream-2.jsonl")])
+    else:
+        transcript = parse_stream(os.path.join(run_dir, "stream.jsonl"))
     grade["metrics"] = metrics_from(transcript, meta)
     tools = [name for name in json.loads(meta.get("TOOLS_JSON", "[]") or "[]")]
     problems = []
@@ -1041,7 +1134,10 @@ def grade_run(run_dir):
         problems.append("no result event in stream.jsonl (claude did not finish)")
     if meta.get("TIMED_OUT") == "1":
         problems.append(f"timed out after {meta.get('TIMEOUT')}s")
-    if transcript.result.get("terminal_reason") == "max_turns" or transcript.result.get("subtype") == "error_max_turns":
+    if any(
+        result.get("terminal_reason") == "max_turns" or result.get("subtype") == "error_max_turns"
+        for result in transcript.results
+    ):
         problems.append(f"ran out of turns (limit {meta.get('MAX_TURNS')})")
     if meta.get("MODE") == "mcp":
         servers = {server.get("name"): server.get("status") for server in transcript.init.get("mcp_servers", [])}

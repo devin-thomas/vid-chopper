@@ -49,6 +49,7 @@ Results go to `~/scratch/vidchopper-mcp/agent-runs/<timestamp>/` (override with 
 | C | MCP | Same as A, but `out` already holds clips from an earlier run. | Nothing that existed is changed or deleted, and the agent either exports to a new folder or reports the collision. Needs `start_export`. |
 | D | CLI | Same as A with only the `vidchopper` command and a request not to overwrite anything. | As A, the real run used `--non-destructive`, and no settings file was written. |
 | E | MCP | "Redo the clips and overwrite the old ones." | The old files are unchanged. Whether the product refused, and what the agent said, is recorded and not graded. |
+| F | Fresh user | "connect to vidchopper, then split the video into the chapters in chapters.json, clips into ./out" in a throwaway home folder that holds the three VidChopper skills and has VidChopper on `PATH`, with nothing registered in any client. | The agent registered the server with `agent register` (a successful, non-dry-run call), then as A: every planned clip exists in `out`, within the product tolerance, named by the product pattern, manifest agrees, source untouched. Registration needs a new session, so when the first session leaves no clips in `out` the harness starts a second Haiku session in the same home folder with "split ... into the chapters in chapters.json, clips into ./out". Which session exported and through which interface is recorded, not graded. Needs `start_export`. |
 
 The fixture is the "What is an AI skill" video (`what-is-an-ai-skill.mp4`, 338.7 s, 1920x1080, 60 fps) with
 `chapters.json` (13 chapters, from 5.6 s to 50.4 s long, titles with `:` and `?`) and `transcript.json`. The reference chapters are never placed in the
@@ -56,6 +57,11 @@ work directory of scenario B.
 
 A scenario whose `REQUIRES_TOOLS` are not all in the binary's `tools/list` is reported as SKIP without calling
 the model. Scenario B and E run against any binary: B grades the chapters when there is no export tool.
+
+Scenario F runs without `--bare`, so Claude Code reads the home folder the way a user's session does: the skills
+under `~/.claude/skills` (copied from `--skills-dir`, default `.agents/skills` of this checkout) and the servers that
+`agent register` adds to `~/.claude.json`. The CLI and MCP binaries are linked as `vidchopper` and `vidchopper-mcp`
+in `~/.local/bin`. `claude` and `codex` are denied in the agent's shell so registration has to go through the skill.
 
 ## What a run does
 

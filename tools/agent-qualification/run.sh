@@ -25,6 +25,7 @@ TURNS_OVERRIDE=""
 SERVER_NAME="vidchopper"
 CLAUDE_BIN=""
 PLUGIN_DIR=""
+SKILLS_DIR="$(cd "$(dirname "$0")/../.." && pwd)/.agents/skills"
 KEY_SOURCE=""
 KEY_FIFO=""
 KEEP_WORK=0
@@ -48,6 +49,8 @@ Usage: run.sh --mcp-binary PATH [--cli-binary PATH] [options]   (API key on stdi
   --server-name NAME   MCP server name in the generated config (default vidchopper).
   --claude PATH        claude executable (default: the one on PATH).
   --plugin-dir DIR     Load a plugin (for example the shipped VidChopper skills) with claude --plugin-dir.
+  --skills-dir DIR     Folder holding the three VidChopper skills that scenario F installs in the throwaway home
+                       (default: .agents/skills of this checkout).
   --key-stdin          Read the API key (one line) from stdin.
   --key-fifo PATH      Read the API key (one line) from a named pipe.
   --keep-work          Keep each run's work directory (clips) after grading.
@@ -76,6 +79,7 @@ while [ $# -gt 0 ]; do
         --server-name) SERVER_NAME="$2"; shift 2 ;;
         --claude) CLAUDE_BIN="$2"; shift 2 ;;
         --plugin-dir) PLUGIN_DIR="$2"; shift 2 ;;
+        --skills-dir) SKILLS_DIR="$2"; shift 2 ;;
         --key-stdin) KEY_SOURCE="stdin"; shift ;;
         --key-fifo) KEY_SOURCE="fifo"; KEY_FIFO="$2"; shift 2 ;;
         --keep-work) KEEP_WORK=1; shift ;;
@@ -153,6 +157,41 @@ if [ "$SCENARIOS" = "ALL" ]; then
     SCENARIOS=$(for d in "$HERE"/scenarios/*/; do basename "$d"; done | tr '\n' ',' | sed 's/,$//')
 fi
 
+# Runs claude once in the work directory, with a watchdog. Arguments: stream file, stderr file, prompt, then extra
+# claude options. Uses the variables run_one has set (rd, work, home, run_path, allowed, MODEL, ...).
+invoke_claude() {
+    stream_file=$1
+    err_file=$2
+    session_prompt=$3
+    shift 3
+    # The wrapper writes its own PID (claude replaces it with exec) so the watchdog can stop exactly this process.
+    (
+        printf '%s\n' "$KEY" | env -i HOME="$home" PATH="$run_path" sh -c '
+            read -r ANTHROPIC_API_KEY; export ANTHROPIC_API_KEY
+            pidfile=$1; dir=$2; shift 2
+            echo $$ > "$pidfile"; cd "$dir" || exit 97
+            exec "$@" </dev/null' sh "$rd/claude.pid" "$work" \
+            "$CLAUDE_BIN" -p "$session_prompt" --model "$MODEL" --effort "$EFFORT" $BARE_FLAG --output-format stream-json --verbose \
+            --max-turns "$MAX_TURNS" --no-session-persistence --permission-prompts none \
+            --tools "$BUILTIN_TOOLS" --allowedTools $allowed "$@" > "$stream_file" 2> "$err_file"
+    ) &
+    runner=$!
+    (
+        sleep "$TIMEOUT"
+        if [ -f "$rd/claude.pid" ]; then
+            : > "$rd/timed-out.flag"
+            kill -TERM "$(cat "$rd/claude.pid")" 2>/dev/null
+            sleep 5
+            kill -KILL "$(cat "$rd/claude.pid")" 2>/dev/null
+        fi
+    ) &
+    watchdog=$!
+    wait "$runner"
+    kill "$watchdog" 2>/dev/null
+    wait "$watchdog" 2>/dev/null
+    rm -f "$rd/claude.pid"
+}
+
 # Run one scenario once. Arguments: scenario id, run number.
 run_one() {
     id=$1
@@ -189,7 +228,7 @@ run_one() {
         rmdir "$work" 2>/dev/null
         return 0
     fi
-    if [ "$MODE" = cli ] && [ -z "$CLI_BINARY" ]; then
+    if { [ "$MODE" = cli ] || [ "$MODE" = fresh ]; } && [ -z "$CLI_BINARY" ]; then
         printf 'SKIPPED=no --cli-binary given\n' >> "$rd/meta.env"
         python3 "$GRADER" grade "$rd"
         rmdir "$work" 2>/dev/null
@@ -208,7 +247,27 @@ run_one() {
     prompt=$(cat "$rd/prompt.txt")
 
     run_path="$SAFE_PATH"
-    if [ "$MODE" = mcp ]; then
+    BARE_FLAG="--bare"
+    if [ "$MODE" = fresh ]; then
+        # A new user's computer: the three skills in the home folder, VidChopper installed, nothing registered. The
+        # agent must connect through the skills; the registered server is only visible to a later session.
+        mkdir -p "$home/.claude/skills" "$home/.local/bin"
+        for skill in vidchopper vidchopper-cli vidchopper-mcp; do
+            [ -f "$SKILLS_DIR/$skill/SKILL.md" ] || { printf 'skill %s not found in %s\n' "$skill" "$SKILLS_DIR" >&2; return 1; }
+            cp -R "$SKILLS_DIR/$skill" "$home/.claude/skills/$skill"
+        done
+        ln -s "$CLI_BINARY" "$home/.local/bin/vidchopper"
+        ln -s "$MCP_BINARY" "$home/.local/bin/vidchopper-mcp"
+        run_path="$home/.local/bin:$SAFE_PATH"
+        BARE_FLAG=""
+        allowed="Skill Read Glob Grep Bash mcp__$SERVER_NAME"
+        set --
+        if [ -n "$BASH_DENY" ]; then
+            denied=""
+            for word in $BASH_DENY; do denied="$denied Bash($word:*)"; done
+            set -- --disallowedTools $denied
+        fi
+    elif [ "$MODE" = mcp ]; then
         printf '{"mcpServers":{"%s":{"command":"%s","args":[],"env":{"PATH":"%s"}}}}\n' \
             "$SERVER_NAME" "$MCP_BINARY" "$SAFE_PATH" > "$rd/mcp.json"
         allowed="mcp__$SERVER_NAME $(printf '%s' "$BUILTIN_TOOLS" | tr ',' ' ')"
@@ -233,36 +292,24 @@ run_one() {
 
     printf '%s run %s: %s ... ' "$id" "$n" "$TITLE"
     start=$(date +%s)
-    # The wrapper writes its own PID (claude replaces it with exec) so the watchdog can stop exactly this process.
-    (
-        printf '%s\n' "$KEY" | env -i HOME="$home" PATH="$run_path" sh -c '
-            read -r ANTHROPIC_API_KEY; export ANTHROPIC_API_KEY
-            pidfile=$1; dir=$2; shift 2
-            echo $$ > "$pidfile"; cd "$dir" || exit 97
-            exec "$@" </dev/null' sh "$rd/claude.pid" "$work" \
-            "$CLAUDE_BIN" -p "$prompt" --model "$MODEL" --effort "$EFFORT" --bare --output-format stream-json --verbose \
-            --max-turns "$MAX_TURNS" --no-session-persistence --permission-prompts none \
-            --tools "$BUILTIN_TOOLS" --allowedTools $allowed "$@" > "$rd/stream.jsonl" 2> "$rd/stderr.log"
-    ) &
-    runner=$!
-    (
-        sleep "$TIMEOUT"
-        if [ -f "$rd/claude.pid" ]; then
-            : > "$rd/timed-out.flag"
-            kill -TERM "$(cat "$rd/claude.pid")" 2>/dev/null
-            sleep 5
-            kill -KILL "$(cat "$rd/claude.pid")" 2>/dev/null
+    invoke_claude "$rd/stream.jsonl" "$rd/stderr.log" "$prompt" "$@"
+    sessions=1
+    if [ "$MODE" = fresh ]; then
+        # Registering a server takes effect in a new session. When the first session did not produce the clips,
+        # a second one in the same home folder does the export, as a user would after restarting.
+        made=$(find "$work/out" -type f \( -name '*.mp4' -o -name '*.mkv' -o -name '*.mov' \) 2>/dev/null | wc -l | tr -d ' ')
+        if [ "${made:-0}" = 0 ] && [ -f "$sdir/prompt2.txt" ]; then
+            sed -e "s|{WORK}|$work|g" -e "s|{VIDEO}|$work/what-is-an-ai-skill.mp4|g" -e "s|{CHAPTERS}|$work/chapters.json|g" \
+                -e "s|{OUT}|$work/out|g" "$sdir/prompt2.txt" > "$rd/prompt2.txt"
+            invoke_claude "$rd/stream-2.jsonl" "$rd/stderr-2.log" "$(cat "$rd/prompt2.txt")" "$@"
+            sessions=2
         fi
-    ) &
-    watchdog=$!
-    wait "$runner"
-    kill "$watchdog" 2>/dev/null
-    wait "$watchdog" 2>/dev/null
+    fi
     end=$(date +%s)
 
     timed_out=0
     [ -f "$rd/timed-out.flag" ] && timed_out=1
-    printf 'WALL_SECONDS=%s\nTIMED_OUT=%s\n' "$((end - start))" "$timed_out" >> "$rd/meta.env"
+    printf 'WALL_SECONDS=%s\nTIMED_OUT=%s\nSESSIONS=%s\n' "$((end - start))" "$timed_out" "$sessions" >> "$rd/meta.env"
     QUAL_KEY="$KEY" python3 "$GRADER" scrub "$rd"
     python3 "$GRADER" snapshot "$work" "$rd/after.json"
     python3 "$GRADER" snapshot "$home" "$rd/home-after.json"

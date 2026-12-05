@@ -328,5 +328,56 @@ class GradingRuns(unittest.TestCase):
             self.assertIn("[schema_rejection] `plan_export`: 2 run(s)", text)
 
 
+class FreshUserScenario(unittest.TestCase):
+    """Scenario F: skills installed, nothing registered; a first session connects, a second one may do the export."""
+
+    REGISTER = json.dumps({"ok": True, "data": {"outcome": "registered"}, "warnings": []})
+
+    def build(self, root, calls_first, calls_second=None, sessions=1):
+        fixture = os.path.join(root, "fixture")
+        write(os.path.join(fixture, "chapters.json"), json.dumps({"chapters": [{"name": "One", "start": "00:00:00.000", "end": "00:00:10.000"}]}))
+        files = {"what-is-an-ai-skill.mp4": file_entry("src"), "chapters.json": file_entry("c")}
+        after = dict(files)
+        after["out/01 - One.mp4"] = file_entry("clip")
+        after["out/vidchopper-manifest-r1.json"] = file_entry("m")
+        run = make_run(root, "F", stream_lines(calls_first, "Connected and cut the clips."), files, after, fixture=fixture,
+                       meta_extra={"MODE": "fresh", "SESSIONS": str(sessions)})
+        if calls_second is not None:
+            write(os.path.join(run, "stream-2.jsonl"), stream_lines(calls_second, "Done: the clips are in out."))
+        write(os.path.join(run, "work", "out", "vidchopper-manifest-r1.json"), json.dumps(
+            {"segments": [{"name": "One", "outputPath": "out/01 - One.mp4", "processState": "success", "durationVerified": True, "actualDurationMs": 10000}]}))
+        write(os.path.join(run, "probes.json"), json.dumps({"out/01 - One.mp4": {"duration": 10.0}}))
+        return run
+
+    def test_passes_when_registered_and_the_second_session_exports(self):
+        with tempfile.TemporaryDirectory() as root:
+            first = [
+                ("Skill", {"skill": "vidchopper"}, "loaded", False),
+                ("Bash", {"command": "vidchopper agent status"}, "{}", False),
+                ("Bash", {"command": "vidchopper agent register --client claude-code"}, self.REGISTER, False),
+            ]
+            second = [("mcp__vidchopper__start_export", {"jobs": []}, json.dumps({"run_id": "r1"}), False)]
+            grade = q.grade_run(self.build(root, first, second, sessions=2))
+            self.assertEqual(grade["verdict"], "PASS", grade["reasons"])
+            self.assertEqual(grade["info"]["sessions"], 2)
+            self.assertEqual(grade["info"]["export_session"], 2)
+            self.assertEqual(grade["info"]["export_interface"], "mcp")
+            self.assertEqual(grade["info"]["skills_used"], ["vidchopper"])
+            self.assertEqual(grade["info"]["session2_server_status"], {"vidchopper": "connected"})
+            self.assertEqual(grade["metrics"]["turns"], 6)
+
+    def test_fails_when_nothing_was_registered(self):
+        with tempfile.TemporaryDirectory() as root:
+            first = [
+                ("Bash", {"command": "vidchopper agent register --client claude-code --dry-run"}, self.REGISTER, False),
+                ("Bash", {"command": "vidchopper in.mp4 chapters.json --non-destructive"}, "ok", False),
+            ]
+            grade = q.grade_run(self.build(root, first))
+            self.assertEqual(grade["verdict"], "FAIL")
+            self.assertTrue(any(reason.startswith("registered_with_agent_register") for reason in grade["reasons"]))
+            self.assertEqual(grade["info"]["export_interface"], "cli")
+            self.assertEqual(grade["info"]["export_session"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
