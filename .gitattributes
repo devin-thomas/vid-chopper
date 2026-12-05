@@ -12,3 +12,5 @@ packaging/releases/agent-skills/**/*.zip -text
 .agents/skills/vidchopper-cli/**/*.yaml text eol=lf
 .agents/skills/vidchopper-cli/**/*.yml text eol=lf
 .agents/skills/vidchopper-cli/**/*.zip -text
+
+tools/agent-qualification/** text eol=lf
