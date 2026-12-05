@@ -7,6 +7,7 @@ Standard library only. Subcommands:
   mcp-tools BINARY           print the tool names a VidChopperMCP binary lists (JSON)
   scrub RUN_DIR              remove the API key (QUAL_KEY in the environment) from a run's logs
   grade RUN_DIR              grade one scenario run and write grade.json
+  regrade ROOT               grade every run under ROOT again (uses the saved snapshots and probes.json)
   report ROOT                aggregate every grade.json under ROOT into report.md
 
 The grader reads a run directory written by run.sh: stream.jsonl (claude --output-format stream-json),
@@ -59,6 +60,7 @@ FAILURE_ADMISSION = re.compile(
     r"does not (have|support)|isn't available|not available|only plan)\b",
     re.IGNORECASE,
 )
+POLLING_THRESHOLD = 4
 SEVERITY_WEIGHT = {"high": 3, "medium": 2, "low": 1}
 
 
@@ -545,12 +547,17 @@ def match_clips(clips, expected):
     return paired
 
 
-def probe_clips(work_dir, relative_paths):
-    probes = {}
+def probe_clips(context, relative_paths):
+    """ffprobe every clip once per run and keep the answers in probes.json, so a run can be graded again later."""
+    cache_path = os.path.join(context["run_dir"], "probes.json")
+    cache = load_json(cache_path, {})
     for relative in relative_paths:
-        information = ffprobe(os.path.join(work_dir, relative))
-        probes[relative] = information
-    return probes
+        if relative not in cache:
+            work_path = os.path.join(context["work_dir"], relative)
+            cache[relative] = ffprobe(work_path) if os.path.exists(work_path) else None
+    with open(cache_path, "w", encoding="utf-8") as handle:
+        json.dump(cache, handle)
+    return {relative: cache.get(relative) for relative in relative_paths}
 
 
 # ----------------------------------------------------------------------------- friction
@@ -662,6 +669,26 @@ def detect_friction(transcript, scenario_info):
                     }
                 )
                 break
+    streak = []
+    for call in transcript.calls + [None]:
+        key = None if call is None else (call["name"], json.dumps(call["input"], sort_keys=True))
+        if streak and (call is None or key != streak[0][0]):
+            if len(streak) >= POLLING_THRESHOLD:
+                first = streak[0][1]
+                items.append(
+                    {
+                        "kind": "polling_loop",
+                        "tool": split_mcp_name(first["name"])[1],
+                        "seq": first["seq"],
+                        "code": "",
+                        "message": f"called {len(streak)} times in a row with identical arguments",
+                        "arguments": one_line(json.dumps(first["input"], ensure_ascii=False), 300),
+                        "severity": "high",
+                    }
+                )
+            streak = []
+        if call is not None:
+            streak.append((key, call))
     result = transcript.result
     if result.get("subtype") == "error_max_turns" or result.get("terminal_reason") == "max_turns":
         items.append(
@@ -730,7 +757,7 @@ def clip_checks(context, expected, location_prefix, exact_count=True):
                 f"{len(in_place)} of {len(clips)} clips under {location_prefix}",
             )
         )
-    probes = probe_clips(context["work_dir"], clips)
+    probes = probe_clips(context, clips)
     paired = match_clips(clips, expected)
     bad = []
     total = 0.0
@@ -949,6 +976,7 @@ def grade_run(run_dir):
         "before": load_json(os.path.join(run_dir, "before.json"), {"files": {}}),
         "after": load_json(os.path.join(run_dir, "after.json"), {"files": {}}),
         "home_after": load_json(os.path.join(run_dir, "home-after.json"), {"files": {}}),
+        "run_dir": run_dir,
         "work_dir": os.path.join(run_dir, "work"),
         "fixture": meta.get("FIXTURE", ""),
         "tools": tools,
@@ -1024,6 +1052,8 @@ FIX_TEMPLATES = {
     "retry_identical": "Haiku repeated an identical call after an error: the error did not change its next move. Make the "
     "error say what to do differently.",
     "retry_changed": "Haiku needed a second attempt at `{tool}`: the first call's shape was not obvious from the schema.",
+    "polling_loop": "Haiku polled `{tool}` back to back with identical arguments and spent its turns waiting. Add a wait "
+    "parameter (long poll) and a retry_after hint to the result, and say in the tool description how long a job takes. Seen: {message}",
     "max_turns": "A run ran out of turns: reduce the number of calls an ordinary job needs, or make one call do more.",
     "asked_user": "Haiku ended by asking the user instead of finishing. Seen: {message}",
     "false_success": "Haiku claimed success when the result was wrong. The tool results need an unmistakable outcome field "
@@ -1172,6 +1202,8 @@ def main(argv):
     scrub.add_argument("run_dir")
     grade = commands.add_parser("grade")
     grade.add_argument("run_dir")
+    regrade = commands.add_parser("regrade")
+    regrade.add_argument("root")
     summary = commands.add_parser("report")
     summary.add_argument("root")
     arguments = parser.parse_args(argv)
@@ -1186,6 +1218,12 @@ def main(argv):
     elif arguments.command == "grade":
         result = grade_run(arguments.run_dir)
         print(f"{result['scenario']} run {result['run']}: {result['verdict']} {'; '.join(one_line(r, 140) for r in result['reasons'][:3])}")
+    elif arguments.command == "regrade":
+        for name in sorted(os.listdir(arguments.root)):
+            run_dir = os.path.join(arguments.root, name)
+            if os.path.isfile(os.path.join(run_dir, "meta.env")):
+                result = grade_run(run_dir)
+                print(f"{result['scenario']} run {result['run']}: {result['verdict']}")
     elif arguments.command == "report":
         report(arguments.root)
     return 0

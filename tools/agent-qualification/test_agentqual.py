@@ -195,6 +195,16 @@ class Friction(unittest.TestCase):
         self.assertEqual(self.detect(bypass)[0]["kind"], "bypass_attempt")
         self.assertEqual(self.detect(gap)[0]["kind"], "allowlist_gap")
 
+    def test_polling_loop(self):
+        status = {"run_id": "run_1"}
+        calls = [("mcp__vidchopper__get_export_status", status, json.dumps({"state": "running"}), False)] * 5
+        calls.append(("mcp__vidchopper__get_export_result", status, "{}", False))
+        items = self.detect(calls)
+        polls = [item for item in items if item["kind"] == "polling_loop"]
+        self.assertEqual(len(polls), 1)
+        self.assertEqual(polls[0]["tool"], "get_export_status")
+        self.assertIn("5 times", polls[0]["message"])
+
     def test_validation_failed_and_asked_user(self):
         calls = [("mcp__vidchopper__validate_chapters", {}, json.dumps({"valid": False, "errors": ["gap"]}), False)]
         kinds = self.kinds(self.detect(calls, final="Shall I try again?"))

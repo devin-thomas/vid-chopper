@@ -95,6 +95,10 @@ The friction log lists, per run:
 `report.md` clusters identical friction across runs and ranks it by failed runs, then runs affected, then
 severity, with a suggested fix for each cluster (tool description wording, schema, error message).
 
+To grade a finished run again after changing the grader, run `python3 agentqual.py regrade <run folder>` and then
+`python3 agentqual.py report <run folder>`. Clip measurements are cached in `probes.json`, so this works after the
+work directories are gone.
+
 ## Tests
 
 ```sh
