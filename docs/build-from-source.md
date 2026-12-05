@@ -95,8 +95,9 @@ The server runs exports in the background (`start_export`, `get_export_status`, 
 exports encode at once (default 2); more wait in a queue of 16. When the server ends, by end of input or by SIGTERM,
 SIGINT or SIGHUP, it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
 that were finished. If the server is killed outright, a guardian process (macOS and Linux) or a job object
-(Windows) stops ffmpeg. Output reservations hold one open lock file per planned output, so the server raises its
-open-file limit at startup.
+(Windows) stops ffmpeg. Output reservations keep their state in one small registry file per destination folder and
+hold one open handle per process, so the number of clips in a batch does not change how many files the server has
+open.
 
 ## Verify on macOS and Linux
 

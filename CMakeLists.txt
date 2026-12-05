@@ -165,8 +165,6 @@ if(VIDCHOPPER_BUILD_MCP)
     add_library(vidchopper_mcp
         src/mcp/app.cpp
         src/mcp/app.hpp
-        src/mcp/descriptor_limit.cpp
-        src/mcp/descriptor_limit.hpp
         src/mcp/inspection_tools.cpp
         src/mcp/inspection_tools.hpp
         src/mcp/json_rpc.cpp

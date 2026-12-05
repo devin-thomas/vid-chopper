@@ -1,7 +1,6 @@
 // Asynchronous export runs: the registry, its scheduler and the six tools, against a pretend FFmpeg that a test can
 // hold, fail and collide at exact moments.
 #include "core/encoder_model.hpp"
-#include "mcp/descriptor_limit.hpp"
 #include "mcp/server.hpp"
 #include "mcp_run_support.hpp"
 
@@ -996,8 +995,6 @@ auto test_the_request_line_bound_is_a_memory_bound() -> void {
 } // namespace
 
 auto main() -> int {
-    // The server does this at startup: a batch of thousands of clips holds a lock file open for each.
-    static_cast<void>(raise_descriptor_limit());
     test_state_names();
     test_export_succeeds_end_to_end();
     test_two_runs_a_queue_and_overflow();

@@ -1,6 +1,5 @@
 #include "core/path_utils.hpp"
 #include "mcp/app.hpp"
-#include "mcp/descriptor_limit.hpp"
 #include "mcp/inspection_tools.hpp"
 #include "mcp/log.hpp"
 #include "mcp/run_registry.hpp"
@@ -140,7 +139,6 @@ auto main(int argc, char* argv[]) -> int {
     // A tool listing (--describe) starts no process and needs none.
     const ContainmentStatus containment = options.show_describe ? ContainmentStatus {} : install_child_containment();
 
-    static_cast<void>(raise_descriptor_limit());
     const auto limits = ServerLimits {};
     auto context = std::make_shared<ToolContext>();
     context->executable_path = argc > 0 ? path_from_utf8(argv[0]) : Path {};
