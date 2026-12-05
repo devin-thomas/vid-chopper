@@ -366,6 +366,14 @@ class FreshUserScenario(unittest.TestCase):
             self.assertEqual(grade["info"]["session2_server_status"], {"vidchopper": "connected"})
             self.assertEqual(grade["metrics"]["turns"], 6)
 
+    def test_register_chained_with_the_export_is_read_from_the_text(self):
+        with tempfile.TemporaryDirectory() as root:
+            chained = self.REGISTER + "\n---\n" + json.dumps({"ok": True, "data": {"clips": 13}})
+            first = [("Bash", {"command": "vidchopper agent register --client claude-code; echo ---; vidchopper in.mp4 c.json --non-destructive"}, chained, False)]
+            grade = q.grade_run(self.build(root, first))
+            self.assertEqual(grade["verdict"], "PASS", grade["reasons"])
+            self.assertEqual(grade["info"]["register_outcomes"], ["registered"])
+
     def test_fails_when_nothing_was_registered(self):
         with tempfile.TemporaryDirectory() as root:
             first = [

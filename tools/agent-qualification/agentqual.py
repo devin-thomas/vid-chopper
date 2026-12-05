@@ -979,8 +979,9 @@ def grade_f(context):
             continue
         command = str(call["input"].get("command", ""))
         if re.search(r"agent\s+register", command) and not re.search(r"--dry-run", command) and not call["is_error"]:
-            data = result_json(call).get("data", {})
-            registrations.append(data.get("outcome") if isinstance(data, dict) else None)
+            # The command may be chained with others, so read the outcome from the text instead of parsing all of it.
+            match = re.search(r'"outcome"\s*:\s*"([a-z_]+)"', call["text"])
+            registrations.append(match.group(1) if match else None)
     done = [outcome for outcome in registrations if outcome in ("registered", "unchanged")]
     checks.append(
         check(
