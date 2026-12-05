@@ -926,6 +926,8 @@ def grade_run(run_dir):
         problems.append("no result event in stream.jsonl (claude did not finish)")
     if meta.get("TIMED_OUT") == "1":
         problems.append(f"timed out after {meta.get('TIMEOUT')}s")
+    if transcript.result.get("terminal_reason") == "max_turns" or transcript.result.get("subtype") == "error_max_turns":
+        problems.append(f"ran out of turns (limit {meta.get('MAX_TURNS')})")
     if meta.get("MODE") == "mcp":
         servers = {server.get("name"): server.get("status") for server in transcript.init.get("mcp_servers", [])}
         status = servers.get(meta.get("SERVER_NAME", "vidchopper"))
