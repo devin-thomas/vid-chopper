@@ -5,7 +5,7 @@
 VidChopper is a Windows-first Qt 6 Widgets desktop application that turns one source video into a set
 of chapter clips using `ffmpeg`.
 
-Canonical domain terms are defined in [`CONTEXT.md`](../../CONTEXT.md). Accepted system boundaries
+Canonical domain terms are defined in [`GLOSSARY.md`](../../GLOSSARY.md). Accepted system boundaries
 and their rationale live in the [ADR index](decisions/README.md). The
 [shared engine and Qt boundary guide](../../docs/shared-engine-boundary-guide.md) is the target
 dependency, service, failure, and migration contract. The preserved CLI planning PDF is a historical

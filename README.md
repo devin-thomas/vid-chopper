@@ -71,7 +71,7 @@ aliases, designated initializers, aggressive `const`/`constexpr`, modern C++20 i
 core boundary, the hand-rolled test harness, and the `clang-format`/`clang-tidy` gates) and is
 expected to be followed rigorously.
 
-Use [`CONTEXT.md`](CONTEXT.md) for canonical domain vocabulary and the
+Use [`GLOSSARY.md`](GLOSSARY.md) for canonical domain vocabulary and the
 [architecture decision record index](knowledge/architecture/decisions/README.md) for accepted system
 boundaries and rationale. The
 [shared engine and Qt boundary guide](docs/shared-engine-boundary-guide.md) is the implementation

@@ -61,7 +61,7 @@ for (const heading of [
 }
 
 for (const target of [
-  "../CONTEXT.md",
+  "../GLOSSARY.md",
   "../knowledge/architecture/decisions/0001-shared-qt-free-engine.md",
   "../knowledge/architecture/repo-map.md",
   "../CODING_STYLE.md",

@@ -6,7 +6,7 @@ committed editable source, and is not the current authority for terminology or a
 
 ## Current Sources of Truth
 
-- [`CONTEXT.md`](../CONTEXT.md) defines Source, Chapter, RenderedSegment, ChapterFile, ChapterSource,
+- [`GLOSSARY.md`](../GLOSSARY.md) defines Source, Chapter, RenderedSegment, ChapterFile, ChapterSource,
   Job, and Batch.
 - The [ADR index](../knowledge/architecture/decisions/README.md) records accepted system boundaries,
   dependency pinning, and the beta support promise.

@@ -5,7 +5,7 @@
 This guide is the authoritative contract for converging the GUI and CLI on one shared, Qt-free
 engine. It turns the decision in [ADR 0001](../knowledge/architecture/decisions/0001-shared-qt-free-engine.md)
 into implementable interfaces and migration gates. Canonical product nouns come from the
-[domain glossary](../CONTEXT.md); this guide does not redefine them.
+[domain glossary](../GLOSSARY.md); this guide does not redefine them.
 
 Normative words (`MUST`, `MUST NOT`, `SHOULD`, and `MAY`) describe the stable-release boundary.
 Code blocks show the required public shape. An implementation task may split declarations across
@@ -419,7 +419,7 @@ rename.
 
 | Read or change | Canonical location |
 |---|---|
-| Domain vocabulary | [`CONTEXT.md`](../CONTEXT.md) |
+| Domain vocabulary | [`GLOSSARY.md`](../GLOSSARY.md) |
 | Accepted shared-engine decision | [ADR 0001](../knowledge/architecture/decisions/0001-shared-qt-free-engine.md) |
 | Current and transitional directory ownership | [repo map](../knowledge/architecture/repo-map.md) |
 | C++ and Qt conventions | [`CODING_STYLE.md`](../CODING_STYLE.md) |

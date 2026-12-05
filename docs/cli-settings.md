@@ -129,7 +129,7 @@ The foundation resolver checks an explicit configured path, then `PATH`, Homebre
 `/opt/homebrew/bin` and `/usr/local/bin`, and standard Unix locations such as `/usr/local/bin` and
 `/usr/bin`. Candidates are normalized and checked once. The selected tool must exist, be executable,
 launch `-version` successfully, have a parseable version, and be in the supported range `6.1` through
-major `8.x`. Version `6.0` and major `9` or newer are blocked. A supported ffmpeg/ffprobe pair with
+major `9.x`. Version `6.0` and major `10` or newer are blocked. A supported ffmpeg/ffprobe pair with
 different versions continues only with a visible warning containing both paths and versions.
 
 Missing-tool messages identify the exact path and include platform guidance: Homebrew on macOS and the

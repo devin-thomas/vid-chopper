@@ -69,7 +69,7 @@ for (const heading of [
 
 for (const target of [
   "../CODING_STYLE.md",
-  "../CONTEXT.md",
+  "../GLOSSARY.md",
   "../knowledge/architecture/decisions/0001-shared-qt-free-engine.md",
   "../knowledge/architecture/decisions/0002-pinned-vcpkg-dependencies.md",
   "../knowledge/architecture/decisions/0003-windows-support-portability.md",

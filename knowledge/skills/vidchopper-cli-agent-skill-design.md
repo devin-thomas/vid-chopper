@@ -35,7 +35,7 @@ positional. There is no final `--config`, `--portable`, `--ffmpeg`, or `--ffprob
 invent one.
 
 For foundation qualification, agents may report the approved tool contract: external FFmpeg/ffprobe,
-executable and `-version` validation, supported versions 6.1 through major 8.x, visible pair-mismatch
+executable and `-version` validation, supported versions 6.1 through major 9.x, visible pair-mismatch
 warnings, and no automatic install/download. Auto hardware selection requires a real capability test and
 falls back to x264 before export on failure; an explicit hardware failure blocks export. VideoToolbox is
 deferred to `1.2.0`.
