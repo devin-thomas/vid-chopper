@@ -33,7 +33,9 @@ public:
         const auto hang = hang_server;
         const auto started = server_started;
         return [inner, hang, started](const ProcessRequest& request) -> ProcessResult {
-            const bool is_server = request.executable.filename() == path_from_utf8(acq_test::exe("VidChopperMCP"));
+            // The fake machine is a Mac; on Windows a program name may still carry ".exe".
+            const std::string program = path_to_utf8(request.executable.filename());
+            const bool is_server = program == "VidChopperMCP" || program == "VidChopperMCP.exe";
             if (*hang && is_server && !request.standard_input_file.empty()) {
                 *started = true;
                 while (!request.stop_token.stop_requested()) {
