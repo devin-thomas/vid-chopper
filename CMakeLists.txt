@@ -65,6 +65,7 @@ target_compile_features(vidchopper_core PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_core)
 
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(yaml-cpp CONFIG REQUIRED)
 
 add_library(vidchopper_services
     src/services/encoder_capability.cpp
@@ -89,13 +90,34 @@ apply_vidchopper_display_version(vidchopper_services)
 target_compile_features(vidchopper_services PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_services)
 
-if(VIDCHOPPER_BUILD_CLI)
-    find_package(yaml-cpp CONFIG REQUIRED)
+add_library(vidchopper_request
+    src/request/batch_resolver.cpp
+    src/request/batch_resolver.hpp
+    src/request/chapter_config.cpp
+    src/request/chapter_config.hpp
+    src/request/chapter_source_selection.cpp
+    src/request/chapter_source_selection.hpp
+    src/request/diagnostics.cpp
+    src/request/diagnostics.hpp
+    src/request/export_request.hpp
+    src/request/request_resolver.cpp
+    src/request/request_resolver.hpp
+    src/request/settings_resolution.cpp
+    src/request/settings_resolution.hpp
+)
 
+target_include_directories(vidchopper_request PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(vidchopper_request
+    PUBLIC vidchopper_core vidchopper_services
+    PRIVATE nlohmann_json::nlohmann_json yaml-cpp::yaml-cpp
+)
+apply_vidchopper_display_version(vidchopper_request)
+target_compile_features(vidchopper_request PUBLIC cxx_std_20)
+apply_vidchopper_warnings(vidchopper_request)
+
+if(VIDCHOPPER_BUILD_CLI)
     add_library(vidchopper_cli
-        src/cli/batch_resolver.cpp
         src/cli/batch_resolver.hpp
-        src/cli/chapter_config.cpp
         src/cli/chapter_config.hpp
         src/cli/chapter_source_policy.cpp
         src/cli/chapter_source_policy.hpp
@@ -115,9 +137,8 @@ if(VIDCHOPPER_BUILD_CLI)
     target_link_libraries(vidchopper_cli PUBLIC
         vidchopper_core
         vidchopper_services
-        yaml-cpp::yaml-cpp
+        vidchopper_request
     )
-    target_link_libraries(vidchopper_cli PRIVATE nlohmann_json::nlohmann_json)
     apply_vidchopper_display_version(vidchopper_cli)
     target_compile_features(vidchopper_cli PUBLIC cxx_std_20)
     apply_vidchopper_warnings(vidchopper_cli)
@@ -173,6 +194,12 @@ if(VIDCHOPPER_BUILD_TESTS)
     )
     add_vidchopper_test(vidchopper_test_export_runner tests/test_export_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_manifest_writer tests/test_manifest_writer.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_request_diagnostics tests/test_request_diagnostics.cpp fast vidchopper_request)
+    add_vidchopper_test(
+        vidchopper_test_request_chapter_config tests/test_request_chapter_config.cpp fast vidchopper_request
+    )
+    add_vidchopper_test(vidchopper_test_request_settings tests/test_request_settings.cpp fast vidchopper_request)
+    add_vidchopper_test(vidchopper_test_request_resolver tests/test_request_resolver.cpp fast vidchopper_request)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)

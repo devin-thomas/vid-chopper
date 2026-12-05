@@ -1,12 +1,11 @@
 #include "cli/cli_app.hpp"
 
-#include "cli/batch_resolver.hpp"
-#include "cli/chapter_config.hpp"
 #include "cli/chapter_source_policy.hpp"
 #include "cli/cli_arguments.hpp"
 #include "cli/cli_settings.hpp"
 #include "cli/dry_run_renderer.hpp"
 #include "core/path_utils.hpp"
+#include "request/request_resolver.hpp"
 #include "services/export_engine.hpp"
 #include "services/export_planner.hpp"
 #include "services/manifest_writer.hpp"
@@ -26,6 +25,19 @@ namespace {
 
 [[nodiscard]] auto export_exit_code(const ExportRunResult& result) -> CliExitCode {
     return result.exit_code == ExportExitCode::ToolingError ? CliExitCode::ToolingError : CliExitCode::ExportFailure;
+}
+
+auto print_diagnostics(std::ostream& output, const RequestDiagnostics& diagnostics) -> void {
+    auto printed_chapter_issue = false;
+    for (const RequestDiagnostic& entry : diagnostics.entries) {
+        if (entry.code == RequestErrorCode::InvalidChapterSource) {
+            if (printed_chapter_issue) {
+                continue;
+            }
+            printed_chapter_issue = true;
+        }
+        output << entry.message << "\n";
+    }
 }
 
 [[nodiscard]] auto rendered_segment_error(const RenderedSegment& segment) -> const std::string& {
@@ -102,86 +114,41 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
 
     const std::optional<Path> chapter_source_path =
         cli_arguments.config_paths.empty() ? std::nullopt : std::optional<Path> {cli_arguments.config_paths.front()};
-    const BatchResolution batch = resolve_batch(BatchResolveRequest {
-        .source_path = cli_arguments.input_paths.front(),
-        .chapter_source_path = chapter_source_path,
-        .use_embedded_chapters = cli_arguments.use_embedded_chapters,
+    const auto environment = RequestEnvironment {
+        .process_executor = request.process_executor,
         .directory_scanner = request.directory_scanner,
-    });
-    if (!batch.ok()) {
-        for (const std::string& error : batch.errors) {
-            request.error_output << error << "\n";
-        }
+    };
+    const auto resolve_options = ResolveOptions {.bounds = unbounded_diagnostics()};
+    const BatchExpansion expansion = expand_batch_request(
+        BatchRequest {
+            .source_path = cli_arguments.input_paths.front(),
+            .chapter_source_path = chapter_source_path,
+            .use_embedded_chapters = cli_arguments.use_embedded_chapters,
+            .settings = cli_settings_overrides(cli_arguments),
+        },
+        environment,
+        resolve_options);
+    if (!expansion.ok()) {
+        print_diagnostics(request.error_output, expansion.diagnostics);
         return CliExitCode::Error;
     }
 
-    auto plan_inputs = std::vector<OutputPlanInput> {};
-    plan_inputs.reserve(batch.jobs.size());
-    if (cli_arguments.use_embedded_chapters) {
-        for (const BatchJob& job : batch.jobs) {
-            const ProbeResult probe = ProbeService {request.process_executor}.probe(
-                path_from_utf8(effective_settings.ffprobe_path), job.source_path);
-            if (!probe.ok()) {
-                request.error_output << probe.error_message << "\n";
-                return probe_failure_exit_code();
-            }
-            if (probe.metadata.embedded_chapters.empty()) {
-                if (batch.jobs.size() == 1) {
-                    request.error_output << chapter_source_guidance(probe.metadata) << "\n";
-                    return CliExitCode::Error;
-                }
-                request.output << "Skipping source without embedded chapters: " << path_to_utf8(job.source_path)
-                               << "\n";
-                continue;
-            }
-            plan_inputs.push_back(OutputPlanInput {
-                .metadata = probe.metadata,
-                .uses_embedded_chapters = true,
-                .chapters = probe.metadata.embedded_chapters,
-                .settings = effective_settings,
-            });
-        }
-
-        if (plan_inputs.empty()) {
-            request.error_output << "No sources with embedded chapters were found.\n";
-            return CliExitCode::Error;
-        }
+    const RequestResolution resolution =
+        resolve_export_request(expansion.request, loaded_settings.export_settings, environment, resolve_options);
+    for (const SkippedSource& skipped : resolution.skipped) {
+        request.output << "Skipping source without embedded chapters: " << path_to_utf8(skipped.source_path) << "\n";
+    }
+    const bool reached_planning =
+        resolution.ok() || resolution.diagnostics.has_code(RequestErrorCode::OutputPlanRejected);
+    if (cli_arguments.use_embedded_chapters && reached_planning) {
         request.output << "Chapter source: embedded chapters (explicit).\n";
-    } else {
-        for (const BatchJob& job : batch.jobs) {
-            const ProbeResult probe = ProbeService {request.process_executor}.probe(
-                path_from_utf8(effective_settings.ffprobe_path), job.source_path);
-            if (!probe.ok()) {
-                request.error_output << probe.error_message << "\n";
-                return probe_failure_exit_code();
-            }
-            if (!job.chapter_config_path.has_value()) {
-                request.error_output << "Resolved batch job is missing a ChapterFile: " << path_to_utf8(job.source_path)
-                                     << "\n";
-                return CliExitCode::Error;
-            }
-            ChapterConfigLoadResult config = load_chapter_config(
-                *job.chapter_config_path, probe.metadata.duration_ms, loaded_settings.export_settings);
-            if (!config.ok()) {
-                request.error_output << config.error_message << "\n";
-                return CliExitCode::Error;
-            }
-            plan_inputs.push_back(OutputPlanInput {
-                .metadata = probe.metadata,
-                .chapter_source_path = job.chapter_config_path,
-                .chapters = std::move(config.config.chapters),
-                .settings = apply_cli_flag_overrides(std::move(config.config.settings), cli_arguments),
-            });
-        }
     }
-
-    const OutputPlanResult output_plan = plan_outputs(plan_inputs);
-    if (!output_plan.ok()) {
-        for (const std::string& error : output_plan.errors) {
-            request.error_output << error << "\n";
-        }
-        return CliExitCode::Error;
+    if (!resolution.ok()) {
+        print_diagnostics(request.error_output, resolution.diagnostics);
+        return resolution.diagnostics.has_code(RequestErrorCode::ProbeFailed) ? probe_failure_exit_code()
+                                                                              : CliExitCode::Error;
     }
+    const std::vector<ResolvedExportJob>& planned_jobs = resolution.jobs;
 
     request.output << "Input: " << path_to_utf8(cli_arguments.input_paths.front()) << "\n";
     if (cli_arguments.use_embedded_chapters) {
@@ -192,10 +159,10 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
     request.output << "CLI settings: " << path_to_utf8(settings_paths.cli_settings_path) << "\n";
     request.output << "Settings loaded: CLI=" << (loaded_settings.loaded_cli_settings ? "yes" : "no");
     request.output << ", GUI=" << (loaded_settings.loaded_gui_settings ? "yes" : "no") << "\n";
-    request.output << "Effective CRF: " << static_cast<int>(output_plan.jobs.front().settings.x264_crf) << "\n";
+    request.output << "Effective CRF: " << static_cast<int>(planned_jobs.front().settings.x264_crf) << "\n";
 
     if (cli_arguments.dry_run) {
-        const DryRunRenderResult rendered = render_dry_run(output_plan.jobs,
+        const DryRunRenderResult rendered = render_dry_run(planned_jobs,
             request.output,
             request.error_output,
             cli_arguments.aggregate_json_path,
@@ -203,7 +170,7 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
         return rendered.ok() ? CliExitCode::Success : CliExitCode::ExportFailure;
     }
 
-    const ExportRunResult export_result = ExportEngine {request.process_executor}.run(output_plan.jobs,
+    const ExportRunResult export_result = ExportEngine {request.process_executor}.run(planned_jobs,
         ExportRunOptions {
             .segment_started =
                 [&request](const size_t job_index,
@@ -231,7 +198,7 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
         });
 
     const ManifestWriteResult manifests = write_manifests(
-        output_plan.jobs, export_result, cli_arguments.aggregate_json_path, cli_arguments.aggregate_csv_path);
+        planned_jobs, export_result, cli_arguments.aggregate_json_path, cli_arguments.aggregate_csv_path);
     for (const Path& path : manifests.written_paths) {
         request.output << "Manifest: " << path_to_utf8(path) << "\n";
     }
