@@ -27,6 +27,9 @@ struct ProcessRequest {
     std::chrono::milliseconds timeout {10000};
     size_t stdout_limit_bytes {1024 * 1024};
     size_t stderr_limit_bytes {4096};
+    // A regular file the child reads as standard input. Empty means the null device, so a child never reads the
+    // parent's own input. The file is opened read-only by the parent before the child starts.
+    Path standard_input_file;
     std::stop_token stop_token;
     std::function<void(std::string_view)> standard_output_chunk;
     std::function<void(std::string_view)> standard_error_chunk;
