@@ -46,6 +46,18 @@ export const docsLinks = [
     href: agentSkillUrl,
   },
   {
+    title: "CLI safe mode reference",
+    description:
+      "Every safe mode flag, collision reason, exit code, error code and field of the --json result.",
+    href: `${repositoryUrl}/blob/main/docs/cli-safe-mode.md`,
+  },
+  {
+    title: "Agent connection reference",
+    description:
+      "How the agent command finds an install, what it writes for Claude Code, Claude Desktop and Codex, and the install manifest.",
+    href: `${repositoryUrl}/blob/main/docs/agent-connection.md`,
+  },
+  {
     title: "1.4.0 support matrix",
     description:
       "Windows 10/11 x64 and Apple Silicon macOS end-user support, with Linux remaining source/CI only.",
@@ -103,10 +115,11 @@ export const releaseHighlights = [
 ] as const;
 
 export const releaseChecklist = [
-  "Choose the Windows ZIP or Apple Silicon macOS DMG from the current GitHub release.",
+  "Choose the Windows ZIP, the Apple Silicon macOS DMG or the standalone Mac CLI archive from the current GitHub release.",
   "Extract the Windows folder, or open the DMG and drag VidChopper to Applications.",
   "Install ffmpeg and ffprobe separately, or set their paths in Advanced Settings.",
   "Launch VidChopper and export from the native desktop workflow.",
+  "To let a local agent cut videos, open Advanced > MCP Setup... or run VidChopperCLI agent status.",
 ] as const;
 
 export const previousReleases = [
@@ -209,14 +222,14 @@ export const keyFeatures = [
       "Prefer HEVC NVENC on Windows or VideoToolbox on Apple Silicon when supported, then fall back to x264.",
   },
   {
-    title: "Portable config path",
+    title: "Safe command line",
     detail:
-      "Store VidChopper.ini beside the executable when writable, with a safe AppData fallback otherwise.",
+      "VidChopperCLI --non-destructive creates new files only and reports any path that is already taken before it starts.",
   },
   {
-    title: "Release-ready workflow",
+    title: "MCP server for agents",
     detail:
-      "Download a portable ZIP, point the app at ffmpeg/ffprobe, and start exporting without a local Qt build.",
+      "VidChopperMCP gives Claude Code, Claude Desktop and Codex 13 local tools to probe, plan, export and verify, with no network port.",
   },
 ] as const;
 
@@ -252,8 +265,9 @@ export const docsGuideposts = [
     summary:
       "Install the Windows or Apple Silicon Mac package and verify local tools before reading or changing user media.",
     points: [
-      "Use the v1.4.0 Windows x64 ZIP or Apple Silicon macOS DMG from the verified stable GitHub release.",
-      "The GUI and platform CLI are packaged; ffmpeg and ffprobe are installed or configured separately.",
+      "Use the v1.4.0 Windows x64 ZIP, the Apple Silicon macOS DMG or the standalone Mac CLI archive from the stable GitHub release.",
+      "Every package holds the command line (VidChopperCLI) and the MCP server (VidChopperMCP); the Windows ZIP and the DMG also hold the desktop app. ffmpeg and ffprobe are installed or configured separately.",
+      "On a Mac, Install CLI.command in the standalone archive installs ~/.local/bin/vidchopper and ~/.local/bin/vidchopper-mcp without sudo.",
       "Keep the source video, ChapterFile, manifests, and clips local. The documentation site never receives them.",
     ],
     command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" --version
@@ -292,11 +306,12 @@ ffprobe -version`,
     summary:
       "Windows x64 and Apple Silicon macOS are supported end-user platforms; Linux remains source/CI compatible only.",
     points: [
-      "Windows 10/11 x64 ships as a portable ZIP with the GUI and CLI.",
-      "Apple Silicon macOS 15+ ships as a DMG plus a standalone CLI archive; Intel Macs are not qualified.",
+      "Windows 10/11 x64 ships as a portable ZIP with the GUI, the CLI and the MCP server.",
+      "Apple Silicon macOS 15+ ships as a DMG with all three, plus a standalone archive with the CLI and the MCP server; Intel Macs are not qualified.",
       "Linux source builds and CI results do not create a public Linux package or end-user support claim.",
       "FFmpeg and ffprobe remain external and are validated from 6.1 through major 9.x; Auto hardware failure falls back to x264 before export.",
-      "Do not invent a config, portable, ffmpeg, or ffprobe CLI flag; use the current parser contract and settings documentation.",
+      "There are no ffmpeg or ffprobe CLI flags; run --help on the packaged binary and use the settings documentation.",
+      "Agent registration covers Claude Code, Claude Desktop and Codex.",
     ],
     links: [
       {
@@ -318,9 +333,59 @@ ffprobe -version`,
     points: [
       "A ChapterFile path and --embedded are mutually exclusive.",
       "Use --crf unless the effective plan selects NVENC; --cq alone does not select it.",
+      "Add --non-destructive when an agent or a script runs the export. Safe mode has its own page.",
+      "The word agent as the first argument selects the agent command, which connects VidChopper's MCP server to an agent client.",
       "Run --help on the packaged binary when a command or flag is uncertain.",
     ],
     command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" "C:\\Media\\source.mp4" "C:\\Media\\chapters.json" --dry-run`,
+  },
+  {
+    slug: "safe-mode",
+    path: "/docs/safe-mode",
+    title: "Safe mode",
+    summary:
+      "--non-destructive runs the CLI for agents and scripts: it creates new files only and never asks for confirmation.",
+    points: [
+      "Nothing that exists is overwritten, replaced, skipped or renamed, and no settings file is written, even by a real run.",
+      "Every output path is checked before FFmpeg starts. A path that is already taken stops the run with exit 1 and nothing is created.",
+      "--output-directory sends clips and manifests to a folder of your choice. --execution-id names the run, and each manifest file name contains it.",
+      "--json prints one JSON result with every planned or created path, collision and error code.",
+      "Exit 0 is done, 1 is rejected before any work, 2 is a failure after work started (finished clips are kept and listed), and 3 is FFmpeg or ffprobe missing.",
+      "--overwrite, --force, -y and the other options that ask for the opposite are rejected. Without --non-destructive the CLI behaves as in 1.2.0.",
+    ],
+    command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" "C:\\Media\\talk.mp4" "C:\\Media\\talk.chapters.json" --non-destructive --dry-run --output-directory "C:\\Media\\talk-clips"
+& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" "C:\\Media\\talk.mp4" "C:\\Media\\talk.chapters.json" --non-destructive --output-directory "C:\\Media\\talk-clips" --json`,
+    links: [
+      {
+        label: "Open the safe mode reference",
+        href: `${repositoryUrl}/blob/main/docs/cli-safe-mode.md`,
+      },
+    ],
+  },
+  {
+    slug: "mcp-server",
+    path: "/docs/mcp-server",
+    title: "MCP server",
+    summary:
+      "VidChopperMCP is a local stdio MCP server. It opens no network port, and no tool can overwrite or delete a file.",
+    points: [
+      "Inspect: get_capabilities (call it first), probe_video, read_chapter_file.",
+      "Chapters: generate_chapters, validate_chapters, and save_chapter_file, which writes a new ChapterFile only.",
+      "Export: plan_export previews every path, start_export runs in the background, and list_export_jobs, get_export_status, cancel_export and get_export_result follow it.",
+      "Check: verify_outputs probes each finished clip again and compares its length with the plan.",
+      "agent register --client claude-code, claude-desktop or codex adds one vidchopper entry for the current user after the server passes a start-up check. Add --dry-run to see the exact change first.",
+      "Open a new session afterwards, or quit and reopen Claude Desktop. agent unregister removes only VidChopper's entry.",
+      "The desktop app's Advanced > MCP Setup... screen does the same with a preview of each change.",
+    ],
+    command: `& "C:\\Tools\\VidChopper\\VidChopperMCP.exe" agent status
+& "C:\\Tools\\VidChopper\\VidChopperMCP.exe" agent register --client claude-code --dry-run
+& "C:\\Tools\\VidChopper\\VidChopperMCP.exe" agent register --client claude-code`,
+    links: [
+      {
+        label: "Open the agent connection reference",
+        href: `${repositoryUrl}/blob/main/docs/agent-connection.md`,
+      },
+    ],
   },
   {
     slug: "chapterfiles",
@@ -371,7 +436,7 @@ ffprobe -version`,
       "Treat dry-run as a read-only plan and export as a separate consequential action that needs explicit confirmation.",
     points: [
       "Require exit code 0, Planned chapters: N, exact destination paths, and Existing output: no before an automatic handoff.",
-      "The beta CLI defaults to overwrite and has no overwrite flag. List every collision and obtain explicit approval.",
+      "Without --non-destructive the CLI overwrites by default. List every collision and obtain explicit approval, or use safe mode, which refuses any taken path.",
       "Immediately recheck every planned path after approval. If a path appeared or changed, stop and re-gate.",
       "Run the identical command without --dry-run only after the review is accepted.",
     ],
@@ -398,7 +463,7 @@ ffprobe -version`,
     summary:
       "CLI flags win over ChapterFile, CLI settings, optional GUI import, and built-in defaults; failures stay actionable.",
     points: [
-      "Dry-runs never create VidChopperCLI.ini. A normal run may create it beside the executable.",
+      "Dry-runs and safe mode never create VidChopperCLI.ini. A normal run may create it beside the executable.",
       "Exit 1 is usage or validation, exit 2 is export/manifest failure, and exit 3 is probe/tool startup failure.",
       "After exit 2, verify and report individually preserved successful clips but withhold overall success.",
       "Do not retry with guessed paths, changed settings, or unsupported flags.",
@@ -411,6 +476,7 @@ ffprobe -version`,
     summary:
       "Local inspection is read-only by default; overwrite, install, upload, publish, spend, and external-system changes remain human gates.",
     points: [
+      "Agents should export with --non-destructive or through the MCP server; both create new files only.",
       "Never upload source media, ChapterFiles, private paths, manifests, or clips merely to make an agent workflow easier.",
       "Ask before downloads, installations, PATH edits, settings changes, exports with collisions, or external publication.",
       "A broad instruction does not authorize unlisted paths or a new class of consequential action.",

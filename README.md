@@ -2,15 +2,19 @@
 
 VidChopper is a local desktop application for turning one source video into chapter clips with `ffmpeg`. It is built in modern C++ on Qt 6 Widgets, with fast native execution, a dark-first interface, GPU-aware encoder selection, and a testable core that stays usable even when the full Qt SDK is not installed locally.
 
+The same engine runs from the command line (`VidChopperCLI`) and from an MCP server (`VidChopperMCP`), so a local agent such as Claude Code, Claude Desktop or Codex can cut videos on your computer without the desktop app.
+
 ## 1.4.0 Release Boundary
 
-`1.4.0` is a cumulative Windows 10/11 x64 and Apple Silicon macOS release. It adds a non-destructive command-line mode, the `VidChopperMCP` server for local agents, and three agent skills to the 1.2.0 packages. It publishes a Windows ZIP, a macOS DMG, a standalone Mac CLI archive, and adjacent checksums after the exact packages pass the local verification, the packaged-archive checks on each platform and the agent qualification runs recorded in the release evidence. Intel Macs are not qualified. Linux remains source- and CI-compatible without a supported end-user package until 1.3.0.
+`1.4.0` is a cumulative Windows 10/11 x64 and Apple Silicon macOS release. It adds a non-destructive command-line mode, the `VidChopperMCP` server for local agents, and three agent skills to the 1.2.0 packages. It publishes a Windows ZIP, a macOS DMG, a standalone Mac CLI archive, and adjacent checksums after the exact packages pass the local verification, the packaged-archive checks on each platform and the agent qualification runs recorded in the release evidence. Intel Macs are not qualified. Linux remains source- and CI-compatible, with no end-user package.
 
 `v1.4.0` is the current stable release. See the [1.4.0 support matrix](docs/support-matrix.md), [macOS installation guide](docs/local-macos-install.md), and [release evidence record](docs/1.4.0-release-evidence.md) for the exact boundary and the checks that ran.
 
 ## Apple Silicon macOS Download
 
 Download the stable [Apple Silicon DMG](https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg) or [standalone Mac CLI archive](https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz). The [macOS installation guide](docs/local-macos-install.md) covers checksum verification, the per-app Gatekeeper approval flow, and optional no-sudo CLI installation. `ffmpeg` and `ffprobe` remain separate local dependencies.
+
+The app bundle holds `VidChopperCLI` and `VidChopperMCP` next to the app in `VidChopper.app/Contents/MacOS`. The standalone archive holds the same two programs and `Install CLI.command`, which installs them as `~/.local/bin/vidchopper` and `~/.local/bin/vidchopper-mcp` without `sudo`.
 
 ## Windows Download
 
@@ -21,7 +25,7 @@ If you want to run VidChopper on Windows 10/11 x64 without building from source,
 - [Open the canonical documentation](https://vidchopper.app/docs)
 
 The release zip is a portable build that includes `VidChopper.exe`, `VidChopperCLI.exe`,
-`VidChopperMCP.exe`, `yaml-cpp.dll`, the required Qt runtime files, and the Microsoft Visual C++ runtime. It does **not**
+`VidChopperMCP.exe`, `vidchopper-install.json`, the three agent skills under `skills`, `yaml-cpp.dll`, the required Qt runtime files, and the Microsoft Visual C++ runtime. It does **not**
 bundle `ffmpeg` or `ffprobe`, so those still need to be on `PATH` or configured in the advanced
 settings dialog.
 
@@ -30,6 +34,7 @@ settings dialog.
 1. Download and unzip `VidChopper-1.4.0-windows-x64.zip`.
 2. Launch `VidChopper.exe`.
 3. Install `ffmpeg` and `ffprobe` separately, or point VidChopper at custom tool paths in Advanced Settings.
+4. To let a local agent use VidChopper, open **Advanced > MCP Setup...** in the app, or run `VidChopperCLI.exe agent status` and follow [Connect an agent](#connect-an-agent).
 
 ## Project Status - 1.4.0 Stable
 
@@ -38,6 +43,9 @@ The 1.4.0 documentation and evidence boundary covers:
 - Cumulative Windows 10/11 x64 and Apple Silicon macOS packages built from one set of compiled sources
 - A Qt 6 desktop shell for loading a video, importing embedded chapters, editing chapter timing and names, choosing output locations, and exporting clips
 - A C++ core library for chapter validation, timestamp parsing and formatting, file naming, output planning, and `ffmpeg` command construction
+- `VidChopperCLI`, with a create-only safe mode (`--non-destructive`) for agents and scripts
+- `VidChopperMCP`, a stdio MCP server with 13 tools, and an `agent` command that registers it with Claude Code, Claude Desktop or Codex
+- Three agent skills (`vidchopper`, `vidchopper-cli`, `vidchopper-mcp`) in every package and at `https://vidchopper.app/agents/`
 - Cross-platform source and CI contracts for native configuration, external FFmpeg/ffprobe tools, and backend-neutral encoder resolution
 - Automatic preference for HEVC NVENC on Windows/Linux and HEVC VideoToolbox on Apple Silicon only after a usable capability test, with x264 as the universal fallback
 - A staged test suite split into fast unit-level coverage and slower `ffmpeg` integration coverage
@@ -62,6 +70,86 @@ authoritative roadmap; repository progress documents are dated snapshots.
 - Detailed advanced settings for encoding, naming, container choice, seek mode, manifest output, metadata handling, and tool paths
 - Checked settings persistence: malformed or out-of-range values fall back to documented UI defaults with a log diagnostic, and write failures remain visible instead of appearing successful
 - Always-dark interface without exposing theme switching
+- An optional MCP setup screen (Advanced > MCP Setup...) that shows whether the server and FFmpeg are found, previews each client change, and adds or removes only the `vidchopper` entry
+- A command-line safe mode that never overwrites, replaces, skips or renames anything that exists and reports a taken path before any work starts
+- An MCP server whose exports are create-only: no tool can overwrite or delete a file, and the server opens no network port
+
+## Command Line
+
+`VidChopperCLI` runs the same probe, plan and export engine as the desktop app. On a Mac where `Install CLI.command`
+has run, the command is `vidchopper`.
+
+```text
+VidChopperCLI <input-video> <chapters.json|chapters.yaml> [options]
+VidChopperCLI <input-video> --embedded [options]
+VidChopperCLI chop <input-video> <chapters.json|chapters.yaml> [options]
+VidChopperCLI agent status|register|unregister|manifest
+```
+
+Add `--non-destructive` when an agent or a script runs the export. Safe mode creates new files only: nothing that
+exists is overwritten, replaced, skipped or renamed, no settings file is written, and nothing asks for confirmation.
+Every output path is checked before FFmpeg starts, and a path that is already taken stops the run with exit code 1
+before anything is created.
+
+```sh
+vidchopper talk.mp4 talk.chapters.json --non-destructive --dry-run --output-directory talk-clips
+vidchopper talk.mp4 talk.chapters.json --non-destructive --output-directory talk-clips --json
+```
+
+```powershell
+& "C:\Tools\VidChopper\VidChopperCLI.exe" "C:\Media\talk.mp4" "C:\Media\talk.chapters.json" --non-destructive --dry-run --output-directory "C:\Media\talk-clips"
+```
+
+| Safe mode flag | Meaning |
+| --- | --- |
+| `--non-destructive` | Turn on safe mode. |
+| `--output-directory <path>` | Write clips and manifests to this folder instead of the ChapterFile's `output.folder`. |
+| `--execution-id <id>` | Name the run (letters, digits and `-`, up to 64 characters). Manifest file names contain it. |
+| `--json` | Print one JSON result on stdout instead of text. |
+
+Exit codes are `0` done, `1` rejected before any work (a bad argument or a collision), `2` failed after work started
+(clips already published are kept and listed) and `3` FFmpeg or ffprobe missing or unusable. Options that ask for
+the opposite, such as `--overwrite`, `--force` or `-y`, are rejected in safe mode. Without `--non-destructive` the
+command line behaves as in 1.2.0. [CLI safe mode](docs/cli-safe-mode.md) lists every field of the JSON result and
+every error code.
+
+## MCP Server
+
+`VidChopperMCP` is a native MCP server over stdio. It opens no network port, needs no desktop app, and no tool can
+overwrite or delete a file. Run `VidChopperMCP --describe` to print its tool list.
+
+| Tool | What it does |
+| --- | --- |
+| `get_capabilities` | Reports the version, whether FFmpeg and ffprobe are ready, the encoders and the limits. Call it first. |
+| `probe_video` | Reads a video's duration, frame rate, streams and embedded chapters. |
+| `read_chapter_file` | Reads and checks an existing ChapterFile. |
+| `generate_chapters` | Splits a video into N equal chapters without writing anything. |
+| `validate_chapters` | Checks chapters against a video without exporting. |
+| `save_chapter_file` | Writes chapters to a new ChapterFile. |
+| `plan_export` | Previews the clips, paths and manifests of an export without creating anything. |
+| `start_export` | Starts an export in the background and returns a `run_id`. |
+| `list_export_jobs` | Lists this session's export runs with their state and progress. |
+| `get_export_status` | Follows one run: state, progress and the clip being encoded. |
+| `cancel_export` | Stops a run. Clips already published are kept. |
+| `get_export_result` | Lists every clip and manifest a run created, with collisions and errors. |
+| `verify_outputs` | Probes each finished clip again and compares its length with the plan. |
+
+## Connect an Agent
+
+`VidChopperCLI` and `VidChopperMCP` both accept the `agent` command. It finds the installed VidChopper, checks that
+the MCP server starts, and adds one `vidchopper` entry to Claude Code, Claude Desktop or Codex for the current user.
+
+```sh
+vidchopper agent status
+vidchopper agent register --client claude-code --dry-run
+vidchopper agent register --client claude-code
+```
+
+`--client` takes `claude-code`, `claude-desktop` or `codex`. `--dry-run` prints the exact command or file diff and
+changes nothing. Registering twice changes nothing, and `agent unregister --client <name>` removes only VidChopper's
+entry. Open a new session afterwards (quit and reopen Claude Desktop) so the client loads the server. The desktop
+app's **Advanced > MCP Setup...** screen does the same with a preview of each change. [Agent
+connection](docs/agent-connection.md) covers discovery, the install manifest and each client.
 
 ## Contributing
 
@@ -130,9 +218,8 @@ The CLI's Qt-free ChapterFile loader accepts `.json`, `.yaml`, and `.yml` files,
 
 The CLI probes inputs, plans and exports chapters, supports dry runs, reports bounded progress, and writes
 per-job JSON/CSV manifests. Run `VidChopperCLI.exe --version` to confirm the installed package version.
-The setup, ChapterFile, dry-run, export, manifest, error, and safety journey is staged for
-[`https://vidchopper.app/docs`](https://vidchopper.app/docs). Until the production rollout is
-live-validated, use the repository documentation as the authoritative source.
+The setup, ChapterFile, safe mode, MCP, dry-run, export, manifest, error, and safety guides are at
+[`https://vidchopper.app/docs`](https://vidchopper.app/docs).
 
 ```powershell
 cmake --preset core-release
@@ -169,17 +256,15 @@ cmake --build --preset windows-gui-release
 ctest --test-dir build/windows-gui-release -C Release -L qt --output-on-failure
 ```
 
-### GitHub Release Packaging
+### Release Packaging
 
-The manually triggered release workflow:
+The 1.4.0 packages were built and checked on local machines, not by a hosted workflow run:
 
-- builds and smoke-tests the Windows ZIP on separate Windows 2022 runners
-- imports a passed macOS Candidate run only when it has the same source commit
-- aggregates and retains all six candidate/checksum files with machine-readable evidence
-- promotes a named prior candidate run without rebuilding after the evidence checks pass
-- pauses at the protected release environment, publishes the unchanged candidates, and compares every remote byte stream
+- `tools/package-windows.ps1`, `tools/package-macos-app.sh --sign` and `tools/package-macos-cli.sh` assemble the ZIP, the DMG and the standalone Mac archive
+- `tools/verify-release-archive.ps1 -E2eTestDirectory` and `tools/verify-macos-candidate.sh` check those exact bytes, including safe mode, agent registration and the MCP end-to-end tests
+- `packaging/releases/1.4.0.json` records each asset's size and SHA-256, and the [release evidence](docs/1.4.0-release-evidence.md) records the checks that ran
 
-That release asset is the intended end-user download. Building from source is only necessary for development, debugging, or local modification work.
+The `Release` and `macOS Candidate` workflows in `.github/workflows/` are disabled. The published release asset is the intended end-user download. Building from source is only necessary for development, debugging, or local modification work.
 
 ## Test Strategy
 
@@ -196,14 +281,11 @@ This split exists because the export path depends on external media tooling, whi
 The current CLI flags are the only flags documented as released behavior: `--embedded`, `--dry-run`,
 `--config`, `--config-path`, `--portable`, `--crf`, `--cq`, `--preset`, `--threads`,
 `--aggregate-json`, `--aggregate-csv`, `--stop-on-first-error`, `--use-gui-config`, `--version`, and
-`--help`/`-h`. The ChapterFile path is a positional argument. `--config` and `--config-path` select
+`--help`/`-h`, plus the safe mode flags `--non-destructive`, `--output-directory`, `--execution-id` and `--json`.
+`chop` is an optional first word before the input, and `agent` selects the agent command. The ChapterFile path is a positional argument. `--config` and `--config-path` select
 one explicit CLI settings file; `--portable` selects the deterministic sidecar beside the executable.
 Those modes cannot be combined. There are no `--ffmpeg` or `--ffprobe` flags; use the current
 [CLI reference](docs/cli-config-schema.md) and [settings reference](docs/cli-settings.md).
-
-`--non-destructive` runs the CLI in safe mode for agents and scripts: it creates new files only, reports a
-taken path as a collision instead of replacing it, writes no settings and never asks for confirmation. It
-comes with `--output-directory`, `--execution-id` and `--json`; see [CLI safe mode](docs/cli-safe-mode.md).
 
 VidChopper accepts external FFmpeg and ffprobe from a configured path, `PATH`, common Homebrew locations,
 and standard Unix locations, then validates that each executable runs `-version` and reports a supported
@@ -223,7 +305,9 @@ Silicon Macs in 1.4.0.
 Three skills in `.agents/skills/` let an agent connect to a local VidChopper and cut videos: `vidchopper` (start
 here; it connects the agent and chooses between the command line and MCP), `vidchopper-cli` (the command line in
 safe mode) and `vidchopper-mcp` (the MCP server tools). Each works on its own and runs on the user's computer.
-`packaging/agent-skills/README.md` explains installing them as one package. See
+They ship in every package (`skills` beside the Windows programs, `Contents/Resources/skills` in the Mac app) and
+are hosted at [`https://vidchopper.app/agents/`](https://vidchopper.app/agents/vidchopper/SKILL.md), one by one and as one
+download. `packaging/agent-skills/README.md` explains installing them as one package. See
 [agent connection](docs/agent-connection.md) for the commands behind the connect step.
 
 ## Design Notes
@@ -248,12 +332,17 @@ Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVE
 - Frame-mode editing uses the probed video frame rate rounded to a whole-number display FPS for the table editor
 - Existing embedded chapters are imported as editable start/end segments, but advanced source metadata mapping is intentionally conservative
 - The current public package contains the GUI, CLI and MCP server executables, but ffmpeg/ffprobe remain separate dependencies
+- `agent register` covers Claude Code, Claude Desktop and Codex; other MCP clients need their entry added by hand
+- The macOS app and CLI are ad-hoc signed, not notarized, so a browser download needs the one-time per-app approval in System Settings
 
 ## Repository Structure
 
 - `src/core/`: domain logic, timestamp handling, chapter planning, naming, and `ffmpeg` command construction
 - `src/services/`: shared Qt-free process execution and `ffprobe` metadata parsing
-- `src/cli/`: Qt-free command parsing, settings, ChapterFile loading, dry-run planning, and export execution
+- `src/request/`: the shared request engine that turns a CLI or MCP request into a checked export plan
+- `src/cli/`: Qt-free command parsing, settings, ChapterFile loading, dry-run planning, safe mode, and export execution
+- `src/mcp/`: the `VidChopperMCP` stdio server and its 13 tools
+- `src/acquisition/`: install discovery, the install manifest, client registration behind the `agent` command and the MCP setup screen
 - `src/qt/`: Qt application shell, settings persistence, chapter table model, queued probe adapter, GPU detection, and export coordination
 - `tests/`: staged native tests
 - `.agents/skills/`: the `vidchopper`, `vidchopper-cli` and `vidchopper-mcp` agent skills; `packaging/agent-skills/` holds their install README
