@@ -297,6 +297,11 @@ private:
         for (const std::string& argument : arguments) {
             command_line += L" " + quote_argument(path_from_utf8(argument).wstring());
         }
+        if (!own_process_group) {
+            // A child inherits whether Ctrl+C is ignored from its parent, and a test run started from a script host
+            // may have it ignored. Ctrl+C is turned back on here so that the server gets it as it would from a console.
+            SetConsoleCtrlHandler(nullptr, FALSE);
+        }
         auto startup = STARTUPINFOW {};
         startup.cb = sizeof(startup);
         startup.dwFlags = STARTF_USESTDHANDLES;
@@ -714,8 +719,9 @@ auto test_ctrl_c_reaps_ffmpeg(const Path& slow) -> void {
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
     server.request_termination(true);
     const std::optional<int> exit_code = server.wait_exit(seconds {20});
-    test_support::expect_true(
-        exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code, "Ctrl+C ends the server");
+    test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
+        "Ctrl+C ends the server, exit code "
+            + (exit_code.has_value() ? std::to_string(*exit_code) : "none (still running)"));
     test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
     expect_no_staging(session.output);
 }
