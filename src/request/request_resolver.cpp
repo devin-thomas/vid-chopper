@@ -239,7 +239,8 @@ auto resolve_export_request(const ExportRequest& request,
     for (auto index = size_t {0}; index < request.jobs.size(); ++index) {
         const JobRequest& job = request.jobs[index];
         const ExportSettings effective_settings = apply_settings_overrides(base_settings, job.settings);
-        const ProbeResult probe = probe_service.probe(path_from_utf8(effective_settings.ffprobe_path), job.source_path);
+        const ProbeResult probe = probe_service.probe(
+            path_from_utf8(effective_settings.ffprobe_path), job.source_path, environment.stop_token);
         if (!probe.ok()) {
             report(resolution.diagnostics, bounds, RequestErrorCode::ProbeFailed, probe.error_message, index);
             return resolution;

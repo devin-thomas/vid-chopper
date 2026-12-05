@@ -9,6 +9,7 @@
 #include "services/process_runner.hpp"
 
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,8 @@ namespace vidchopper {
 struct RequestEnvironment {
     ProcessExecutor process_executor {run_process};
     DirectoryScanner directory_scanner;
+    // Stops the probe processes of a resolution that is no longer wanted. Empty means never.
+    std::stop_token stop_token;
 };
 
 struct ResolveOptions {
