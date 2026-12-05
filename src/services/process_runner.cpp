@@ -183,6 +183,22 @@ auto read_pipe(const HANDLE pipe,
     return SetHandleInformation(read_end.get(), HANDLE_FLAG_INHERIT, 0) != FALSE;
 }
 
+// An inheritable handle on NUL, so the child reads end-of-file instead of the parent's console or pipe.
+[[nodiscard]] auto open_null_input() -> Handle {
+    auto security = SECURITY_ATTRIBUTES {
+        .nLength = sizeof(SECURITY_ATTRIBUTES),
+        .lpSecurityDescriptor = nullptr,
+        .bInheritHandle = TRUE,
+    };
+    return Handle {CreateFileW(L"NUL",
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        &security,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr)};
+}
+
 #endif
 
 #ifndef _WIN32
@@ -239,6 +255,7 @@ enum class ChildStartOperation : i32 {
     StandardError = 3,
     CloseOnExec = 4,
     Execute = 5,
+    StandardInput = 6,
 };
 
 struct ChildStartError {
@@ -334,6 +351,8 @@ auto drain_pipe(FileDescriptor& descriptor,
         return "redirect standard output";
     case ChildStartOperation::StandardError:
         return "redirect standard error";
+    case ChildStartOperation::StandardInput:
+        return "redirect standard input";
     case ChildStartOperation::CloseOnExec:
         return "configure startup pipe";
     case ChildStartOperation::Execute:
@@ -391,10 +410,19 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         return ProcessResult {.error_message = windows_error_message(error_code)};
     }
 
+    const auto null_input = open_null_input();
+    if (!null_input.valid()) {
+        const DWORD error_code = GetLastError();
+        return ProcessResult {
+            .state = ProcessExitState::FailedStart,
+            .error_message = std::format("open standard input: {}", windows_error_message(error_code)),
+        };
+    }
+
     auto startup = STARTUPINFOW {};
     startup.cb = sizeof(STARTUPINFOW);
     startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.hStdInput = null_input.get();
     startup.hStdOutput = stdout_write.get();
     startup.hStdError = stderr_write.get();
     auto process_info = PROCESS_INFORMATION {};
@@ -516,6 +544,16 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         };
     }
 
+    // The child never reads the parent's standard input. Inheriting it would let a background process group
+    // stop on SIGTTIN when the parent runs from a terminal, and would let the child consume the parent's input.
+    auto null_input = FileDescriptor {::open("/dev/null", O_RDONLY | O_CLOEXEC)};
+    if (!null_input.valid()) {
+        return ProcessResult {
+            .state = ProcessExitState::FailedStart,
+            .error_message = posix_error_message("Could not open standard input", errno),
+        };
+    }
+
     auto executable_text = request.executable.string();
     auto argument_storage = request.arguments;
     auto argv = std::vector<char*> {};
@@ -549,12 +587,22 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         if (::fcntl(STDERR_FILENO, F_SETFD, 0) != 0) {
             report_child_start_error(startup_error_write.get(), ChildStartOperation::CloseOnExec, errno);
         }
+        if (::dup2(null_input.get(), STDIN_FILENO) < 0) {
+            report_child_start_error(startup_error_write.get(), ChildStartOperation::StandardInput, errno);
+        }
+        if (::fcntl(STDIN_FILENO, F_SETFD, 0) != 0) {
+            report_child_start_error(startup_error_write.get(), ChildStartOperation::CloseOnExec, errno);
+        }
 
-        const auto descriptors = std::array<int, 5> {
-            stdout_read.get(), stdout_write.get(), stderr_read.get(), stderr_write.get(), startup_error_read.get()};
+        const auto descriptors = std::array<int, 6> {stdout_read.get(),
+            stdout_write.get(),
+            stderr_read.get(),
+            stderr_write.get(),
+            startup_error_read.get(),
+            null_input.get()};
         for (const int descriptor : descriptors) {
-            if (descriptor >= 0 && descriptor != STDOUT_FILENO && descriptor != STDERR_FILENO
-                && descriptor != startup_error_write.get()) {
+            if (descriptor >= 0 && descriptor != STDIN_FILENO && descriptor != STDOUT_FILENO
+                && descriptor != STDERR_FILENO && descriptor != startup_error_write.get()) {
                 static_cast<void>(::close(descriptor));
             }
         }
@@ -565,6 +613,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     stdout_write.reset();
     stderr_write.reset();
     startup_error_write.reset();
+    null_input.reset();
     auto process_group_error = std::string {};
     if (::setpgid(child, child) != 0 && errno != EACCES && errno != ESRCH) {
         process_group_error = posix_error_message("Could not confirm process group", errno);

@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -85,6 +86,65 @@ namespace {
 }
 #endif
 
+// Replaces the test process's standard input with a pipe that holds data and never reaches end-of-file, then
+// restores it. A child that inherits this input blocks (or reads the data); a child with its own input does not.
+class ScopedBlockingStandardInput final {
+public:
+    ScopedBlockingStandardInput() {
+#ifdef _WIN32
+        auto security = SECURITY_ATTRIBUTES {
+            .nLength = sizeof(SECURITY_ATTRIBUTES),
+            .lpSecurityDescriptor = nullptr,
+            .bInheritHandle = TRUE,
+        };
+        test_support::expect_true(CreatePipe(&read_end_, &write_end_, &security, 0) != FALSE, "stdin pipe should open");
+        auto written = DWORD {0};
+        test_support::expect_true(
+            WriteFile(write_end_, "parent input", 12, &written, nullptr) != FALSE && written == 12,
+            "stdin pipe should accept data");
+        saved_ = GetStdHandle(STD_INPUT_HANDLE);
+        test_support::expect_true(SetStdHandle(STD_INPUT_HANDLE, read_end_) != FALSE, "stdin should be replaceable");
+#else
+        auto descriptors = std::array<int, 2> {};
+        test_support::expect_true(::pipe(descriptors.data()) == 0, "stdin pipe should open");
+        read_end_ = descriptors[0];
+        write_end_ = descriptors[1];
+        test_support::expect_true(::write(write_end_, "parent input", 12) == 12, "stdin pipe should accept data");
+        saved_ = ::dup(STDIN_FILENO);
+        test_support::expect_true(::dup2(read_end_, STDIN_FILENO) >= 0, "stdin should be replaceable");
+#endif
+    }
+    ScopedBlockingStandardInput(const ScopedBlockingStandardInput&) = delete;
+    auto operator=(const ScopedBlockingStandardInput&) -> ScopedBlockingStandardInput& = delete;
+    ~ScopedBlockingStandardInput() {
+#ifdef _WIN32
+        static_cast<void>(SetStdHandle(STD_INPUT_HANDLE, saved_));
+        static_cast<void>(CloseHandle(read_end_));
+        static_cast<void>(CloseHandle(write_end_));
+#else
+        if (saved_ >= 0) {
+            static_cast<void>(::dup2(saved_, STDIN_FILENO));
+            static_cast<void>(::close(saved_));
+        } else {
+            static_cast<void>(::close(STDIN_FILENO));
+        }
+        static_cast<void>(::close(read_end_));
+        static_cast<void>(::close(write_end_));
+#endif
+    }
+
+private:
+#ifdef _WIN32
+    HANDLE read_end_ {nullptr};
+    HANDLE write_end_ {nullptr};
+    HANDLE saved_ {nullptr};
+#else
+    int read_end_ {-1};
+    int write_end_ {-1};
+    int saved_ {-1};
+#endif
+};
+
 } // namespace
 
 auto main(const int argument_count, char** arguments) -> int {
@@ -108,6 +168,12 @@ auto main(const int argument_count, char** arguments) -> int {
         }
         if (mode == "--exit-7") {
             return 7;
+        }
+        if (mode == "--read-stdin") {
+            const auto input =
+                std::string {std::istreambuf_iterator<char> {std::cin}, std::istreambuf_iterator<char> {}};
+            std::cout << "stdin bytes: " << input.size();
+            return 0;
         }
         if (mode == "--stderr-large") {
             std::cerr << std::string(10000, 'x');
@@ -220,6 +286,20 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_eq(signaled.termination_signal, i32 {SIGTERM}, "signal information should be retained");
     test_support::expect_true(contains(signaled.error_message, "signal"), "signal diagnostics should name the signal");
 #endif
+
+    {
+        const auto blocking_input = ScopedBlockingStandardInput {};
+        const ProcessResult isolated_input = run_process(ProcessRequest {
+            .executable = self,
+            .arguments = {"--read-stdin"},
+            .timeout = std::chrono::seconds {5},
+        });
+        test_support::expect_eq(
+            isolated_input.state, ProcessExitState::Success, "a child must not wait on the parent's standard input");
+        test_support::expect_eq(isolated_input.standard_output,
+            std::string {"stdin bytes: 0"},
+            "a child should read end-of-file, not the parent's standard input");
+    }
 
     const ProcessResult crash = run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}});
     test_support::expect_eq(crash.state, ProcessExitState::Crashed, "aborted child should be reported as a crash");
