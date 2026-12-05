@@ -66,6 +66,9 @@ struct TomlServerLookup {
     std::string command;
     std::vector<std::string> args;
     bool has_command {false};
+    // The file ends inside a multi-line string or an unclosed array or inline table, so it is not valid TOML and
+    // a table appended to it would not be read as one.
+    bool malformed {false};
 };
 
 [[nodiscard]] auto toml_lookup_server(std::string_view text, std::string_view name) -> TomlServerLookup;

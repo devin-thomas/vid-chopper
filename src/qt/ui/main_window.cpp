@@ -1,5 +1,7 @@
 #include "qt/ui/main_window.hpp"
 
+#include "acquisition/client_registration.hpp"
+#include "acquisition/install_discovery.hpp"
 #include "core/chapter_plan.hpp"
 #include "core/command_builder.hpp"
 #include "core/timecode.hpp"
@@ -13,6 +15,7 @@
 #include "qt/ui/demo_automation_controller.hpp"
 #include "qt/ui/export_start_policy.hpp"
 #include "qt/ui/log_view_controller.hpp"
+#include "qt/ui/mcp_setup_dialog.hpp"
 #include "qt/ui/presentation_controller.hpp"
 
 #include <QAction>
@@ -230,6 +233,7 @@ auto MainWindow::create_menus() -> void {
 
     auto* advanced_menu = menuBar()->addMenu("&Advanced");
     advanced_menu->addAction("&Settings...", this, &MainWindow::open_advanced_settings);
+    advanced_menu->addAction("&MCP Setup...", this, &MainWindow::open_mcp_setup);
     advanced_menu->addAction("&Re-detect Encoder Capability", this, &MainWindow::redetect_gpu);
     advanced_menu->addAction("&Reset Output Directory", this, &MainWindow::reset_output_directory);
     auto* open_output_folder_action = new QAction {"Open Output &Folder", this};
@@ -460,6 +464,12 @@ auto MainWindow::remove_selected_chapters() -> void {
     }
 
     chapter_model_->remove_rows(removable_rows);
+}
+
+auto MainWindow::open_mcp_setup() -> void {
+    const Path running = qstring_to_path(QApplication::applicationFilePath());
+    auto dialog = McpSetupDialog {current_discovery_environment(running), current_client_environment(), this};
+    dialog.exec();
 }
 
 auto MainWindow::open_advanced_settings() -> void {

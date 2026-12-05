@@ -173,6 +173,19 @@ struct World {
         return mcp_path();
     }
 
+    // The packaged macOS layout that install discovery finds without being told where it is.
+    auto install_bundle() const -> Path {
+        const Path app = home / "Applications" / "VidChopper.app" / "Contents" / "MacOS";
+        make_executable(app / "VidChopperCLI", "cli bytes");
+        make_executable(app / "VidChopperMCP", "mcp bytes");
+        return app / "VidChopperMCP";
+    }
+
+    // Claude Desktop counts as installed once it has created its configuration folder.
+    auto add_claude_desktop() const -> void {
+        std::filesystem::create_directories(desktop_json().parent_path());
+    }
+
     [[nodiscard]] auto descriptor() const -> McpDescriptor {
         return *parse_mcp_descriptor(fake_describe(version));
     }

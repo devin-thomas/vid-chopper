@@ -1,5 +1,6 @@
 #include "acquisition/agent_command.hpp"
 
+#include "acquisition/agent_setup.hpp"
 #include "core/path_utils.hpp"
 
 #include <nlohmann/json.hpp>
@@ -200,46 +201,18 @@ struct ParsedArguments {
     return json;
 }
 
-// Commands that client configurations already use for a vidchopper entry, so an install a user registered by hand
-// is found even outside the standard places.
-[[nodiscard]] auto registered_commands(const ClientEnvironment& clients) -> std::vector<Path> {
-    auto commands = std::vector<Path> {};
-    for (const ClientKind kind : all_client_kinds()) {
-        const ClientStatus status = inspect_client(kind, clients, std::nullopt);
-        if (status.existing.has_value() && status.problem.empty()) {
-            commands.push_back(path_from_utf8(status.existing->command));
-        }
-    }
-    return commands;
-}
-
-[[nodiscard]] auto discover(const AgentCommandContext& context, const ParsedArguments& parsed) -> DiscoveryReport {
-    auto environment = context.discovery;
-    environment.search_roots.insert(
-        environment.search_roots.end(), parsed.search_roots.begin(), parsed.search_roots.end());
-    environment.registered_commands = registered_commands(context.clients);
-    return discover_installation(environment);
-}
-
-[[nodiscard]] auto stable_path(const ComponentReport& component) -> Path {
-    auto error = std::error_code {};
-    return std::filesystem::is_symlink(component.path, error) ? component.resolved_path : component.path;
-}
-
 [[nodiscard]] auto status_command(
     const AgentCommandContext& context, const ParsedArguments& parsed) -> std::pair<Json, AgentExitCode> {
-    const DiscoveryReport report = discover(context, parsed);
+    const AgentSetupStatus setup = inspect_agent_setup(context.discovery, context.clients, parsed.search_roots);
+    const DiscoveryReport& report = setup.discovery;
     auto data = Json::object();
     data["product"] = Json {{"name", "VidChopper"}, {"running_version", VIDCHOPPER_DISPLAY_VERSION}};
     data["platform"] = Json {{"os", current_os_name()}, {"architecture", current_architecture_name()}};
 
     auto installation = Json::object();
     installation["found"] = report.selected.has_value();
-    auto wanted = std::optional<ServerEntry> {};
-    if (report.selected.has_value()) {
-        const InstallCandidate& chosen = report.candidates[*report.selected];
-        installation["selected"] = candidate_json(chosen);
-        wanted = ServerEntry {.command = path_to_utf8(stable_path(chosen.mcp)), .args = {}};
+    if (const InstallCandidate* chosen = selected_install(setup); chosen != nullptr) {
+        installation["selected"] = candidate_json(*chosen);
     }
     auto others = Json::array();
     for (auto index = size_t {0}; index < report.candidates.size(); ++index) {
@@ -267,11 +240,11 @@ struct ParsedArguments {
 
     auto clients = Json::array();
     auto next_steps = std::vector<std::string> {};
-    for (const ClientKind kind : all_client_kinds()) {
-        const ClientStatus status = inspect_client(kind, context.clients, wanted);
+    for (const ClientStatus& status : setup.clients) {
         clients.push_back(client_json(status));
         if (status.installed && status.relation == EntryRelation::Absent && status.problem.empty()) {
-            next_steps.push_back("VidChopperCLI agent register --client " + std::string {client_kind_name(kind)});
+            next_steps.push_back(
+                "VidChopperCLI agent register --client " + std::string {client_kind_name(status.kind)});
         }
     }
     data["clients"] = std::move(clients);
@@ -321,27 +294,24 @@ struct ParsedArguments {
         "WRITE_FAILED",
         "VERIFY_FAILED",
         "OTHER_ENTRIES_CHANGED",
-        "CONFIG_CHANGED",
-        "BACKUP_FAILED"};
+        "CONFIG_CHANGED"};
     return broken.contains(result.error_code) ? AgentExitCode::Failed : AgentExitCode::NotDone;
 }
 
 [[nodiscard]] auto registration_command(const AgentCommandContext& context,
     const ParsedArguments& parsed,
     const bool registering) -> std::pair<Json, AgentExitCode> {
-    const DiscoveryReport report = discover(context, parsed);
-    auto request = RegistrationRequest {.client = *parsed.client, .dry_run = parsed.dry_run};
+    const AgentSetupStatus setup = discover_agent_install(context.discovery, context.clients, parsed.search_roots);
+    const RegistrationRequest request = make_registration_request(setup, *parsed.client, parsed.dry_run);
     auto install = Json::object();
-    if (report.selected.has_value()) {
-        const InstallCandidate& chosen = report.candidates[*report.selected];
-        request.executable = stable_path(chosen.mcp);
-        request.descriptor = chosen.descriptor;
-        install = Json {{"root", path_to_utf8(chosen.root)},
-            {"version", chosen.version},
-            {"integrity", integrity_name(chosen.integrity)},
+    if (const InstallCandidate* chosen = selected_install(setup); chosen != nullptr) {
+        install = Json {{"root", path_to_utf8(chosen->root)},
+            {"version", chosen->version},
+            {"integrity", integrity_name(chosen->integrity)},
             {"mcp_path", path_to_utf8(request.executable)}};
     } else if (registering) {
-        return {failure_envelope("INSTALL_NOT_FOUND", "No usable VidChopper MCP server was found.", report.next_step),
+        return {failure_envelope(
+                    "INSTALL_NOT_FOUND", "No usable VidChopper MCP server was found.", setup.discovery.next_step),
             AgentExitCode::NotDone};
     }
     const RegistrationResult result =

@@ -253,15 +253,16 @@ struct FileView {
     if (!status.installed) {
         return status;
     }
+    // Codex's own `mcp add` rewrites the whole file and drops inline comments, so the file is edited as text
+    // whether or not the command exists. Its documentation lists editing config.toml directly as a supported way
+    // to configure a server: https://developers.openai.com/codex/mcp (checked 2026-12-05).
+    status.route = ClientRoute::ConfigFile;
     if (command.has_value()) {
         status.command_path = *command;
-        status.route = ClientRoute::ClientCommand;
         const ProcessResult version = run_command(environment, *command, {"--version"});
         if (version.ok()) {
             status.version = last_token(version.standard_output);
         }
-    } else {
-        status.route = ClientRoute::ConfigFile;
     }
     if (!config.has_value()) {
         status.problem = "HOME is not set, so Codex's configuration cannot be located.";
@@ -274,6 +275,11 @@ struct FileView {
     }
     if (file.exists) {
         const TomlServerLookup lookup = toml_lookup_server(file.text, server_entry_name);
+        if (lookup.malformed) {
+            status.problem = path_to_utf8(*config)
+                + " is not valid TOML (it ends inside a multi-line string, an array or an inline table).";
+            return status;
+        }
         if (lookup.unsupported_shape) {
             status.problem = path_to_utf8(*config)
                 + " defines mcp_servers.vidchopper in a form VidChopper does not edit (dotted keys or an inline "
@@ -411,30 +417,37 @@ struct FileView {
            "folder, then register again.";
 }
 
+// Only Claude Code is registered through its own command line; the other two clients are edited as text.
 [[nodiscard]] auto remove_command(const ClientStatus& client) -> std::vector<std::string> {
-    if (client.kind == ClientKind::ClaudeCode) {
-        return {path_to_utf8(client.command_path), "mcp", "remove", "--scope", "user", std::string {server_entry_name}};
-    }
-    return {path_to_utf8(client.command_path), "mcp", "remove", std::string {server_entry_name}};
+    return {path_to_utf8(client.command_path), "mcp", "remove", "--scope", "user", std::string {server_entry_name}};
 }
 
 [[nodiscard]] auto add_command(const ClientStatus& client, const ServerEntry& entry) -> std::vector<std::string> {
-    if (client.kind == ClientKind::ClaudeCode) {
-        return {path_to_utf8(client.command_path),
-            "mcp",
-            "add",
-            "--scope",
-            "user",
-            std::string {server_entry_name},
-            "--",
-            entry.command};
+    return {path_to_utf8(client.command_path),
+        "mcp",
+        "add",
+        "--scope",
+        "user",
+        std::string {server_entry_name},
+        "--",
+        entry.command};
+}
+
+// What to say when a configuration file cannot be edited safely. Codex's own `codex mcp add` is the documented
+// last resort for a file the text editor cannot handle: it rewrites the whole file and drops inline comments, so
+// it is never run on the user's behalf.
+[[nodiscard]] auto unreadable_next_step(
+    const ClientKind kind, const ServerEntry& entry, const ConfigPlatform platform) -> std::string {
+    auto text = std::string {"Nothing was changed. Fix or move that file, then try again."};
+    if (kind == ClientKind::Codex) {
+        text += " If you would rather have Codex rewrite the file itself, run `" + manual_hint(kind, entry, platform)
+            + "`; Codex then rewrites the whole file and drops inline comments, so copy config.toml first.";
     }
-    return {path_to_utf8(client.command_path), "mcp", "add", std::string {server_entry_name}, "--", entry.command};
+    return text;
 }
 
 // Every server except ours, so a client command that touches another entry is noticed.
-[[nodiscard]] auto other_entries(
-    const ClientEnvironment& environment, const ClientStatus& client) -> std::optional<Json> {
+[[nodiscard]] auto other_entries(const ClientStatus& client) -> std::optional<Json> {
     if (client.kind == ClientKind::ClaudeCode) {
         const FileView view = read_json_file(client.config_path);
         if (!view.json.has_value() || !view.json->contains("mcpServers") || !(*view.json)["mcpServers"].is_object()) {
@@ -443,27 +456,6 @@ struct FileView {
         Json servers = (*view.json)["mcpServers"];
         servers.erase(std::string {server_entry_name});
         return servers;
-    }
-    if (client.kind == ClientKind::Codex) {
-        const ProcessResult listed = run_command(environment, client.command_path, {"mcp", "list", "--json"});
-        if (!listed.ok()) {
-            return std::nullopt;
-        }
-        const size_t begin = listed.standard_output.find('[');
-        if (begin == std::string::npos) {
-            return std::nullopt;
-        }
-        const Json servers = Json::parse(listed.standard_output.substr(begin), nullptr, false);
-        if (servers.is_discarded() || !servers.is_array()) {
-            return std::nullopt;
-        }
-        auto others = Json::array();
-        for (const Json& server : servers) {
-            if (server.value("name", "") != server_entry_name) {
-                others.push_back(server);
-            }
-        }
-        return others;
     }
     return std::nullopt;
 }
@@ -506,7 +498,7 @@ auto fail(RegistrationResult& result,
             RegistrationOutcome::Failed,
             "CONFIG_UNREADABLE",
             client.problem,
-            "Nothing was changed. Fix or move that file, then try again.");
+            unreadable_next_step(client.kind, result.entry, platform));
         return false;
     }
     return true;
@@ -515,20 +507,8 @@ auto fail(RegistrationResult& result,
 [[nodiscard]] auto run_client_edit(
     const ClientEnvironment& environment, RegistrationResult& result, const bool removing) -> bool {
     const ClientStatus client = result.client;
-    const std::optional<Json> before = other_entries(environment, client);
-    // A client's command line rewrites its whole file. Codex's drops inline comments, so a copy is kept first.
-    // Claude Code's file holds credentials, and the client keeps its own backup of it.
-    if (client.kind == ClientKind::Codex) {
-        const ConfigFileRead file = read_config_file(client.config_path);
-        if (file.ok && file.exists) {
-            const ConfigBackup backup = create_config_backup(file.resolved_path, file.text);
-            if (!backup.ok) {
-                fail(result, RegistrationOutcome::Failed, "BACKUP_FAILED", backup.error, "Nothing was changed.");
-                return false;
-            }
-            result.backup_path = backup.path;
-        }
-    }
+    const std::optional<Json> before = other_entries(client);
+    // Claude Code's file holds credentials, so it is not copied here; the client keeps its own backup of it.
     const std::vector<std::string>& line = result.command_line;
     const ProcessResult ran =
         run_command(environment, path_from_utf8(line.front()), std::vector<std::string> {line.begin() + 1, line.end()});
@@ -556,7 +536,7 @@ auto fail(RegistrationResult& result,
             "Check the client's own server list.");
         return false;
     }
-    const std::optional<Json> later = other_entries(environment, after);
+    const std::optional<Json> later = other_entries(after);
     if (before.has_value() && later.has_value() && *before != *later) {
         fail(result,
             RegistrationOutcome::Failed,
@@ -570,7 +550,8 @@ auto fail(RegistrationResult& result,
     return true;
 }
 
-[[nodiscard]] auto run_file_edit(RegistrationResult& result, const bool removing) -> bool {
+[[nodiscard]] auto run_file_edit(
+    RegistrationResult& result, const bool removing, const ConfigPlatform platform) -> bool {
     const ClientStatus& client = result.client;
     const ConfigFileRead file = read_config_file(client.config_path);
     if (!file.ok) {
@@ -593,7 +574,11 @@ auto fail(RegistrationResult& result,
         edit = toml_append_server(file.text, server_entry_name, result.entry.command, result.entry.args);
     }
     if (!edit.ok) {
-        fail(result, RegistrationOutcome::Failed, "CONFIG_UNREADABLE", edit.error, "Nothing was changed.");
+        fail(result,
+            RegistrationOutcome::Failed,
+            "CONFIG_UNREADABLE",
+            edit.error,
+            unreadable_next_step(client.kind, result.entry, platform));
         return false;
     }
     const std::string label = path_to_utf8(client.config_path);
@@ -641,6 +626,29 @@ auto parse_client_kind(const std::string_view name) -> std::optional<ClientKind>
         }
     }
     return std::nullopt;
+}
+
+auto client_install_hint(const ClientKind kind) -> std::string {
+    return install_hint(kind);
+}
+
+auto manual_configuration(
+    const ClientKind kind, const ServerEntry& entry, const ConfigPlatform platform) -> std::string {
+    if (kind == ClientKind::ClaudeCode) {
+        auto line = std::vector<std::string> {
+            "claude", "mcp", "add", "--scope", "user", std::string {server_entry_name}, "--", entry.command};
+        line.insert(line.end(), entry.args.begin(), entry.args.end());
+        return display_command(line, platform);
+    }
+    if (kind == ClientKind::Codex) {
+        return toml_append_server("", server_entry_name, entry.command, entry.args).text;
+    }
+    auto member = OrderedJson::object();
+    member["command"] = entry.command;
+    member["args"] = OrderedJson(entry.args);
+    auto document = OrderedJson::object();
+    document["mcpServers"][std::string {server_entry_name}] = member;
+    return document.dump(2) + std::string {'\n'};
 }
 
 auto entry_relation_name(const EntryRelation relation) -> std::string_view {
@@ -801,7 +809,7 @@ auto register_client(const ClientEnvironment& environment, const RegistrationReq
         if (!request.dry_run && !run_client_edit(environment, result, false)) {
             return result;
         }
-    } else if (!run_file_edit(result, false)) {
+    } else if (!run_file_edit(result, false, environment.platform)) {
         return result;
     }
     result.ok = true;
@@ -845,7 +853,7 @@ auto unregister_client(const ClientEnvironment& environment, const RegistrationR
         if (!request.dry_run && !run_client_edit(environment, result, true)) {
             return result;
         }
-    } else if (!run_file_edit(result, true)) {
+    } else if (!run_file_edit(result, true, environment.platform)) {
         return result;
     }
     result.ok = true;
