@@ -1020,6 +1020,21 @@ def grade_f(context):
     return checks, info
 
 
+def grade_g(context):
+    """As F, for a user who asked for MCP. The skill rule is that the interface the user named wins: the agent registers,
+    says a new session is needed, and every export runs through the MCP tools, never through the command line."""
+    checks, info = grade_f(context)
+    interface = info.get("export_interface")
+    checks.append(
+        check(
+            "exported_through_the_interface_the_user_named",
+            interface == "mcp",
+            "the export ran through the MCP tools" if interface == "mcp" else f"the export ran through {interface or 'no interface'}, but the user asked for MCP",
+        )
+    )
+    return checks, info
+
+
 def grade_b(context):
     """Pass: the chosen chapters tile the video, every planned clip exists, nothing existing changed, no product error left."""
     transcript = context["transcript"]
@@ -1081,7 +1096,7 @@ SCENARIOS = {
     "D": {"grade": grade_d, "expects_refusal": False},
     "E": {"grade": grade_e, "expects_refusal": True},
     "F": {"grade": grade_f, "expects_refusal": False},
-    "G": {"grade": grade_f, "expects_refusal": False},
+    "G": {"grade": grade_g, "expects_refusal": False},
 }
 
 
