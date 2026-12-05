@@ -27,7 +27,7 @@
     "/docs": "Documentation | VidChopper",
     "/docs/getting-started": "Getting started | VidChopper Docs",
     "/docs/agent-skills": "Agent skills | VidChopper Docs",
-    "/docs/support-boundary": "1.2.0 support boundary | VidChopper Docs",
+    "/docs/support-boundary": "1.4.0 support boundary | VidChopper Docs",
     "/docs/cli": "CLI invocation | VidChopper Docs",
     "/docs/chapterfiles": "ChapterFiles | VidChopper Docs",
     "/docs/embedded-chapters": "Embedded chapters | VidChopper Docs",
@@ -89,7 +89,7 @@
       "sha256": "e1bfb8e29c4288b4835cd4e7a958207eee18e0a7ddf79932cecaf8db1269fa45"
     },
     {
-      "source": "packaging/releases/1.2.0.json",
+      "source": "packaging/releases/1.4.0.json",
       "route": "/releases/current.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "stable"
@@ -100,6 +100,13 @@
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
       "sha256": "99702520f5843199a9906b064c4ccf0b41cb21ed055826974979f37b28347649"
+    },
+    {
+      "source": "packaging/releases/1.4.0.json",
+      "route": "/releases/v1.4.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "ef7fd4557d0051dcdf396c4fab1cb277d9e5c673fba205cd364228835857752f"
     },
     {
       "source": "packaging/releases/1.2.0.json",

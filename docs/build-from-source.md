@@ -1,7 +1,7 @@
-# Build VidChopper 1.2.0 from Source
+# Build VidChopper 1.4.0 from Source
 
 This guide covers supported Windows and Apple Silicon macOS builds plus Linux source/CI qualification.
-The 1.2.0 release does not publish or support an end-user Linux package.
+The 1.4.0 release does not publish or support an end-user Linux package.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ The 1.2.0 release does not publish or support an end-user Linux package.
 - The repository-pinned vcpkg baseline from `vcpkg.json`, with `nlohmann-json` and `yaml-cpp` installed
   through the manifest.
 - Qt 6.9 for GUI compilation. The GUI smoke lane supplies the appropriate offscreen environment.
-- External `ffmpeg` and `ffprobe`. The 1.2.0 contract supports versions 6.1 through major 9.x;
+- External `ffmpeg` and `ffprobe`. The 1.4.0 contract supports versions 6.1 through major 9.x;
   neither tool is bundled or auto-installed.
 
 The full GUI build is optional for the core/CLI source lane. Keep the checkout and all generated build
@@ -26,7 +26,7 @@ On an Apple Silicon Mac, bootstrap the prerequisites above and run:
 
 This installs the deployed bundle at `~/Applications/VidChopper.app` and launches it. Use
 `./script/build_and_run.sh --no-launch` to stage without opening the app. For the full local workflow,
-including the published DMG trust flow and optional CLI install, see [macOS 1.2.0 Installation](local-macos-install.md).
+including the published DMG trust flow and optional CLI install, see [macOS 1.4.0 Installation](local-macos-install.md).
 
 ## Bootstrap dependencies
 
@@ -143,8 +143,8 @@ cleanly. Do not add a new GUI command-line flag to reproduce that smoke test; th
 source of truth.
 
 A successful source GUI compile/smoke lane is not a substitute for the exact packaged-candidate gate.
-Linux results remain source/CI evidence only; macOS end-user support requires the published, physically
-qualified 1.2.0 candidates.
+Linux results remain source/CI evidence only; macOS end-user support requires the published, qualified
+1.4.0 packages.
 
 ## Tool and encoder checks
 
@@ -158,12 +158,12 @@ ffprobe -version
 The resolver checks an explicit configured executable first, then `PATH`, common Homebrew locations such
 as `/opt/homebrew/bin` and `/usr/local/bin`, and standard Unix locations such as `/usr/local/bin` and
 `/usr/bin`. It normalizes duplicate candidates, verifies executability, runs `-version`, parses the
-version, and blocks versions below 6.1 or at major 10 and above. The current 1.2.0 source accepts major
+version, and blocks versions below 6.1 or at major 10 and above. The current 1.4.0 source accepts major
 9.x. A supported ffmpeg/ffprobe
 version mismatch remains a visible warning with both paths and versions.
 
 Auto encoder selection must use a real minimal capability encode before hardware export. Auto chooses
-usable HEVC VideoToolbox on Apple Silicon only in the `1.2.0` contract; Windows/Linux use usable HEVC
+usable HEVC VideoToolbox on Apple Silicon only in the `1.4.0` contract; Windows/Linux use usable HEVC
 NVENC when available; all other cases resolve to x264. A failed Auto capability test records the reason
 and falls back to x264 before export. An explicit hardware failure blocks export and never silently
 changes the stored preference.
@@ -171,7 +171,7 @@ changes the stored preference.
 ## Evidence boundary
 
 Record the source commit, OS/version/architecture, compiler, Qt version, FFmpeg and ffprobe paths and
-versions, lane outcome, and any failure or retest note in the [1.2.0 release evidence record](1.2.0-release-evidence.md).
+versions, lane outcome, and any failure or retest note in the [1.4.0 release evidence record](1.4.0-release-evidence.md).
 
 Linux package installation remains intentionally absent because public Linux packages are out of scope
 until 1.3.0.

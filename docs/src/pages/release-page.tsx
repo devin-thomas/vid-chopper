@@ -94,13 +94,13 @@ export function ReleasePage() {
         <article className="release-card">
           <h3>Published packages</h3>
           <ul>
-            <li>Windows x64 portable ZIP with GUI and CLI</li>
-            <li>Apple Silicon macOS DMG with native app</li>
+            <li>Windows x64 portable ZIP with the GUI, CLI and MCP server</li>
+            <li>Apple Silicon macOS DMG with the native app, CLI and MCP server</li>
             <li>
               <a href={releaseMacCliUrl}>Standalone Mac CLI archive</a>
             </li>
             <li>Required Qt and platform runtime files</li>
-            <li>Offline VidChopper CLI skill and integrity manifest</li>
+            <li>Three agent skills and an install manifest with SHA-256 digests</li>
             <li>Release readme, notices, and license files</li>
           </ul>
         </article>

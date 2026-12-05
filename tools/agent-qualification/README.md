@@ -13,7 +13,7 @@ standard library. It needs `claude` (Claude Code 2.1 or newer), `ffmpeg` and `ff
 
 ## Run it
 
-On the Mac that runs the suite (mini2), with the key on stdin:
+On the Apple silicon Mac that runs the suite, with the key on stdin:
 
 ```sh
 sh tools/agent-qualification/run.sh --key-stdin \
@@ -21,11 +21,11 @@ sh tools/agent-qualification/run.sh --key-stdin \
   --scenarios A,B,C,D,E --repeat 3 < key-file
 ```
 
-From the Windows workstation the key never touches a file on the Mac. It is piped over ssh:
+From a Windows machine the key never touches a file on the Mac. It is piped over ssh:
 
 ```sh
-grep -m1 '^CLAUDE_API_KEY=' uppercut.env | cut -d= -f2- | tr -d '\r"' | ssh mini2 \
-  'cd ~/scratch/vidchopper-mcp/wt/<worktree>/tools/agent-qualification && sh run.sh --key-stdin ...'
+grep -m1 '^CLAUDE_API_KEY=' uppercut.env | cut -d= -f2- | tr -d '\r"' | ssh <mac-host> \
+  'cd <checkout>/tools/agent-qualification && sh run.sh --key-stdin ...'
 ```
 
 For a long run, start `run.sh` inside `screen` with `--key-fifo /path/to/fifo` (made with `mkfifo -m 600`) and

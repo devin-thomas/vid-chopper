@@ -20,7 +20,7 @@ The detailed local-to-release evidence contract is the
 - Clean-runner proof: the downloaded public archive started the GUI, kept the CLI Qt-free, retained
   the offline skill integrity tuple, and planned, exported, and duration-verified all 16
   ChapterBuilder chapters.
-- Public verification: the downloaded GitHub ZIP matches the Titan candidate byte-for-byte, and the
+- Public verification: the downloaded GitHub ZIP matches the local Windows candidate byte-for-byte, and the
   Windows archive verifier passes against the public asset with Qt 6.9.3 and FFmpeg/ffprobe 8.1.2.
 
 ## CI Workflow

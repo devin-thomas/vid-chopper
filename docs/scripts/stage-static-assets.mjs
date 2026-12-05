@@ -25,6 +25,8 @@ import {
 } from "./site-contract.mjs";
 
 const execFileAsync = promisify(execFile);
+// Releases that publish the macOS DMG and standalone CLI archive beside the Windows ZIP.
+const macReleaseVersions = ["1.2.0", "1.4.0"];
 
 async function assertNoSymlinkComponents(source) {
   const relative = path.relative(repositoryRoot, source);
@@ -160,7 +162,8 @@ async function validateReleaseContract(validatedSources) {
   const expectedReleaseUrl = `https://github.com/devin-thomas/vid-chopper/releases/tag/${expectedTag}`;
   const windowsAssetName = `VidChopper-${version}-windows-x64.zip`;
   const expectedAssetNames = [windowsAssetName, `${windowsAssetName}.sha256`];
-  if (version === "1.2.0") {
+  // The macOS DMG and standalone CLI archive joined the release set in 1.2.0.
+  if (macReleaseVersions.includes(version)) {
     const macDmgName = `VidChopper-${version}-macos-arm64.dmg`;
     const macCliName = `VidChopper-${version}-macos-arm64-cli.tar.gz`;
     expectedAssetNames.push(
@@ -171,6 +174,8 @@ async function validateReleaseContract(validatedSources) {
     );
   }
   const schemaVersion = schema?.properties?.version?.const;
+  // A release-ready record is hash-qualified and not yet published: no publication time, assets "qualified".
+  const releaseReady = releaseMetadata.publicationStatus === "release-ready";
   const publishedAt = new Date(releaseMetadata.publishedAt);
 
   requireRelease(
@@ -189,12 +194,20 @@ async function validateReleaseContract(validatedSources) {
     releaseMetadata.channel === expectedChannel,
     `channel must be ${expectedChannel}`,
   );
-  requireRelease(
-    !Number.isNaN(publishedAt.valueOf()) &&
-      publishedAt.toISOString().replace(".000Z", "Z") ===
-        releaseMetadata.publishedAt,
-    "publishedAt must be canonical RFC 3339 UTC",
-  );
+  if (releaseReady) {
+    requireRelease(
+      releaseMetadata.publishedAt === null,
+      "a release-ready record must not carry a publication time",
+    );
+  } else {
+    requireRelease(
+      releaseMetadata.publicationStatus === "published" &&
+        !Number.isNaN(publishedAt.valueOf()) &&
+        publishedAt.toISOString().replace(".000Z", "Z") ===
+          releaseMetadata.publishedAt,
+      "publishedAt must be canonical RFC 3339 UTC",
+    );
+  }
   requireRelease(
     /^[a-f0-9]{40}$/.test(releaseMetadata.sourceCommit ?? ""),
     "sourceCommit must be a full lowercase Git SHA",
@@ -237,6 +250,12 @@ async function validateReleaseContract(validatedSources) {
     requireRelease(
       /^[a-f0-9]{64}$/.test(releaseAsset?.sha256 ?? ""),
       "asset SHA-256 must be 64 lowercase hexadecimal characters",
+    );
+    requireRelease(
+      releaseAsset?.status === (releaseReady ? "qualified" : "published"),
+      releaseReady
+        ? "asset must be qualified"
+        : "asset must be published",
     );
   }
   if (displayVersion !== version) {

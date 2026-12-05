@@ -570,20 +570,16 @@ if [[ "$(shasum -a 256 "$DMG_PATH" | awk '{ print $1 }')" != "$ORIGINAL_DMG_HASH
     exit 1
 fi
 
-FFMPEG_PATH="$(command -v ffmpeg)"
-FFPROBE_PATH="$(command -v ffprobe)"
 FFMPEG_VERSION="$(ffmpeg -version | sed -n '1p')"
 FFPROBE_VERSION="$(ffprobe -version | sed -n '1p')"
 OS_VERSION="$(sw_vers -productVersion)"
 OS_BUILD="$(sw_vers -buildVersion)"
-MACHINE_MODEL="$(sysctl -n hw.model)"
-CPU_MODEL="$(sysctl -n machdep.cpu.brand_string)"
 DMG_SIZE="$(stat -f '%z' "$DMG_PATH")"
 CLI_SIZE="$(stat -f '%z' "$CLI_ARCHIVE_PATH")"
 SOURCE_COMMIT="${GITHUB_SHA:-$(git -C "$(dirname "${BASH_SOURCE[0]}")/.." rev-parse HEAD 2>/dev/null || printf unknown)}"
 WORKFLOW_RUN_ID="${GITHUB_RUN_ID:-local}"
 WORKFLOW_RUN_ATTEMPT="${GITHUB_RUN_ATTEMPT:-local}"
-TESTER="${GITHUB_ACTOR:-${USER:-unknown}}"
+TESTER="${GITHUB_ACTOR:-local}"
 QT_VERSION="${QT_VERSION:-unknown}"
 TIMESTAMP="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
@@ -595,12 +591,8 @@ jq -n \
     --arg osVersion "$OS_VERSION" \
     --arg osBuild "$OS_BUILD" \
     --arg architecture "arm64" \
-    --arg machineModel "$MACHINE_MODEL" \
-    --arg cpuModel "$CPU_MODEL" \
     --arg qtVersion "$QT_VERSION" \
-    --arg ffmpegPath "$FFMPEG_PATH" \
     --arg ffmpegVersion "$FFMPEG_VERSION" \
-    --arg ffprobePath "$FFPROBE_PATH" \
     --arg ffprobeVersion "$FFPROBE_VERSION" \
     --arg tester "$TESTER" \
     --arg timestamp "$TIMESTAMP" \
@@ -620,14 +612,12 @@ jq -n \
         os: "macOS",
         version: $osVersion,
         build: $osBuild,
-        architecture: $architecture,
-        machineModel: $machineModel,
-        cpuModel: $cpuModel
+        architecture: $architecture
       },
       tools: {
         qt: $qtVersion,
-        ffmpeg: { path: $ffmpegPath, version: $ffmpegVersion },
-        ffprobe: { path: $ffprobePath, version: $ffprobeVersion }
+        ffmpeg: { version: $ffmpegVersion },
+        ffprobe: { version: $ffprobeVersion }
       },
       artifacts: [
         { name: $dmgName, size: $dmgSize, sha256: $dmgSha256 },

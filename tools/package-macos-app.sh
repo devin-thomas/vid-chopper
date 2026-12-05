@@ -177,7 +177,7 @@ if ! "$BUNDLE_MACOS/VidChopperCLI" agent status --search "$PACKAGE_APP" | grep -
 fi
 
 if otool -L "$PACKAGE_APP/Contents/MacOS/VidChopper" \
-    | grep -Eq '/Users/research/homebrew|/opt/homebrew|/usr/local/opt'; then
+    | grep -Eq '/Users/[^/]+/homebrew|/opt/homebrew|/usr/local/opt'; then
     echo "Packaged app still links to a developer-local library path." >&2
     exit 1
 fi

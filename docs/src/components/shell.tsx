@@ -130,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="topbar-actions">
           <a className="primary-link" href={releasePageUrl}>
-            <Icon name="download" /> Download 1.2.0
+            <Icon name="download" /> Download 1.4.0
           </a>
         </div>
       </header>

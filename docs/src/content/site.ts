@@ -4,21 +4,21 @@ export const siteUrl = "https://vidchopper.app";
 export const docsUrl = `${siteUrl}/docs`;
 export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;
 export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;
-export const releaseMetadataUrl = `${siteUrl}/releases/v1.2.0/manifest.json`;
+export const releaseMetadataUrl = `${siteUrl}/releases/v1.4.0/manifest.json`;
 export const agentSkillVersion = "1.4.0";
 export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;
 export const agentCliSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
 export const agentMcpSkillUrl = `${siteUrl}/agents/vidchopper-mcp/SKILL.md`;
 export const agentSkillPackageUrl = `${siteUrl}/agents/vidchopper-skills/v${agentSkillVersion}/vidchopper-skills.zip`;
 export const agentOnboardingPrompt = `Read ${agentSkillUrl}, discover my local VidChopper installation, connect the appropriate interface, and use it to process my videos.`;
-export const releaseVersion = "v1.2.0";
+export const releaseVersion = "v1.4.0";
 export const releasePageUrl = `${repositoryUrl}/releases/tag/${releaseVersion}`;
 export const releaseZipUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.2.0/VidChopper-1.2.0-windows-x64.zip";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-windows-x64.zip";
 export const releaseMacDmgUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.2.0/VidChopper-1.2.0-macos-arm64.dmg";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg";
 export const releaseMacCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.2.0/VidChopper-1.2.0-macos-arm64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz";
 
 export const docsLinks = [
   {
@@ -46,21 +46,21 @@ export const docsLinks = [
     href: agentSkillUrl,
   },
   {
-    title: "1.2.0 support matrix",
+    title: "1.4.0 support matrix",
     description:
       "Windows 10/11 x64 and Apple Silicon macOS end-user support, with Linux remaining source/CI only.",
     href: `${repositoryUrl}/blob/main/docs/support-matrix.md`,
   },
   {
-    title: "1.2.0 release evidence",
+    title: "1.4.0 release evidence",
     description:
-      "Candidate identity, M4 Pro evidence and waivers, publication workflow, and remote byte verification.",
-    href: `${repositoryUrl}/blob/main/docs/1.2.0-release-evidence.md`,
+      "Candidate identity, package hashes, the checks that ran on each machine, and the agent qualification runs.",
+    href: `${repositoryUrl}/blob/main/docs/1.4.0-release-evidence.md`,
   },
   {
     title: "Release metadata",
     description:
-      "Version, source commit, package URLs, sizes, checksums, and schema compatibility for v1.2.0.",
+      "Version, source commit, package URLs, sizes, checksums, and schema compatibility for v1.4.0.",
     href: releaseMetadataUrl,
   },
   {
@@ -94,11 +94,12 @@ export const workflowSteps = [
 ] as const;
 
 export const releaseHighlights = [
-  "Stable Windows 10/11 x64 ZIP and Apple Silicon macOS DMG",
-  "Qt desktop apps and standalone CLIs using one shared probe and export engine",
+  "Windows 10/11 x64 ZIP and Apple Silicon macOS DMG, with a standalone Mac command-line archive",
+  "A native MCP server, VidChopperMCP, with 13 tools for local agents: create-only exports that cannot overwrite or delete a file",
+  "A safe command-line mode, --non-destructive, that never replaces, skips or renames anything that exists",
+  "Three agent skills in every package, and an optional MCP setup screen in the desktop app",
   "Explicit JSON/YAML ChapterFiles, dry-run planning, exports, and manifests",
-  "ChapterBuilder compatibility verified with a public tournament fixture",
-  "Exact Windows and Mac candidates verified again after stable publication",
+  "Exact Windows and Mac packages checked, byte for byte, before publication",
 ] as const;
 
 export const releaseChecklist = [
@@ -109,6 +110,11 @@ export const releaseChecklist = [
 ] as const;
 
 export const previousReleases = [
+  {
+    version: "v1.2.0",
+    date: "Windows and Apple Silicon Mac stable",
+    note: "First Apple Silicon macOS release, with the DMG and a standalone CLI archive.",
+  },
   {
     version: "v1.1.0",
     date: "Windows stable",
@@ -137,6 +143,24 @@ export const previousReleases = [
 ] as const;
 
 export const changelogEntries = [
+  {
+    title: "An MCP server for local agents",
+    detail:
+      "VidChopperMCP is a native stdio server with 13 tools: probe, check chapters, plan, export in the background, follow, cancel and verify. It opens no network port, and no tool can overwrite or delete a file.",
+    tag: "MCP",
+  },
+  {
+    title: "A command line that never overwrites",
+    detail:
+      "--non-destructive creates new files only, reports an occupied path with its exact location before any work starts, and never writes the settings file. Without the flag the command line behaves as in 1.2.0.",
+    tag: "CLI",
+  },
+  {
+    title: "Three agent skills",
+    detail:
+      "vidchopper connects an agent and chooses between the command line and MCP, vidchopper-cli runs safe-mode exports, and vidchopper-mcp uses the server tools. They ship in every package and are hosted on this site.",
+    tag: "Agents",
+  },
   {
     title: "One shared engine",
     detail:
@@ -214,6 +238,10 @@ export const roadmap = [
     item: "Ship cumulative Windows and Apple Silicon macOS v1.2.0",
     status: "Shipped",
   },
+  {
+    item: "Ship the MCP server, the safe command-line mode and three agent skills in v1.4.0",
+    status: "Shipped",
+  },
 ] as const;
 
 export const docsGuideposts = [
@@ -224,7 +252,7 @@ export const docsGuideposts = [
     summary:
       "Install the Windows or Apple Silicon Mac package and verify local tools before reading or changing user media.",
     points: [
-      "Use the v1.2.0 Windows x64 ZIP or Apple Silicon macOS DMG from the verified stable GitHub release.",
+      "Use the v1.4.0 Windows x64 ZIP or Apple Silicon macOS DMG from the verified stable GitHub release.",
       "The GUI and platform CLI are packaged; ffmpeg and ffprobe are installed or configured separately.",
       "Keep the source video, ChapterFile, manifests, and clips local. The documentation site never receives them.",
     ],
@@ -260,7 +288,7 @@ ffprobe -version`,
   {
     slug: "support-boundary",
     path: "/docs/support-boundary",
-    title: "1.2.0 support boundary",
+    title: "1.4.0 support boundary",
     summary:
       "Windows x64 and Apple Silicon macOS are supported end-user platforms; Linux remains source/CI compatible only.",
     points: [
@@ -276,8 +304,8 @@ ffprobe -version`,
         href: `${repositoryUrl}/blob/main/docs/support-matrix.md`,
       },
       {
-        label: "Open the 1.2.0 release evidence",
-        href: `${repositoryUrl}/blob/main/docs/1.2.0-release-evidence.md`,
+        label: "Open the 1.4.0 release evidence",
+        href: `${repositoryUrl}/blob/main/docs/1.4.0-release-evidence.md`,
       },
     ],
   },
