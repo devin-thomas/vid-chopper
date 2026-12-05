@@ -69,6 +69,8 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
 
 add_library(vidchopper_services
+    src/services/child_containment.cpp
+    src/services/child_containment.hpp
     src/services/create_only_export.cpp
     src/services/create_only_export.hpp
     src/services/encoder_capability.cpp
@@ -241,6 +243,7 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_enum_clamp tests/test_enum_clamp.cpp fast)
     add_vidchopper_test(vidchopper_test_demo_launch_options tests/test_demo_launch_options.cpp fast)
     add_vidchopper_test(vidchopper_test_process_runner tests/test_process_runner.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_child_containment tests/test_child_containment.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_tool_discovery tests/test_tool_discovery.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_probe_service tests/test_probe_service.cpp fast vidchopper_services)
     add_vidchopper_test(

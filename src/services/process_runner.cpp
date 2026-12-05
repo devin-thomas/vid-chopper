@@ -1,5 +1,7 @@
 #include "services/process_runner.hpp"
 
+#include "services/child_containment.hpp"
+
 #ifdef _WIN32
 #define NOMINMAX
 #include <Windows.h>
@@ -257,6 +259,7 @@ enum class ChildStartOperation : i32 {
     CloseOnExec = 4,
     Execute = 5,
     StandardInput = 6,
+    Containment = 7,
 };
 
 struct ChildStartError {
@@ -356,6 +359,8 @@ auto drain_pipe(FileDescriptor& descriptor,
         return "redirect standard input";
     case ChildStartOperation::CloseOnExec:
         return "configure startup pipe";
+    case ChildStartOperation::Containment:
+        return "register the process group with the containment guardian";
     case ChildStartOperation::Execute:
         return "execute process";
     }
@@ -555,6 +560,20 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         };
     }
 
+    // Containment (a long-lived server only): the child waits for one byte on this pipe before it execs, and the
+    // parent sends it only after the guardian watches the child's process group. A parent that dies first closes
+    // the pipe and the child exits without ever running the program.
+    auto go_read = FileDescriptor {};
+    auto go_write = FileDescriptor {};
+    if (containment_requires_registration()) {
+        if (!create_pipe(go_read, go_write) || !set_close_on_exec(go_write.get())) {
+            return ProcessResult {
+                .state = ProcessExitState::FailedStart,
+                .error_message = posix_error_message("Could not create the containment pipe", errno),
+            };
+        }
+    }
+
     auto executable_text = request.executable.string();
     auto argument_storage = request.arguments;
     auto argv = std::vector<char*> {};
@@ -573,6 +592,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         };
     }
     if (child == 0) {
+        go_write.reset();
         // The parent makes the same call for this child. When both run at once on macOS either can fail with a
         // transient EPERM, roughly one start in a thousand under load, so the child retries; it needs only to end up
         // the leader of its own group.
@@ -604,18 +624,36 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
             report_child_start_error(startup_error_write.get(), ChildStartOperation::CloseOnExec, errno);
         }
 
-        const auto descriptors = std::array<int, 6> {stdout_read.get(),
+        if (go_read.valid()) {
+            auto go = char {0};
+            auto waited = ssize_t {0};
+            do {
+                waited = ::read(go_read.get(), &go, 1);
+            } while (waited < 0 && errno == EINTR);
+            if (waited != 1) {
+                report_child_start_error(
+                    startup_error_write.get(), ChildStartOperation::Containment, waited < 0 ? errno : ECANCELED);
+            }
+        }
+
+        const auto descriptors = std::array<int, 7> {stdout_read.get(),
             stdout_write.get(),
             stderr_read.get(),
             stderr_write.get(),
             startup_error_read.get(),
-            null_input.get()};
+            null_input.get(),
+            go_read.get()};
         for (const int descriptor : descriptors) {
             if (descriptor >= 0 && descriptor != STDIN_FILENO && descriptor != STDOUT_FILENO
                 && descriptor != STDERR_FILENO && descriptor != startup_error_write.get()) {
                 static_cast<void>(::close(descriptor));
             }
         }
+        // A server may block or ignore signals; a child starts with the defaults, so it can be terminated.
+        auto no_signals = sigset_t {};
+        sigemptyset(&no_signals);
+        ::sigprocmask(SIG_SETMASK, &no_signals, nullptr);
+        static_cast<void>(::signal(SIGPIPE, SIG_DFL));
         ::execvp(argv.front(), argv.data());
         report_child_start_error(startup_error_write.get(), ChildStartOperation::Execute, errno);
     }
@@ -624,9 +662,21 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     stderr_write.reset();
     startup_error_write.reset();
     null_input.reset();
+    go_read.reset();
     auto process_group_error = std::string {};
     if (::setpgid(child, child) != 0 && errno != EACCES && errno != ESRCH) {
         process_group_error = posix_error_message("Could not confirm process group", errno);
+    }
+    auto group_registered = false;
+    if (go_write.valid()) {
+        // Without a registered group the child is not released: closing the pipe makes it exit before exec.
+        group_registered = contain_process_group(child);
+        if (group_registered) {
+            const char go = 1;
+            while (::write(go_write.get(), &go, 1) < 0 && errno == EINTR) {
+            }
+        }
+        go_write.reset();
     }
 
     auto result = ProcessResult {};
@@ -796,6 +846,9 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         result.error_message = "Process ended without an exit status.";
     }
 
+    if (group_registered) {
+        release_process_group(child);
+    }
     if (!process_group_error.empty()) {
         result.error_message += (result.error_message.empty() ? "" : " ") + process_group_error;
     }
