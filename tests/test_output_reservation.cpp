@@ -105,9 +105,9 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(outcome.reservations.size(), size_t {2}, "both paths reserved");
         test_support::expect_true(outcome.reservations.covers(root / "out" / "a.mp4"), "reserved path is covered");
         test_support::expect_true(!outcome.reservations.covers(root / "out" / "c.mp4"), "other path is not covered");
-        test_support::expect_true(has_reservation_files(root / "out"), "a reservation is a visible lock file");
+        test_support::expect_true(has_reservation_files(root / "out"), "a reservation is a visible registry file");
     }
-    test_support::expect_true(!has_reservation_files(root / "out"), "released reservations remove their lock files");
+    test_support::expect_true(!has_reservation_files(root / "out"), "released reservations remove their registry file");
 
     // A second claim on the same path collides, in the same process or another, ignoring case.
     {
@@ -141,7 +141,7 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(outcome.collisions.front().artifact.path, root / "out" / "exists.mp4", "exact path");
         test_support::expect_eq(outcome.reservations.size(), size_t {0}, "no partial reservation is returned");
         test_support::expect_eq(read_file(root / "out" / "exists.mp4"), std::string {"user clip"}, "bytes unchanged");
-        test_support::expect_true(!has_reservation_files(root / "out"), "all or none: nothing stays locked");
+        test_support::expect_true(!has_reservation_files(root / "out"), "all or none: nothing stays reserved");
         const std::vector<OutputCollision> inspected = inspect_outputs(planned, {root / "input.mp4"});
         test_support::expect_eq(inspected.size(), size_t {1}, "inspection reports the same collision");
     }
@@ -179,19 +179,27 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(read_file(root / "input.mp4"), std::string {"source video"}, "input unchanged");
     }
 
-    // A lock file nobody holds is recovered; a held one is never touched.
+    // A registry entry whose owner is gone is recovered; the entries of a live owner are never touched.
     {
-        write_file(root / "out" / ".vidchopper-reserve-00000000deadbeef.lock", "died");
+        // What a process that died leaves behind: an entry whose liveness lock no longer exists.
+        write_file(root / "out" / ".vidchopper-reserve-registry",
+            "VIDCHOPPER-RESERVATIONS 1\nO\tdied-1\t" + path_to_utf8(root / "no-such-owner.lock")
+                + "\nS\tdied-1\t1\ttest\nR\tdied-1\t1\tabandoned.mp4\nEND\n");
         ReservationOutcome swept = reserve_outputs({media(root / "out" / "sweep.mp4")}, {}, "test");
-        test_support::expect_true(swept.ok(), "reserve after a stale lock file");
-        test_support::expect_true(!std::filesystem::exists(root / "out" / ".vidchopper-reserve-00000000deadbeef.lock"),
-            "an abandoned lock file is removed");
+        test_support::expect_true(swept.ok(), "reserve after a stale registry entry");
+        test_support::expect_true(
+            read_file(root / "out" / ".vidchopper-reserve-registry").find("died-1") == std::string::npos,
+            "an abandoned entry is removed");
+        ReservationOutcome recovered = reserve_outputs({media(root / "out" / "abandoned.mp4")}, {}, "test");
+        test_support::expect_true(recovered.ok(), "the abandoned name can be reserved");
         ReservationOutcome other = reserve_outputs({media(root / "out" / "sweep2.mp4")}, {}, "test");
         test_support::expect_true(other.ok(), "another reservation in the same directory");
-        test_support::expect_eq(
-            swept.reservations.size() + other.reservations.size(), size_t {2}, "a live reservation survives the sweep");
-        test_support::expect_true(has_reservation_files(root / "out"), "live lock files remain while held");
+        test_support::expect_eq(swept.reservations.size() + other.reservations.size() + recovered.reservations.size(),
+            size_t {3},
+            "a live reservation survives the sweep");
+        test_support::expect_true(has_reservation_files(root / "out"), "the registry remains while entries are held");
     }
+    test_support::expect_true(!has_reservation_files(root / "out"), "the registry goes with its last entry");
 
 #ifndef _WIN32
     // A symbolic link in the final position is an existing entry, even when it points nowhere.
@@ -292,7 +300,7 @@ auto main(const int argument_count, char** arguments) -> int {
         ReservationOutcome recovered = reserve_outputs({media(root / "out" / "crash.mp4")}, {}, "parent");
         test_support::expect_true(recovered.ok(), "an abandoned reservation is recovered");
     }
-    test_support::expect_true(!has_reservation_files(root / "out"), "no stale lock file survives recovery and release");
+    test_support::expect_true(!has_reservation_files(root / "out"), "no stale registry survives recovery and release");
 
     std::filesystem::remove_all(root);
     return 0;

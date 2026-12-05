@@ -62,10 +62,13 @@ struct OutputCollision {
 };
 
 // Cross-process claims on output paths. Holding a reservation means no other cooperating VidChopper run holds
-// the same destination. The claim is an exclusive operating-system lock on a hidden `.vidchopper-reserve-*.lock`
-// file beside the output (flock on POSIX; a share-nothing, delete-on-close handle on Windows), so it dies with
-// the process and a crashed run never leaves a path busy. Reservations make collisions visible early; the
-// no-replace publication at the end is what guarantees nothing existing is replaced.
+// the same destination. The claims are entries in a hidden registry file, `.vidchopper-reserve-registry`, in each
+// destination directory, and an entry counts only while the process that made it is alive: every process holds one
+// operating-system lock for as long as it has reservations (see services/reservation_registry.hpp), so a crashed
+// run never leaves a path busy. A set therefore costs one open handle per process however many outputs and
+// directories it covers, and a registry file is held open only for the milliseconds a change takes. Reservations
+// make collisions visible early; the no-replace publication at the end is what guarantees nothing existing is
+// replaced.
 class OutputReservationSet final {
 public:
     struct Impl;
@@ -83,7 +86,8 @@ public:
     // The path to create: the canonical parent directory with the planned file name. Empty when not reserved.
     [[nodiscard]] auto resolved_path(const Path& planned_path) const -> Path;
     [[nodiscard]] auto size() const noexcept -> size_t;
-    // Drops every reservation and removes only the lock files and empty directories this set created.
+    // Drops every reservation and removes only the registry entries and empty directories this set created. A
+    // registry file is deleted when its last entry goes.
     auto release() -> void;
 
 private:
@@ -100,7 +104,7 @@ struct ReservationOutcome {
 
 // Atomically reserves every artifact path, or none. Creates missing destination directories (removed again when
 // empty and unused). `protected_inputs` are files the run reads; no output may alias one. `owner_id` is recorded
-// in each lock file for diagnostics.
+// in the registry for diagnostics.
 [[nodiscard]] auto reserve_outputs(const std::vector<PlannedArtifact>& artifacts,
     const std::vector<Path>& protected_inputs,
     std::string_view owner_id) -> ReservationOutcome;

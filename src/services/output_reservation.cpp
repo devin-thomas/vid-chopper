@@ -1,156 +1,35 @@
 #include "services/output_reservation.hpp"
 
 #include "core/path_utils.hpp"
+#include "services/reservation_registry.hpp"
 #include "services/safe_filesystem.hpp"
-
-#ifdef _WIN32
-#define NOMINMAX
-#include <Windows.h>
-#else
-#include <cerrno>
-#include <cstring>
-#include <fcntl.h>
-#include <sys/file.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
 
 #include <algorithm>
 #include <filesystem>
 #include <format>
-#include <map>
-#include <set>
 #include <string>
 #include <system_error>
+#include <unordered_map>
 #include <utility>
 
 namespace vidchopper {
-
-namespace {
-
-#ifdef _WIN32
-using LockHandle = HANDLE;
-inline const auto no_lock = INVALID_HANDLE_VALUE;
-#else
-using LockHandle = int;
-inline constexpr auto no_lock = -1;
-#endif
-
-enum class LockOutcome : u8 {
-    Acquired = 0,
-    Busy = 1,
-    Failed = 2,
-};
-
-struct LockResult {
-    LockOutcome outcome {LockOutcome::Failed};
-    LockHandle handle {no_lock};
-    std::string detail;
-};
-
-// 64-bit FNV-1a, only to build a short, stable lock file name from a folded file name.
-[[nodiscard]] auto fnv1a_hex(const std::string_view text) -> std::string {
-    auto hash = u64 {14695981039346656037ULL};
-    for (const char character : text) {
-        hash ^= static_cast<u8>(character);
-        hash *= 1099511628211ULL;
-    }
-    return std::format("{:016x}", hash);
-}
-
-[[nodiscard]] auto lock_path_for(const Path& directory, const Path& file_name) -> Path {
-    return directory / (".vidchopper-reserve-" + fnv1a_hex(folded_name(file_name)) + ".lock");
-}
-
-#ifdef _WIN32
-
-// A share-nothing handle: while this process holds it no other process can open the file, and Windows deletes
-// the file when the last handle closes, including when the process dies. CreateFileW: a dwShareMode of zero
-// refuses every other open until the handle is closed (ERROR_SHARING_VIOLATION).
-[[nodiscard]] auto acquire_lock_file(const Path& lock_path, const std::string_view owner) -> LockResult {
-    const HANDLE handle = CreateFileW(lock_path.c_str(),
-        GENERIC_READ | GENERIC_WRITE | DELETE,
-        0,
-        nullptr,
-        OPEN_ALWAYS,
-        FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT,
-        nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        const DWORD error_code = GetLastError();
-        if (error_code == ERROR_SHARING_VIOLATION || error_code == ERROR_LOCK_VIOLATION) {
-            return LockResult {.outcome = LockOutcome::Busy};
-        }
-        return LockResult {.detail = std::format("Windows error {}", error_code)};
-    }
-    auto written = DWORD {0};
-    static_cast<void>(WriteFile(handle, owner.data(), static_cast<DWORD>(owner.size()), &written, nullptr));
-    return LockResult {.outcome = LockOutcome::Acquired, .handle = handle};
-}
-
-auto release_lock_file(const Path&, const LockHandle handle) -> void {
-    if (handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(handle);
-    }
-}
-
-#else
-
-// flock(2): an exclusive advisory lock held on the open file description, released when the descriptor closes,
-// including when the process dies. LOCK_NB makes a held lock fail with EWOULDBLOCK instead of waiting. A
-// releasing run unlinks the file while still holding the lock, so a waiter that locked the old inode checks that
-// the path still names the inode it holds and retries otherwise.
-[[nodiscard]] auto acquire_lock_file(const Path& lock_path, const std::string_view owner) -> LockResult {
-    for (auto attempt = 0; attempt < 8; ++attempt) {
-        const int descriptor = ::open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
-        if (descriptor < 0) {
-            return LockResult {.detail = std::format("open: {}", std::strerror(errno))};
-        }
-        if (::flock(descriptor, LOCK_EX | LOCK_NB) != 0) {
-            const int error_number = errno;
-            static_cast<void>(::close(descriptor));
-            if (error_number == EWOULDBLOCK || error_number == EAGAIN) {
-                return LockResult {.outcome = LockOutcome::Busy};
-            }
-            return LockResult {.detail = std::format("flock: {}", std::strerror(error_number))};
-        }
-        struct stat held {};
-        struct stat named {};
-        if (::fstat(descriptor, &held) == 0 && ::lstat(lock_path.c_str(), &named) == 0 && held.st_dev == named.st_dev
-            && held.st_ino == named.st_ino) {
-            // Owner text is diagnostic only; a failed write does not weaken the lock.
-            [[maybe_unused]] const int truncated = ::ftruncate(descriptor, 0);
-            [[maybe_unused]] const ssize_t written = ::write(descriptor, owner.data(), owner.size());
-            return LockResult {.outcome = LockOutcome::Acquired, .handle = descriptor};
-        }
-        static_cast<void>(::close(descriptor));
-    }
-    return LockResult {.detail = "the lock file kept being replaced while locking it"};
-}
-
-auto release_lock_file(const Path& lock_path, const LockHandle descriptor) -> void {
-    if (descriptor >= 0) {
-        static_cast<void>(::unlink(lock_path.c_str()));
-        static_cast<void>(::close(descriptor));
-    }
-}
-
-#endif
-
-} // namespace
 
 struct OutputReservationSet::Impl {
     struct Claim {
         Path planned;
         Path resolved;
-        Path lock_path;
-        LockHandle lock {no_lock};
     };
     struct CreatedDirectory {
         Path path;
         EntryIdentity identity;
     };
 
+    OwnerLease lease;
     std::vector<Claim> claims;
+    // Planned path text to its position in `claims`, so a batch of thousands of outputs is looked up in constant time.
+    std::unordered_map<std::string, size_t> claim_index;
+    // Directories whose registry holds entries of this set.
+    std::vector<Path> registered_directories;
     std::vector<CreatedDirectory> created_directories;
 
     Impl() = default;
@@ -161,11 +40,15 @@ struct OutputReservationSet::Impl {
     }
 
     auto release() -> void {
-        for (Claim& claim : claims) {
-            release_lock_file(claim.lock_path, claim.lock);
-            claim.lock = no_lock;
+        // A registry that cannot be updated here keeps entries of this process only until its last reservation set
+        // is gone: the liveness lock then ends, and the next reservation in that directory removes the entries.
+        for (const Path& directory : registered_directories) {
+            static_cast<void>(registry_release(directory, lease.identity()));
         }
+        registered_directories.clear();
         claims.clear();
+        claim_index.clear();
+        lease = OwnerLease {};
         // Only directories this set created, deepest first, and only while empty: rmdir never recurses.
         for (auto iterator = created_directories.rbegin(); iterator != created_directories.rend(); ++iterator) {
             static_cast<void>(remove_owned_directory(iterator->path, iterator->identity));
@@ -216,27 +99,41 @@ namespace {
     return {};
 }
 
-// A lock file whose lock nobody holds belongs to a run that died: its owner is gone, so it is provably abandoned.
-// Locking it here proves that; a live holder makes the attempt fail and the file is left alone.
-auto sweep_abandoned_lock_files(const Path& directory) -> void {
-    auto error = std::error_code {};
-    auto stale = std::vector<Path> {};
-    for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
-        if (entry.path().filename().string().starts_with(".vidchopper-reserve-")
-            && entry.path().extension() == ".lock") {
-            stale.push_back(entry.path());
+// Without creating anything: looks for a non-directory anywhere on the existing part of the parent chain.
+[[nodiscard]] auto probe_directory(const Path& parent) -> std::string {
+    auto probe = parent;
+    while (!probe.empty()) {
+        auto detail = std::string {};
+        const EntryState state = entry_state(probe, detail);
+        if (state == EntryState::Present) {
+            auto error = std::error_code {};
+            if (!std::filesystem::is_directory(probe, error)) {
+                return std::format("'{}' exists and is not a directory.", path_to_utf8(probe));
+            }
+            return {};
         }
-    }
-    for (const Path& lock_path : stale) {
-        const LockResult lock = acquire_lock_file(lock_path, {});
-        if (lock.outcome == LockOutcome::Acquired) {
-            release_lock_file(lock_path, lock.handle);
+        if (state == EntryState::Unknown) {
+            return detail;
         }
+        const Path next = probe.parent_path();
+        if (next == probe) {
+            break;
+        }
+        probe = next;
     }
+    return {};
 }
 
 struct InputKey {
     Path original;
+    std::string key;
+};
+
+// What one destination directory turned out to be, worked out once however many outputs it receives.
+struct ParentInfo {
+    std::string blocked;
+    CollisionReason blocked_reason {CollisionReason::Inaccessible};
+    Path canonical;
     std::string key;
 };
 
@@ -252,6 +149,19 @@ struct Analysis {
     return error ? path.lexically_normal() : canonical;
 }
 
+// An output that passed the checks that need no lock and waits for its reservation and its existence check.
+struct Pending {
+    size_t slot {0};
+    Path resolved;
+    std::string name;
+};
+
+// The pending outputs that share one destination directory, reserved together in one registry change.
+struct DirectoryGroup {
+    Path directory;
+    std::vector<size_t> pending;
+};
+
 [[nodiscard]] auto analyze(const std::vector<PlannedArtifact>& artifacts,
     const std::vector<Path>& protected_inputs,
     const bool acquire,
@@ -263,18 +173,24 @@ struct Analysis {
     for (const Path& input : protected_inputs) {
         inputs.push_back({.original = input, .key = path_key(canonical_or_lexical(input))});
     }
-    auto seen = std::map<std::string, Path> {};
-    auto swept = std::set<std::string> {};
-    const auto owner_text = std::format("{}\n", owner_id);
+    auto seen = std::unordered_map<std::string, Path> {};
+    seen.reserve(artifacts.size());
+    auto parents = std::unordered_map<std::string, ParentInfo> {};
+    // One slot per artifact, so collisions are reported in the order the artifacts were planned.
+    auto slots = std::vector<std::optional<OutputCollision>>(artifacts.size());
+    auto pending = std::vector<Pending> {};
+    pending.reserve(artifacts.size());
 
-    for (const PlannedArtifact& artifact : artifacts) {
+    // Checks that need no lock.
+    for (size_t index = 0; index < artifacts.size(); ++index) {
+        const PlannedArtifact& artifact = artifacts[index];
         const auto collide = [&](const CollisionReason reason, std::string detail, std::optional<Path> other = {}) {
-            analysis.collisions.push_back(OutputCollision {
+            slots[index] = OutputCollision {
                 .artifact = artifact,
                 .reason = reason,
                 .detail = std::move(detail),
                 .conflicting_path = std::move(other),
-            });
+            };
         };
         if (artifact.path.filename().empty()) {
             analysis.errors.push_back(
@@ -283,52 +199,27 @@ struct Analysis {
         }
 
         const Path parent = artifact.path.has_parent_path() ? artifact.path.parent_path() : Path {"."};
-        if (acquire) {
-            if (const std::string directory_error = ensure_directory(parent, *analysis.impl);
-                !directory_error.empty()) {
-                collide(directory_error.find("is not a directory") != std::string::npos
-                        ? CollisionReason::ParentNotDirectory
-                        : CollisionReason::Inaccessible,
-                    directory_error);
-                continue;
+        auto parent_entry = parents.find(path_to_utf8(parent));
+        if (parent_entry == parents.end()) {
+            auto info = ParentInfo {};
+            info.blocked = acquire ? ensure_directory(parent, *analysis.impl) : probe_directory(parent);
+            if (!info.blocked.empty()) {
+                info.blocked_reason = info.blocked.find("is not a directory") != std::string::npos
+                    ? CollisionReason::ParentNotDirectory
+                    : CollisionReason::Inaccessible;
             }
-        } else {
-            // Read-only: look for a non-directory anywhere on the existing part of the parent chain.
-            auto probe = parent;
-            auto blocked = std::string {};
-            while (!probe.empty()) {
-                auto detail = std::string {};
-                const EntryState state = entry_state(probe, detail);
-                if (state == EntryState::Present) {
-                    auto error = std::error_code {};
-                    if (!std::filesystem::is_directory(probe, error)) {
-                        blocked = std::format("'{}' exists and is not a directory.", path_to_utf8(probe));
-                    }
-                    break;
-                }
-                if (state == EntryState::Unknown) {
-                    blocked = detail;
-                    break;
-                }
-                const Path next = probe.parent_path();
-                if (next == probe) {
-                    break;
-                }
-                probe = next;
-            }
-            if (!blocked.empty()) {
-                collide(blocked.find("is not a directory") != std::string::npos ? CollisionReason::ParentNotDirectory
-                                                                                : CollisionReason::Inaccessible,
-                    blocked);
-                continue;
-            }
+            info.canonical = canonical_or_lexical(parent);
+            info.key = path_key(info.canonical);
+            parent_entry = parents.emplace(path_to_utf8(parent), std::move(info)).first;
+        }
+        const ParentInfo& parent_info = parent_entry->second;
+        if (!parent_info.blocked.empty()) {
+            collide(parent_info.blocked_reason, parent_info.blocked);
+            continue;
         }
 
-        const Path resolved = canonical_or_lexical(parent) / artifact.path.filename();
+        const Path resolved = parent_info.canonical / artifact.path.filename();
         const std::string key = path_key(resolved);
-        if (acquire && swept.insert(path_key(resolved.parent_path())).second) {
-            sweep_abandoned_lock_files(resolved.parent_path());
-        }
 
         if (const auto earlier = seen.find(key); earlier != seen.end()) {
             collide(CollisionReason::DuplicatePlannedPath,
@@ -349,38 +240,99 @@ struct Analysis {
                 alias->original);
             continue;
         }
+        pending.push_back({.slot = index, .resolved = resolved, .name = folded_name(resolved.filename())});
+    }
 
-        if (acquire) {
-            const Path lock_path = lock_path_for(resolved.parent_path(), resolved.filename());
-            const LockResult lock = acquire_lock_file(lock_path, owner_text);
-            if (lock.outcome == LockOutcome::Busy) {
-                collide(CollisionReason::ReservedByOtherRun,
-                    std::format("'{}' is reserved by another run that is still active.", path_to_utf8(artifact.path)));
-                continue;
-            }
-            if (lock.outcome == LockOutcome::Failed) {
-                collide(CollisionReason::Inaccessible,
-                    std::format("Could not reserve '{}': {}", path_to_utf8(artifact.path), lock.detail));
-                continue;
-            }
-            analysis.impl->claims.push_back({
-                .planned = artifact.path,
-                .resolved = resolved,
-                .lock_path = lock_path,
-                .lock = lock.handle,
-            });
-        }
-
-        // Checked after the lock is held: whoever published before we locked is visible now.
+    // Reservations: one registry change per destination directory, however many outputs go there.
+    auto reserved = std::vector<bool>(pending.size(), !acquire);
+    if (acquire && !pending.empty()) {
         auto detail = std::string {};
-        const EntryState state = entry_state(resolved, detail);
+        analysis.impl->lease = OwnerLease::acquire(detail);
+        if (!analysis.impl->lease.valid()) {
+            for (const Pending& item : pending) {
+                slots[item.slot] = OutputCollision {
+                    .artifact = artifacts[item.slot],
+                    .reason = CollisionReason::Inaccessible,
+                    .detail =
+                        std::format("Could not reserve '{}': {}", path_to_utf8(artifacts[item.slot].path), detail),
+                };
+            }
+        } else {
+            auto groups = std::vector<DirectoryGroup> {};
+            auto group_of = std::unordered_map<std::string, size_t> {};
+            for (size_t index = 0; index < pending.size(); ++index) {
+                const Path directory = pending[index].resolved.parent_path();
+                auto [position, inserted] = group_of.emplace(path_key(directory), groups.size());
+                if (inserted) {
+                    groups.push_back({.directory = directory, .pending = {}});
+                }
+                groups[position->second].pending.push_back(index);
+            }
+            for (const DirectoryGroup& group : groups) {
+                auto names = std::vector<std::string> {};
+                names.reserve(group.pending.size());
+                for (const size_t index : group.pending) {
+                    names.push_back(pending[index].name);
+                }
+                const RegistryReservation outcome =
+                    registry_reserve(group.directory, analysis.impl->lease.identity(), owner_id, names);
+                auto any = false;
+                for (size_t position = 0; position < group.pending.size(); ++position) {
+                    const size_t index = group.pending[position];
+                    const PlannedArtifact& artifact = artifacts[pending[index].slot];
+                    if (!outcome.failure.empty()) {
+                        slots[pending[index].slot] = OutputCollision {
+                            .artifact = artifact,
+                            .reason = CollisionReason::Inaccessible,
+                            .detail =
+                                std::format("Could not reserve '{}': {}", path_to_utf8(artifact.path), outcome.failure),
+                        };
+                    } else if (outcome.reserved[position]) {
+                        reserved[index] = true;
+                        any = true;
+                        analysis.impl->claim_index.emplace(path_to_utf8(artifact.path), analysis.impl->claims.size());
+                        analysis.impl->claims.push_back(
+                            {.planned = artifact.path, .resolved = pending[index].resolved});
+                    } else {
+                        slots[pending[index].slot] = OutputCollision {
+                            .artifact = artifact,
+                            .reason = CollisionReason::ReservedByOtherRun,
+                            .detail = std::format(
+                                "'{}' is reserved by another run that is still active.", path_to_utf8(artifact.path)),
+                        };
+                    }
+                }
+                if (any) {
+                    analysis.impl->registered_directories.push_back(group.directory);
+                }
+            }
+        }
+    }
+
+    // Checked after the reservation is held: whoever published before it was taken is visible now.
+    for (size_t index = 0; index < pending.size(); ++index) {
+        if (!reserved[index]) {
+            continue;
+        }
+        const Pending& item = pending[index];
+        const PlannedArtifact& artifact = artifacts[item.slot];
+        const auto collide = [&](const CollisionReason reason, std::string text, std::optional<Path> other = {}) {
+            slots[item.slot] = OutputCollision {
+                .artifact = artifact,
+                .reason = reason,
+                .detail = std::move(text),
+                .conflicting_path = std::move(other),
+            };
+        };
+        auto detail = std::string {};
+        const EntryState state = entry_state(item.resolved, detail);
         if (state == EntryState::Unknown) {
             collide(CollisionReason::Inaccessible, detail);
         } else if (state == EntryState::Present) {
             auto hard_link_of = std::optional<Path> {};
             for (const InputKey& input : inputs) {
                 auto error = std::error_code {};
-                if (std::filesystem::equivalent(resolved, input.original, error) && !error) {
+                if (std::filesystem::equivalent(item.resolved, input.original, error) && !error) {
                     hard_link_of = input.original;
                     break;
                 }
@@ -395,6 +347,12 @@ struct Analysis {
                 collide(CollisionReason::TargetExists,
                     std::format("'{}' already exists and is left unchanged.", path_to_utf8(artifact.path)));
             }
+        }
+    }
+
+    for (std::optional<OutputCollision>& slot : slots) {
+        if (slot.has_value()) {
+            analysis.collisions.push_back(std::move(*slot));
         }
     }
     return analysis;
@@ -466,12 +424,8 @@ auto OutputReservationSet::resolved_path(const Path& planned_path) const -> Path
     if (impl_ == nullptr) {
         return {};
     }
-    for (const Impl::Claim& claim : impl_->claims) {
-        if (claim.planned == planned_path) {
-            return claim.resolved;
-        }
-    }
-    return {};
+    const auto found = impl_->claim_index.find(path_to_utf8(planned_path));
+    return found == impl_->claim_index.end() ? Path {} : impl_->claims[found->second].resolved;
 }
 
 auto OutputReservationSet::size() const noexcept -> size_t {
@@ -497,7 +451,7 @@ auto reserve_outputs(const std::vector<PlannedArtifact>& artifacts,
     if (outcome.ok()) {
         outcome.reservations = OutputReservationSet {std::move(analysis.impl)};
     }
-    // Otherwise the analysis releases everything it locked or created when it goes out of scope: all or none.
+    // Otherwise the analysis releases everything it reserved or created when it goes out of scope: all or none.
     return outcome;
 }
 

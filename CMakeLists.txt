@@ -87,6 +87,8 @@ add_library(vidchopper_services
     src/services/probe_service.hpp
     src/services/process_runner.cpp
     src/services/process_runner.hpp
+    src/services/reservation_registry.cpp
+    src/services/reservation_registry.hpp
     src/services/safe_filesystem.cpp
     src/services/safe_filesystem.hpp
     src/services/tool_discovery.cpp
@@ -268,6 +270,9 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_manifest_writer tests/test_manifest_writer.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_safe_filesystem tests/test_safe_filesystem.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_output_reservation tests/test_output_reservation.cpp fast vidchopper_services)
+    add_vidchopper_test(
+        vidchopper_test_output_reservation_scale tests/test_output_reservation_scale.cpp fast vidchopper_services
+    )
     add_vidchopper_test(vidchopper_test_create_only_export tests/test_create_only_export.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_request_diagnostics tests/test_request_diagnostics.cpp fast vidchopper_request)
     add_vidchopper_test(
