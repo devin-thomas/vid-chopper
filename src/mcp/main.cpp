@@ -1,3 +1,4 @@
+#include "acquisition/agent_command.hpp"
 #include "core/path_utils.hpp"
 #include "mcp/app.hpp"
 #include "mcp/inspection_tools.hpp"
@@ -38,7 +39,11 @@ constexpr auto usage_text =
                       "  --config-path <path>   Alias for --config.\n"
                       "  --portable             Read CLI settings from the sidecar beside the executable.\n"
                       "  --log-level <level>    quiet, error, info (default) or debug.\n"
-                      "  --help                 Print this help and exit.\n"};
+                      "  --help                 Print this help and exit.\n"
+                      "\n"
+                      "Agent setup (starts no server; run `VidChopperMCP agent` for the subcommands):\n"
+                      "  agent status           Report the install, FFmpeg and each agent client as JSON.\n"
+                      "  agent register         Add this server to Claude Code, Claude Desktop or Codex.\n"};
 
 struct Options {
     bool show_version {false};
@@ -117,6 +122,16 @@ auto main(int argc, char* argv[]) -> int {
     arguments.reserve(static_cast<size_t>(argc > 1 ? argc - 1 : 0));
     for (int index = 1; index < argc; ++index) {
         arguments.emplace_back(argv[index]);
+    }
+
+    // `VidChopperMCP agent ...` discovers the installation and registers it with agent clients; it starts no server.
+    if (is_agent_command(arguments)) {
+        const Path executable = argc > 0 ? path_from_utf8(argv[0]) : Path {};
+        return static_cast<int>(run_agent_command(arguments,
+            AgentCommandContext {.discovery = current_discovery_environment(executable),
+                .clients = current_client_environment(),
+                .output = std::cout,
+                .error_output = std::cerr}));
     }
 
     const Options options = parse_options(arguments);

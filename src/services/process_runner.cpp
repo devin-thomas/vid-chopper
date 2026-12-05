@@ -186,14 +186,15 @@ auto read_pipe(const HANDLE pipe,
     return SetHandleInformation(read_end.get(), HANDLE_FLAG_INHERIT, 0) != FALSE;
 }
 
-// An inheritable handle on NUL, so the child reads end-of-file instead of the parent's console or pipe.
-[[nodiscard]] auto open_null_input() -> Handle {
+// An inheritable handle on NUL, or on the requested input file, so the child reads end-of-file or that file instead
+// of the parent's console or pipe.
+[[nodiscard]] auto open_child_input(const Path& input_file) -> Handle {
     auto security = SECURITY_ATTRIBUTES {
         .nLength = sizeof(SECURITY_ATTRIBUTES),
         .lpSecurityDescriptor = nullptr,
         .bInheritHandle = TRUE,
     };
-    return Handle {CreateFileW(L"NUL",
+    return Handle {CreateFileW(input_file.empty() ? L"NUL" : input_file.c_str(),
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
         &security,
@@ -416,7 +417,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         return ProcessResult {.error_message = windows_error_message(error_code)};
     }
 
-    const auto null_input = open_null_input();
+    const auto null_input = open_child_input(request.standard_input_file);
     if (!null_input.valid()) {
         const DWORD error_code = GetLastError();
         return ProcessResult {
@@ -552,7 +553,9 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
 
     // The child never reads the parent's standard input. Inheriting it would let a background process group
     // stop on SIGTTIN when the parent runs from a terminal, and would let the child consume the parent's input.
-    auto null_input = FileDescriptor {::open("/dev/null", O_RDONLY | O_CLOEXEC)};
+    const auto input_path =
+        request.standard_input_file.empty() ? std::string {"/dev/null"} : request.standard_input_file.string();
+    auto null_input = FileDescriptor {::open(input_path.c_str(), O_RDONLY | O_CLOEXEC)};
     if (!null_input.valid()) {
         return ProcessResult {
             .state = ProcessExitState::FailedStart,

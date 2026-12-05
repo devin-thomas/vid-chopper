@@ -301,6 +301,32 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(isolated_input.standard_output,
             std::string {"stdin bytes: 0"},
             "a child should read end-of-file, not the parent's standard input");
+
+        // A named file is the one input a child can be given: it reads that file, and nothing of the parent's.
+        const Path input_file = std::filesystem::temp_directory_path() / "vidchopper-process-input.txt";
+        {
+            auto stream = std::ofstream {input_file, std::ios::binary};
+            stream << "twelve bytes";
+        }
+        const ProcessResult from_file = run_process(ProcessRequest {
+            .executable = self,
+            .arguments = {"--read-stdin"},
+            .timeout = std::chrono::seconds {5},
+            .standard_input_file = input_file,
+        });
+        auto cleanup_error = std::error_code {};
+        std::filesystem::remove(input_file, cleanup_error);
+        test_support::expect_eq(from_file.state, ProcessExitState::Success, "a child can be given an input file");
+        test_support::expect_eq(from_file.standard_output,
+            std::string {"stdin bytes: 12"},
+            "the child should read exactly the bytes of the input file");
+        const ProcessResult missing = run_process(ProcessRequest {
+            .executable = self,
+            .arguments = {"--read-stdin"},
+            .standard_input_file = input_file,
+        });
+        test_support::expect_eq(
+            missing.state, ProcessExitState::FailedStart, "a missing input file stops the child from starting");
     }
 
     const ProcessResult crash = run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}});

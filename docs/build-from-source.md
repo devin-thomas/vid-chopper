@@ -111,7 +111,7 @@ tools/verify.sh --tier Full
 ```
 
 Quick checks formatting, the static policy greps (including the Qt-free boundary over `src/core`,
-`src/services`, `src/cli` and `src/mcp`) and the pinned `clang-tidy` configuration, then builds the
+`src/services`, `src/request`, `src/acquisition`, `src/cli` and `src/mcp`) and the pinned `clang-tidy` configuration, then builds the
 `unix-core-release` preset and runs the `fast` tests. On Linux it also analyzes `src/core` with `clang-tidy`;
 the pinned `clang-tidy` cannot parse the macOS SDK's libc++ headers, so macOS checks the configuration only,
 as Windows does. Full adds the `slow` ffmpeg tests and the CLI end-to-end fixtures, and runs the GUI build and

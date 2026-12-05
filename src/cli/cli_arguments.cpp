@@ -254,6 +254,11 @@ auto cli_usage() -> std::string {
            "  --version              Show the VidChopper CLI version.\n"
            "  -h, --help             Show this help text.\n"
            "\n"
+           "Connecting an AI agent:\n"
+           "  VidChopperCLI.exe agent status|register|unregister|manifest\n"
+           "                         Find this install and add its MCP server to Claude Code, Claude Desktop or\n"
+           "                         Codex. Prints JSON; see docs/agent-connection.md.\n"
+           "\n"
            "Configuration note:\n"
            "  CLI preferences live in VidChopperCLI.ini. GUI settings are never read unless\n"
            "  --use-gui-config is passed. Use --config or --portable for an explicit store.\n";
