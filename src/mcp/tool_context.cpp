@@ -203,7 +203,7 @@ auto home_relative_suggestion(
     if (text.size() > 1 && text[1] != '/' && text[1] != '\\') {
         return std::nullopt; // ~name/... names another user's home, which the server cannot work out.
     }
-    std::string_view rest = text.substr(std::min<size_t>(text.size(), 2));
+    std::string_view rest = text.substr((std::min<size_t>)(text.size(), 2));
     while (!rest.empty() && (rest.front() == '/' || rest.front() == '\\')) {
         rest.remove_prefix(1);
     }

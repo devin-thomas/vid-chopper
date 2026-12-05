@@ -152,7 +152,7 @@ auto validate_node(const Json& schema, const Json& instance, const std::string& 
         current[0] = row;
         for (auto column = size_t {1}; column <= right.size(); ++column) {
             const size_t substitution = previous[column - 1] + (left[row - 1] == right[column - 1] ? 0 : 1);
-            current[column] = std::min({previous[column] + 1, current[column - 1] + 1, substitution});
+            current[column] = (std::min)({previous[column] + 1, current[column - 1] + 1, substitution});
         }
         previous = std::move(current);
     }
@@ -176,7 +176,7 @@ auto validate_node(const Json& schema, const Json& instance, const std::string& 
             continue;
         }
         const size_t distance = edit_distance(rejected, name);
-        if (distance < best_distance && distance * 2 <= std::max(rejected.size(), name.size())) {
+        if (distance < best_distance && distance * 2 <= (std::max)(rejected.size(), name.size())) {
             best = name;
             best_distance = distance;
         }
