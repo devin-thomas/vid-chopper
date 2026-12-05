@@ -541,11 +541,11 @@ unchanged.
   interface), `vidchopper-cli` and `vidchopper-mcp`. Each works on its own. Only `vidchopper` routes, and only to
   the other two. The one file another skill may read is `vidchopper/references/connect.md`, a leaf, so routing has
   no loop. `tools/agent-skill-artifacts.ps1` checks that graph.
-- Routing: an interface the user names wins. Otherwise the command line serves one quick cut (about two minutes of
-  video or less, chapters already in a ChapterFile or inside the video) and MCP serves chapters still to make or
-  check, several videos, longer exports, progress and cancelling. The two minutes come from agent shells that stop
-  a command at about that time; MCP exports run in the background. When the chosen interface is not ready and
-  the other can do the job, the agent uses the other and says so.
+- Routing: an interface the user names wins. Otherwise the command line serves a simple one-shot cut the user
+  describes fully (one video, chapters already in a ChapterFile or inside the video), and MCP serves structured,
+  interactive or asynchronous work: chapters still to make or check, several videos, progress and cancelling. There
+  is no duration threshold. When the chosen interface is not ready and the other can do the job, the agent uses
+  the other and says so.
 - Safe by default: the CLI skill runs every export with `--non-destructive` (create-only, no settings written, no
   confirmation) and MCP is create-only by construction. A direct request is the permission, so there is no
   dry-run gate and no second confirmation. A collision is data: the agent picks another destination unless the

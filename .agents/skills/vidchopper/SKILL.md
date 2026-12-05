@@ -25,17 +25,17 @@ cut a video is enough permission. Run it, verify it, report it. Do not ask for a
 
 | The job | Use |
 | --- | --- |
-| One quick cut: one video, chapters already in a ChapterFile or inside the video, clips adding up to about two minutes of video or less | CLI: [vidchopper-cli](../vidchopper-cli/SKILL.md) |
-| Chapters still to make, check or change: times typed in chat, an even split, a look at the video first | MCP: [vidchopper-mcp](../vidchopper-mcp/SKILL.md) |
-| More than one video, or clips adding up to more than about two minutes of video | MCP |
+| A simple one-shot cut the user describes fully: one video, chapters already in a ChapterFile or inside the video | CLI: [vidchopper-cli](../vidchopper-cli/SKILL.md) |
+| Structured or interactive work: chapters still to make, check or change (times typed in chat, an even split, a look at the video first) | MCP: [vidchopper-mcp](../vidchopper-mcp/SKILL.md) |
+| More than one video | MCP |
 | The user wants progress, status or a way to cancel | MCP |
 
 3. Still unsure: MCP when its tools are already visible in this session, otherwise the CLI.
 4. The chosen interface is not ready and the other can do the job: use the other and tell the user in one
    line which you used and why. Both are create-only. Step 1 overrides this.
 
-The reason for two minutes: a CLI run holds your shell until the last clip is written, and agent shells often
-stop a command after about two minutes. MCP exports run in the background.
+The command line runs one export and returns when the last clip is written. MCP runs exports in the background,
+so it fits work that needs progress, status or cancelling.
 
 Read the chosen skill now and follow it. If the sibling skill is not installed, use
 `https://vidchopper.app/agents/vidchopper-cli/SKILL.md` or `https://vidchopper.app/agents/vidchopper-mcp/SKILL.md`.
