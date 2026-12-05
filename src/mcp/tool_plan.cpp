@@ -407,7 +407,8 @@ auto make_plan_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefiniti
                 .directory_scanner = context->directory_scanner,
                 .stop_token = stop_token,
             };
-            const auto options = ResolveOptions {.bounds = DiagnosticBounds {}, .strict_local_paths = true};
+            const auto options =
+                ResolveOptions {.bounds = DiagnosticBounds {}, .strict_local_paths = true, .create_only = true};
             const bool stop_on_first_error = arguments.value("stop_on_first_error", false);
 
             BuiltRequest built = has_jobs ? build_jobs(arguments["jobs"], stop_on_first_error)
@@ -447,8 +448,15 @@ auto make_plan_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefiniti
                 return failure_from_diagnostics(resolution.diagnostics);
             }
 
-            const std::vector<PlanCollision> collisions =
+            const PlanPreflight preflight =
                 find_plan_collisions(resolution.jobs, resolution.identities, aggregate_json, aggregate_csv);
+            if (!preflight.errors.empty()) {
+                return tool_failure(error_code::internal_error,
+                    "The plan cannot run under the non-destructive policy: " + preflight.errors.front(),
+                    false,
+                    "Report this to the VidChopper maintainers.");
+            }
+            const std::vector<PlanCollision>& collisions = preflight.collisions;
             if (!collisions.empty()) {
                 auto details = Json::object();
                 details["collisions"] = collisions_json(collisions);
@@ -509,7 +517,10 @@ auto make_plan_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefiniti
                 manifests["aggregate_csv_path"] = path_to_utf8(*aggregate_csv);
             }
             manifests["note"] =
-                "Per-job manifest file names are chosen when an export starts and are returned with its result.";
+                "Each job gets its own manifest named vidchopper-manifest-<run id>-<job number>.json (and .csv) in its "
+                "output folder, where <run id> is chosen when the export starts. Names never repeat, so a manifest "
+                "cannot collide; the exact paths are returned with the run result. Requested aggregate paths must not "
+                "exist yet.";
 
             auto stored = StoredPlan {
                 .request = std::move(request),

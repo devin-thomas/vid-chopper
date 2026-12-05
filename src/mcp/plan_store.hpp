@@ -22,9 +22,11 @@ inline constexpr auto maximum_listed_collisions = size_t {50};
 // One planned path that cannot be created without touching something that already exists.
 struct PlanCollision {
     Path path;
-    // "exists", "exists_as_directory", "is_source_video", "is_chapter_file", "output_directory_is_not_a_directory",
-    // "path_unreadable" or "duplicate_aggregate_path".
+    // collision_reason_name of the engine's finding: "target-exists", "input-alias", "duplicate-planned-path",
+    // "reserved-by-other-run", "parent-not-directory", "inaccessible" or "late-publication".
     std::string reason;
+    // The engine's explanation, bounded.
+    std::string detail;
     std::optional<size_t> job_index;
     std::optional<size_t> segment_index;
 
@@ -65,11 +67,19 @@ private:
     std::deque<std::shared_ptr<const StoredPlan>> plans_;
 };
 
-// Every planned path that already exists or would overwrite an input. Read-only: it creates nothing.
+struct PlanPreflight {
+    std::vector<PlanCollision> collisions;
+    // Reasons the jobs cannot be run under the create-only policy at all (not planned for it, for example).
+    std::vector<std::string> errors;
+};
+
+// Every planned path that already exists or would overwrite an input, from the engine's own create-only preflight
+// (preflight_create_only_export), so a plan and the start of its run apply the same rules. Read-only: it creates
+// and reserves nothing.
 [[nodiscard]] auto find_plan_collisions(const std::vector<ResolvedExportJob>& jobs,
     const std::vector<ResolvedJobIdentity>& identities,
     const std::optional<Path>& aggregate_json_path,
-    const std::optional<Path>& aggregate_csv_path) -> std::vector<PlanCollision>;
+    const std::optional<Path>& aggregate_csv_path) -> PlanPreflight;
 
 [[nodiscard]] auto collisions_json(const std::vector<PlanCollision>& collisions) -> Json;
 

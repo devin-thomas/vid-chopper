@@ -1,9 +1,9 @@
 #include "core/chapter_plan.hpp"
 #include "core/path_utils.hpp"
-#include "mcp/exclusive_file.hpp"
 #include "mcp/inspection_tools.hpp"
 #include "request/chapter_config.hpp"
 #include "request/chapter_source_selection.hpp"
+#include "services/create_only_export.hpp"
 
 #include <filesystem>
 #include <format>
@@ -526,49 +526,45 @@ auto make_save_chapter_file_tool(std::shared_ptr<ToolContext> context) -> ToolDe
                     std::move(details));
             }
 
-            auto error = std::error_code {};
-            if (path.has_parent_path() && !std::filesystem::exists(path.parent_path(), error)) {
-                std::filesystem::create_directories(path.parent_path(), error);
-                if (error) {
+            // The shared create-only primitive reserves the path, creates missing folders, writes an exclusively
+            // created temporary file beside it and publishes that with a no-replace operation.
+            const ArtifactOutcome created = write_chapter_file_create_only(path, text);
+            switch (created.state) {
+            case ArtifactState::Created:
+                break;
+            case ArtifactState::Collision: {
+                const CollisionReason reason =
+                    created.collision.has_value() ? created.collision->reason : CollisionReason::TargetExists;
+                if (reason == CollisionReason::ParentNotDirectory) {
+                    return tool_failure(error_code::invalid_argument,
+                        std::format("The folder for {} does not exist or is not a folder.", path_to_utf8(path)),
+                        true,
+                        "Choose a path whose parent is a folder.");
+                }
+                if (reason == CollisionReason::Inaccessible) {
                     return tool_failure(error_code::permission_denied,
-                        std::format(
-                            "Could not create the folder {}: {}", path_to_utf8(path.parent_path()), error.message()),
+                        std::format("No permission to create {}: {}", path_to_utf8(path), created.detail),
                         false,
                         "Choose a path in a folder you can write to.");
                 }
-            }
-
-            const CreateFileResult created = create_file_exclusive(path, text);
-            switch (created.status) {
-            case CreateFileStatus::Created:
-                break;
-            case CreateFileStatus::AlreadyExists: {
                 auto collision = Json::object();
                 collision["path"] = path_to_utf8(path);
-                collision["reason"] = "exists";
+                collision["reason"] = std::string {collision_reason_name(reason)};
                 auto details = Json::object();
                 details["collisions"] = Json::array({std::move(collision)});
                 return tool_failure(error_code::output_collision,
-                    std::format("{} already exists; it was not changed.", path_to_utf8(path)),
+                    std::format("{} already exists or is in use; it was not changed.", path_to_utf8(path)),
                     true,
-                    "Choose a different path, for example add a suffix to the file name. Do not delete the existing file.",
+                    "Choose a different path, for example add a suffix to the file name. Do not delete the existing "
+                    "file.",
                     std::move(details));
             }
-            case CreateFileStatus::ParentMissing:
-                return tool_failure(error_code::invalid_argument,
-                    std::format("The folder for {} does not exist or is not a folder.", path_to_utf8(path)),
-                    true,
-                    "Choose a path whose parent is a folder.");
-            case CreateFileStatus::PermissionDenied:
-                return tool_failure(error_code::permission_denied,
-                    std::format("No permission to create {}: {}", path_to_utf8(path), created.message),
-                    false,
-                    "Choose a path in a folder you can write to.");
-            case CreateFileStatus::IoError:
+            case ArtifactState::Failed:
+            case ArtifactState::NotCreated:
                 return tool_failure(error_code::internal_error,
-                    std::format("Could not write {}: {}", path_to_utf8(path), created.message),
+                    std::format("Could not write {}: {}", path_to_utf8(path), created.detail),
                     false,
-                    "Check free disk space and try a different path.");
+                    "Check free disk space and permissions, or try a different path.");
             }
 
             auto data = Json::object();

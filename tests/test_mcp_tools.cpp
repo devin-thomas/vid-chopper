@@ -587,6 +587,11 @@ auto test_plan_export_paths_and_settings() -> void {
     test_support::expect_true(
         std::ranges::find(command, Json("-n")) != command.end(), "the command refuses to overwrite (-n)");
     test_support::expect_true(std::ranges::find(command, Json("-y")) == command.end(), "and never carries -y");
+    const auto whitelist = std::ranges::find(command, Json("-protocol_whitelist"));
+    const auto input_flag = std::ranges::find(command, Json("-i"));
+    test_support::expect_true(whitelist != command.end() && whitelist + 1 != command.end()
+            && input_flag != command.end() && whitelist < input_flag && *(whitelist + 1) == Json("file"),
+        "the command is restricted to local files before its input (-protocol_whitelist file)");
     test_support::expect_eq(command.back().get<std::string>(),
         planned["segments"][0]["output_path"].get<std::string>(),
         "the command ends with the planned path");
@@ -657,7 +662,7 @@ auto test_plan_export_collisions() -> void {
     const Json& collision = structured(result)["error"]["details"]["collisions"][0];
     test_support::expect_eq(
         collision["path"].get<std::string>(), path_to_utf8(existing), "the colliding path is named");
-    test_support::expect_eq(collision["reason"].get<std::string>(), std::string {"exists"}, "with the reason");
+    test_support::expect_eq(collision["reason"].get<std::string>(), std::string {"target-exists"}, "with the reason");
     test_support::expect_eq(collision["chapter_index"].get<int>(), 1, "and the chapter");
     test_support::expect_true(before == mcp_test::tree_snapshot(fixture.root.path()),
         "the existing file is untouched and nothing was created");
@@ -681,8 +686,8 @@ auto test_plan_export_collisions() -> void {
         std::string {"OUTPUT_COLLISION"},
         "a clip that would replace the source is a collision");
     test_support::expect_eq(structured(clobber)["error"]["details"]["collisions"][0]["reason"].get<std::string>(),
-        std::string {"is_source_video"},
-        "named as the source");
+        std::string {"input-alias"},
+        "named as the source it would replace");
 
     // Two jobs aiming at the same folder with the same names collide inside the plan.
     auto first = job(fixture.video("event.mp4"), chapters);

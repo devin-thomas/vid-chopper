@@ -26,6 +26,9 @@ struct ResolveOptions {
     DiagnosticBounds bounds {};
     // Agent requests: every path must be absolute and name an existing regular file, and nothing may be a URL.
     bool strict_local_paths {false};
+    // Plan for the create-only publication policy: every command refuses to overwrite and reads only local files,
+    // and the probes are restricted to the local file protocol too. Agent requests set this.
+    bool create_only {false};
 };
 
 struct ResolvedSourceIdentity {

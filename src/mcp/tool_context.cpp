@@ -571,8 +571,8 @@ auto probe_source(const ToolContext& context,
     const BaseSettings& base,
     const Path& source,
     const std::stop_token stop_token) -> ProbedSource {
-    ProbeResult probed =
-        ProbeService {context.process_executor}.probe(path_from_utf8(base.settings.ffprobe_path), source, stop_token);
+    ProbeResult probed = ProbeService {context.process_executor, ProbeOptions {.local_files_only = true}}.probe(
+        path_from_utf8(base.settings.ffprobe_path), source, stop_token);
     if (probed.ok()) {
         return ProbedSource {.probe = std::move(probed)};
     }

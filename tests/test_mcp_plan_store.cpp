@@ -114,36 +114,66 @@ auto test_staleness() -> void {
     expect_change(*plan, "settings", "a new settings file is reported");
 }
 
+[[nodiscard]] auto create_only_segment(
+    const Path& source, const u16 index, const Path& output) -> PlannedExportSegment {
+    return PlannedExportSegment {
+        .chapter_index = index,
+        .output_path = output,
+        .command = {"ffmpeg", "-n", "-protocol_whitelist", "file", "-i", path_to_utf8(source), path_to_utf8(output)},
+    };
+}
+
 auto test_collision_finder() -> void {
     const TempDir root {"collisions"};
     auto job = ResolvedExportJob {};
+    job.create_only = true;
     job.metadata.source_path = root.path() / "source.mp4";
     job.output_directory = root.path() / "out";
-    job.segments.push_back(PlannedExportSegment {.chapter_index = 0, .output_path = job.output_directory / "a.mp4"});
-    job.segments.push_back(PlannedExportSegment {.chapter_index = 1, .output_path = root.path() / "source.mp4"});
+    job.segments.push_back(create_only_segment(job.metadata.source_path, 0, job.output_directory / "a.mp4"));
+    job.segments.push_back(create_only_segment(job.metadata.source_path, 1, root.path() / "source.mp4"));
     write_file(root.path() / "source.mp4", "x");
 
     std::vector<ResolvedExportJob> jobs {job};
     const std::vector<ResolvedJobIdentity> identities {ResolvedJobIdentity {.job_index = 0}};
-    auto collisions = find_plan_collisions(jobs, identities, std::nullopt, std::nullopt);
-    test_support::expect_eq(collisions.size(), size_t {1}, "only the clip that replaces the source collides");
-    test_support::expect_eq(collisions[0].reason, std::string {"is_source_video"}, "with that reason");
+    auto report = find_plan_collisions(jobs, identities, std::nullopt, std::nullopt);
+    test_support::expect_true(report.errors.empty(), "a create-only plan has no policy errors");
+    test_support::expect_eq(report.collisions.size(), size_t {1}, "only the clip that replaces the source collides");
+    test_support::expect_eq(report.collisions[0].reason, std::string {"input-alias"}, "named as the input it aliases");
+    test_support::expect_eq(report.collisions[0].segment_index.value_or(99), size_t {1}, "at its chapter");
+    test_support::expect_eq(report.collisions[0].job_index.value_or(99), size_t {0}, "and its job");
 
     // An output folder that is a file is a collision at the folder.
     write_file(root.path() / "out", "I am a file");
-    collisions = find_plan_collisions(jobs, identities, std::nullopt, std::nullopt);
-    test_support::expect_eq(
-        collisions[0].reason, std::string {"output_directory_is_not_a_directory"}, "a file where the folder should be");
+    report = find_plan_collisions(jobs, identities, std::nullopt, std::nullopt);
+    bool parent_blocked = false;
+    for (const PlanCollision& collision : report.collisions) {
+        parent_blocked = parent_blocked || collision.reason == "parent-not-directory";
+    }
+    test_support::expect_true(parent_blocked, "a file where the folder should be");
 
     // Both aggregate manifests may not share one path.
     std::filesystem::remove(root.path() / "out");
     const Path same = root.path() / "all.json";
-    collisions = find_plan_collisions(jobs, identities, same, same);
+    report = find_plan_collisions(jobs, identities, same, same);
     bool duplicate = false;
-    for (const PlanCollision& collision : collisions) {
-        duplicate = duplicate || collision.reason == "duplicate_aggregate_path";
+    for (const PlanCollision& collision : report.collisions) {
+        duplicate = duplicate || collision.reason == "duplicate-planned-path";
     }
     test_support::expect_true(duplicate, "the same aggregate path twice is a collision");
+
+    // An aggregate that exists is a collision, and a job that was not planned create-only is a policy error.
+    write_file(root.path() / "taken.json", "mine");
+    report = find_plan_collisions(jobs, identities, root.path() / "taken.json", std::nullopt);
+    bool aggregate_taken = false;
+    for (const PlanCollision& collision : report.collisions) {
+        aggregate_taken = aggregate_taken || (collision.reason == "target-exists" && !collision.job_index.has_value());
+    }
+    test_support::expect_true(aggregate_taken, "an existing aggregate path is a collision without a job");
+    jobs[0].create_only = false;
+    report = find_plan_collisions(jobs, identities, std::nullopt, std::nullopt);
+    test_support::expect_true(!report.errors.empty(), "a job not planned create-only is refused");
+    test_support::expect_eq(
+        mcp_test::read_file(root.path() / "taken.json"), std::string {"mine"}, "nothing was touched");
 }
 
 } // namespace

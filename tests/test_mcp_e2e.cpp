@@ -284,6 +284,8 @@ auto main() -> int {
         plan["data"]["jobs"][1]["segments"][0]["output_path"].get<std::string>(),
         "the command writes the planned path");
     test_support::expect_true(std::ranges::find(command, Json("-y")) == command.end(), "and cannot overwrite");
+    test_support::expect_true(
+        std::ranges::find(command, Json("-protocol_whitelist")) != command.end(), "and reads only local files");
 
     test_support::expect_true(response_for(session, 8)["result"]["structuredContent"]["ok"].get<bool>(),
         "the ChapterFile is saved: " + response_for(session, 8).dump());

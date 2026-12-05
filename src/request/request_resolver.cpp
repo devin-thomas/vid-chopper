@@ -231,7 +231,8 @@ auto resolve_export_request(const ExportRequest& request,
         return resolution;
     }
 
-    const auto probe_service = ProbeService {environment.process_executor};
+    const auto probe_service =
+        ProbeService {environment.process_executor, ProbeOptions {.local_files_only = options.create_only}};
     auto plan_inputs = std::vector<OutputPlanInput> {};
     plan_inputs.reserve(request.jobs.size());
     resolution.identities.reserve(request.jobs.size());
@@ -284,6 +285,7 @@ auto resolve_export_request(const ExportRequest& request,
                 .uses_embedded_chapters = true,
                 .chapters = probe.metadata.embedded_chapters,
                 .settings = effective_settings,
+                .create_only = options.create_only,
             });
             resolution.identities.push_back(std::move(identity));
             continue;
@@ -315,6 +317,7 @@ auto resolve_export_request(const ExportRequest& request,
             .output_directory = job.output_directory,
             .chapters = std::move(config.config.chapters),
             .settings = apply_settings_overrides(std::move(config.config.settings), job.settings),
+            .create_only = options.create_only,
         });
         resolution.identities.push_back(std::move(identity));
     }
