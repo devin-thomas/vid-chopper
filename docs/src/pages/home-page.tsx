@@ -41,10 +41,11 @@ export function HomePage() {
           <h1>Turn long-form video into clean chapter clips.</h1>
           <p>
             Import a source video, edit exact chapter ranges, and export clean
-            clips with ffmpeg from a focused native desktop workflow.
+            clips with ffmpeg from a focused native desktop workflow, or let a
+            local agent do it through the command line or the MCP server.
           </p>
           <div className="trust-line">
-            No installer. No telemetry. Local files stay on your machine.
+            VidChopper sends no telemetry, and your videos stay on your computer.
           </div>
           <AgentOnboarding />
         </div>
@@ -114,8 +115,7 @@ export function HomePage() {
       <section ref={featuresRef} className="feature-layout">
         <div className="feature-map-panel">
           <SectionHeading
-            title="Feature map"
-            body="Current shipped behavior, organized around the work instead of decorative product claims."
+            title="Features"
             aside={
               <SiteLink to="/releases?section=changelog">
                 Read the changelog <Icon name="arrow" />
