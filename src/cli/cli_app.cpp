@@ -5,6 +5,7 @@
 #include "cli/cli_arguments.hpp"
 #include "cli/cli_settings.hpp"
 #include "cli/dry_run_renderer.hpp"
+#include "cli/safe_cli.hpp"
 #include "core/path_utils.hpp"
 #include "request/request_resolver.hpp"
 #include "services/export_engine.hpp"
@@ -69,6 +70,9 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
 
     const CliParseResult parsed = parse_cli_arguments(request.arguments);
     if (!parsed.ok()) {
+        if (report_safe_parse_failure(request, parsed.error_message)) {
+            return CliExitCode::Error;
+        }
         request.error_output << parsed.error_message << "\n\n" << cli_usage();
         return CliExitCode::Error;
     }
@@ -81,6 +85,9 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
     if (cli_arguments.command == CliCommand::Version) {
         request.output << "VidChopperCLI " << VIDCHOPPER_DISPLAY_VERSION << "\n";
         return CliExitCode::Success;
+    }
+    if (cli_arguments.non_destructive) {
+        return run_safe_cli(request, cli_arguments);
     }
 
     const ConfigPathOptions config_options {

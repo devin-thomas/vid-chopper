@@ -99,5 +99,68 @@ auto main() -> int {
         unicode_config,
         "CLI chapter paths should preserve UTF-8 text");
 
+    const CliParseResult safe = parse({"input.mp4",
+        "chapters.json",
+        "--non-destructive",
+        "--json",
+        "--output-directory",
+        "out dir",
+        "--execution-id",
+        "run-7",
+        "--dry-run"});
+    test_support::expect_true(safe.ok(), "safe mode flags should parse");
+    test_support::expect_true(safe.arguments.non_destructive, "safe mode should be captured");
+    test_support::expect_true(safe.arguments.json_output, "JSON output should be captured");
+    test_support::expect_eq(*safe.arguments.output_directory, Path {"out dir"}, "output directory should be captured");
+    test_support::expect_eq(safe.arguments.execution_id, std::string {"run-7"}, "execution id should be captured");
+    test_support::expect_true(safe.arguments.dry_run, "the existing flags keep working in safe mode");
+
+    const CliParseResult ordinary = parse({"input.mp4", "chapters.json"});
+    test_support::expect_true(!ordinary.arguments.non_destructive, "safe mode is off unless asked for");
+    test_support::expect_true(!ordinary.arguments.output_directory.has_value(), "no destination override by default");
+
+    for (const std::string flag : {"--json", "--output-directory", "--execution-id"}) {
+        auto tokens = std::vector<std::string> {"input.mp4", "chapters.json", flag};
+        if (flag != "--json") {
+            tokens.emplace_back("x");
+        }
+        const CliParseResult needs_safe_mode = parse(tokens);
+        test_support::expect_true(!needs_safe_mode.ok(), flag + " should need safe mode");
+        test_support::expect_true(needs_safe_mode.error_message.find("requires --non-destructive") != std::string::npos,
+            flag + " should say why");
+    }
+    const CliParseResult missing_directory =
+        parse({"input.mp4", "chapters.json", "--non-destructive", "--output-directory"});
+    test_support::expect_true(!missing_directory.ok(), "--output-directory needs a value");
+
+    for (const std::string flag : {"-y",
+             "--yes",
+             "--overwrite",
+             "--overwrite-mode",
+             "--force",
+             "--replace",
+             "--skip-existing",
+             "--rename",
+             "--no-confirm",
+             "--confirm"}) {
+        const CliParseResult before = parse({"input.mp4", "chapters.json", flag, "--non-destructive"});
+        const CliParseResult after = parse({"input.mp4", "chapters.json", "--non-destructive", flag});
+        for (const CliParseResult* result : {&before, &after}) {
+            test_support::expect_true(!result->ok(), flag + " should be rejected in safe mode");
+            test_support::expect_true(
+                result->error_message.find("Option " + flag + " cannot be combined with --non-destructive")
+                    != std::string::npos,
+                flag + " should be named in the error");
+        }
+        const CliParseResult unknown = parse({"input.mp4", "chapters.json", flag});
+        test_support::expect_eq(
+            unknown.error_message, "Unknown option: " + flag, flag + " stays unknown without safe mode");
+    }
+
+    test_support::expect_true(
+        cli_usage().find("--non-destructive") != std::string::npos, "usage should document safe mode");
+    test_support::expect_true(
+        cli_usage().find("--output-directory") != std::string::npos, "usage should document the destination");
+
     return 0;
 }
