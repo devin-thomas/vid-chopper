@@ -5,7 +5,7 @@
 VidChopper is a Windows-first Qt 6 Widgets desktop application that turns one source video into a set
 of chapter clips using `ffmpeg`.
 
-Canonical domain terms are defined in [`CONTEXT.md`](../../CONTEXT.md). Accepted system boundaries
+Canonical domain terms are defined in [`GLOSSARY.md`](../../GLOSSARY.md). Accepted system boundaries
 and their rationale live in the [ADR index](decisions/README.md). The
 [shared engine and Qt boundary guide](../../docs/shared-engine-boundary-guide.md) is the target
 dependency, service, failure, and migration contract. The preserved CLI planning PDF is a historical
@@ -30,11 +30,16 @@ will converge on the shared engine recorded in ADR 0001.
   - typed process requests, results, and cancellation
   - Windows process execution behind the `ProcessExecutor` port
   - ffprobe invocation and metadata parsing
+- `src/request/`
+  - Qt-free request resolution shared by the CLI and other adapters
+  - JSON/YAML ChapterFile parsing, from a path or from memory
+  - batch pairing and settings path resolution
+  - typed Job and Batch requests, bounded diagnostics, and Source identity
 - `src/cli/`
   - no-Qt command-line entry point and CLI-specific orchestration
   - command parsing
-  - CLI settings path handling
-  - JSON/YAML ChapterFile loading and batch planning
+  - CLI settings file creation and flag mapping
+  - compatibility headers for the code that moved to `src/request/`
 - `src/qt/`
   - Qt 6 Widgets shell
   - main window
@@ -64,7 +69,8 @@ will converge on the shared engine recorded in ADR 0001.
 
 - `src/core` must remain Qt-free.
 - `src/services` must remain Qt-free and may depend on `src/core`.
-- `src/cli` must remain Qt-free and may depend on `src/services` and `src/core`.
+- `src/request` must remain Qt-free and may depend on `src/services` and `src/core`.
+- `src/cli` must remain Qt-free and may depend on `src/request`, `src/services` and `src/core`.
 - `src/qt` may depend on `src/services` and `src/core`; the reverse is forbidden.
 - Core types should remain standard C++ types:
   - `std::string`

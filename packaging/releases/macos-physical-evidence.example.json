@@ -15,9 +15,7 @@
   ],
   "machines": [
     {
-      "role": "m4-pro",
-      "hardwareModel": "",
-      "cpuModel": "",
+      "role": "apple-silicon-macos",
       "osVersion": "",
       "osBuild": "",
       "ffmpegVersion": "",

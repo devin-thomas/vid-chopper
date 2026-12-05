@@ -35,9 +35,6 @@ export class AppErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="noscript-onboarding" data-route-focus>
-        <p className="noscript-kicker">
-          VidChopper works without a website account
-        </p>
         <h1>This page did not render, but the downloads still work.</h1>
         <p>
           Reload to try again, or go straight to the release, the docs, or the

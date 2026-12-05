@@ -29,10 +29,31 @@ Require 1 to 255 chapters and reject unknown fields. Validate:
 - the final end does not exceed the probed source duration;
 - `crf`/`cq` are `0..51` and `threads` is `0..255`; and
 - `output.folder` uses only `%source%`, while `output.namingPattern` uses only `%index%`, `%name%`,
-  and `%source%`; the `1.2.0` CLI sanitizes but does not reject unknown placeholders.
+  and `%source%`; the CLI sanitizes but does not reject unknown placeholders.
 
-Validate structure with the schema and timeline rules with the CLI dry-run. A `$schema` value is an
+Validate structure with the schema and timeline rules with the CLI (`--dry-run --non-destructive` checks without
+creating anything). A `$schema` value is an
 editor hint and provenance; it is not proof that validation happened.
+
+## Write a ChapterFile from typed times
+
+When the user gives times in chat and no file, write a new JSON ChapterFile. Use the user's own chapter names
+and times as given; do not rename, merge or pad them. Put it at a path that does not exist yet (the CLI never
+overwrites, and neither should you): beside the video as `<video name>.chapters.json`, or in a new folder. If
+the name is taken, choose another. Start from `../assets/chapter-config.example.json`:
+
+```json
+{
+  "version": 1,
+  "chapters": [
+    {"name": "Intro", "start": "00:00:00.000", "end": "00:01:15.500"},
+    {"name": "Demo", "start": "00:01:15.500", "end": "00:04:00.000"}
+  ]
+}
+```
+
+Every chapter needs `name`, `start` and `end`. Each chapter lasts at least one second, chapters do not overlap,
+and the last `end` is not past the end of the video. `output.folder` and `output.namingPattern` are optional.
 
 ## Use the bundled examples
 

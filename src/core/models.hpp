@@ -80,6 +80,9 @@ struct StreamMetadata {
     i32 index {-1};
     std::string codec_type;
     std::string codec_name;
+    // Picture size in pixels for a video stream, 0 when ffprobe did not report one.
+    u32 width {0};
+    u32 height {0};
 
     [[nodiscard]] auto operator==(const StreamMetadata&) const -> bool = default;
 };

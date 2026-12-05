@@ -17,6 +17,9 @@ struct OutputPlanInput {
     ExportSettings settings;
     EncoderEnvironment environment;
     std::optional<EncoderSelection> encoder_selection;
+    // Plan for the create-only publication policy: the commands never overwrite, read only local files, and the
+    // job records `create_only`. Rejects extra FFmpeg arguments, which could open outputs the policy cannot see.
+    bool create_only {false};
 };
 
 struct OutputPlanResult {

@@ -17,7 +17,7 @@ manager decision frame and points to code that already compiles in the repositor
 The governing sources remain:
 
 - [`CODING_STYLE.md`](../CODING_STYLE.md) for repository coding rules;
-- [`CONTEXT.md`](../CONTEXT.md) for domain vocabulary;
+- [`GLOSSARY.md`](../GLOSSARY.md) for domain vocabulary;
 - [ADR 0001](../knowledge/architecture/decisions/0001-shared-qt-free-engine.md) for the shared Qt-free
   engine boundary;
 - [ADR 0002](../knowledge/architecture/decisions/0002-pinned-vcpkg-dependencies.md) for pinned JSON and
@@ -160,7 +160,7 @@ struct ProcessResult {
 ```
 
 Exceptions are not core control flow. A third-party adapter may catch the library's documented,
-specific exception and translate it to a project result; `src/cli/chapter_config.cpp` does this for
+specific exception and translate it to a project result; `src/request/chapter_config.cpp` does this for
 JSON and YAML parsing. UI adapters surface failures through the established message-box and logging
 paths.
 
@@ -281,7 +281,7 @@ and all affected CI lanes. Do not add a system fallback or an ad hoc configure-t
 
 An AI agent or human reviewer must:
 
-1. Read the Linear acceptance criteria, `CONTEXT.md`, relevant ADRs, and `CODING_STYLE.md`.
+1. Read the Linear acceptance criteria, `GLOSSARY.md`, relevant ADRs, and `CODING_STYLE.md`.
 2. Search the whole repository for the symbol, type, setting, and dependency being changed.
 3. Classify every code sample as compiled production/test code or explicitly schematic.
 4. Preserve stable contracts with focused golden tests before behavior-preserving refactors.

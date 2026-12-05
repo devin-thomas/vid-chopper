@@ -17,9 +17,11 @@ remain subject to the Qt license and the redistribution obligations that apply
 to the Qt build used to create the artifact. Keep the applicable Qt notices
 with any redistribution of this package.
 
-yaml-cpp and other CLI dependencies
-------------------------------------
-An optional VidChopperCLI input may contain yaml-cpp or other non-FFmpeg
+yaml-cpp, nlohmann-json and other CLI dependencies
+--------------------------------------------------
+VidChopperCLI and VidChopperMCP, which the application bundle and the
+standalone package carry, are built with yaml-cpp and nlohmann-json (both MIT
+licensed). An optional VidChopperCLI input may contain yaml-cpp or other non-FFmpeg
 runtime libraries. Those files retain their original licenses and notices.
 Review the supplied CLI archive's notices before sharing the package. The
 packaging script does not invent or replace upstream notices.

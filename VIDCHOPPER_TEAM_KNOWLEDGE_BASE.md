@@ -9,7 +9,7 @@ Start here:
 
 Primary sections:
 
-- [`CONTEXT.md`](CONTEXT.md)
+- [`GLOSSARY.md`](GLOSSARY.md)
 - [`knowledge/architecture/decisions/README.md`](knowledge/architecture/decisions/README.md)
 - [`knowledge/architecture/repo-map.md`](knowledge/architecture/repo-map.md)
 - [`docs/vidchopper_cli_architecture_plan.md`](docs/vidchopper_cli_architecture_plan.md)

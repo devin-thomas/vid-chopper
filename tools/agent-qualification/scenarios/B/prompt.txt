@@ -1,0 +1,1 @@
+I have a video at {VIDEO}. It has no chapters yet. The transcript, with word timings in seconds, is at {TRANSCRIPT}. Please work out sensible chapters from what is being said, then chop the video into one clip per chapter and put the clips in {OUT}. Keep the chapter titles short and plain. Tell me which chapters you picked.

@@ -1,0 +1,1 @@
+connect vidchopper over MCP, then split {VIDEO} into the chapters in {CHAPTERS}, clips into ./out

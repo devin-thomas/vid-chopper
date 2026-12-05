@@ -92,7 +92,6 @@ fi
 QT6_DIR="${Qt6_DIR:-}"
 if [[ -z "$QT6_DIR" || ! -f "$QT6_DIR/Qt6Config.cmake" ]]; then
     for qt_candidate in \
-        "/Users/research/homebrew/lib/cmake/Qt6" \
         "/opt/homebrew/opt/qt/lib/cmake/Qt6" \
         "/opt/homebrew/opt/qtbase/lib/cmake/Qt6" \
         "/usr/local/opt/qt/lib/cmake/Qt6" \
@@ -167,7 +166,7 @@ if ! file "$APP_BINARY" | rg -q 'arm64'; then
     echo "Installed app executable is not arm64: $APP_BINARY" >&2
     exit 1
 fi
-if otool -L "$APP_BINARY" | rg -q '/Users/research/homebrew|/opt/homebrew|/usr/local/opt'; then
+if otool -L "$APP_BINARY" | rg -q '/Users/[^/]+/homebrew|/opt/homebrew|/usr/local/opt'; then
     echo "Installed app still links to a developer-local library path" >&2
     exit 1
 fi

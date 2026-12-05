@@ -11,22 +11,24 @@ repository-owned commands first, diagnose the first failing stage, and preserve 
 claim to one commit and one candidate artifact. GitHub Actions confirms a clean runner; it does not
 replace local diagnosis.
 
-## 1.2.0 Support Boundary
+## 1.4.0 Support Boundary
 
-`1.2.0` publishes cumulative Windows 10/11 x64 and Apple Silicon macOS binaries after exact-candidate
-physical qualification. Linux source builds, native core/CLI tests, and GUI compile/launch smoke do not
+`1.4.0` publishes cumulative Windows 10/11 x64 and Apple Silicon macOS binaries after the exact packages
+pass the Full verification tier, the packaged-archive checks and the agent qualification runs on their
+platform. Linux source builds, native core/CLI tests, and GUI compile/launch smoke do not
 produce public Linux packages. The first planned end-user Linux release is `1.3.0`.
 
-The required release lanes are Windows x64, hosted macOS arm64, and a physical M4 Pro, and the
+The required release lanes are Windows x64 and macOS arm64, each run locally, and the
 existing Ubuntu source/CI lanes. A failure in an assigned lane blocks publication. Use the
 [support matrix](support-matrix.md) for the platform table and the
-[1.2.0 evidence record](1.2.0-release-evidence.md) for candidate identity and gate fields.
+[1.4.0 evidence record](1.4.0-release-evidence.md) for package identity and the checks that ran. The
+[1.2.0 evidence record](1.2.0-release-evidence.md) keeps the earlier release's gate fields.
 
-The release workflow qualifies Windows and aggregates an already-passed Mac candidate run from the same
-source commit. Its protected publish mode promotes that retained set only after the committed M4 Pro
-physical evidence matches every candidate hash.
+Local runs are the evidence. The release workflow qualifies Windows and aggregates a Mac candidate run from
+the same source commit when it is used, and its publish mode promotes the retained set only after every
+candidate hash matches the release manifest and the cumulative evidence.
 
-Canonical domain terms come from [`CONTEXT.md`](../CONTEXT.md). Accepted architecture boundaries are
+Canonical domain terms come from [`GLOSSARY.md`](../GLOSSARY.md). Accepted architecture boundaries are
 recorded in the [ADR index](../knowledge/architecture/decisions/README.md).
 
 ## Manager Decision Frame
@@ -36,8 +38,8 @@ recorded in the [ADR index](../knowledge/architecture/decisions/README.md).
 | Is a change ready for review? | Relevant local tier or CI lane, focused tests, and a clean diff | Any unexplained failure or missing prerequisite |
 | Is a PR ready to merge? | Required PR jobs green for the reviewed head commit | Superseded, canceled, skipped-required, or red jobs |
 | Is a package a release candidate? | Windows and Mac automated evidence, one source SHA, and all six file hashes | Candidate bytes differ between stages |
-| Is publication authorized? | Physical M4 Pro passed, human approval, final metadata, notes, and rollback plan | Missing approval/evidence or mutable artifact identity |
-| Is a release complete? | Tag, commit, release URL, all remote digests, Windows smoke, and Mac physical evidence | Remote asset or metadata does not match the proven candidate |
+| Is publication authorized? | Both platforms' Full tier, packaged-archive checks and agent qualification passed, human approval, final metadata, notes, and rollback plan | Missing approval/evidence or mutable artifact identity |
+| Is a release complete? | Tag, commit, release URL, all remote digests, and the Windows and macOS packaged-archive checks on the downloaded bytes | Remote asset or metadata does not match the proven candidate |
 
 ## Bootstrap Policy
 
@@ -150,11 +152,24 @@ document-rendering infrastructure for this guide. Presentation work for the publ
 
 ### Package and archive
 
-`tools/package-windows.ps1` assembles `VidChopper-<version>-windows-x64.zip` from already-built GUI and CLI
-inputs, deploys the Qt runtime, includes notices/license and the matching agent skill, rejects a version
-mismatch, and does not bundle ffmpeg/ffprobe. `tools/verify-release-archive.ps1` expands that exact ZIP in an
-isolated workspace, verifies inventory and CLI/skill versions, performs the ChapterBuilder dry-run/export,
-probes rendered outputs, and writes bounded JSON evidence including the archive SHA-256.
+`tools/package-windows.ps1` assembles `VidChopper-<version>-windows-x64.zip` from already-built GUI, CLI and
+MCP inputs, deploys the Qt runtime, includes notices/license, the three agent skills under `skills` (from the
+immutable `packaging/releases/agent-skills/v<version>` artifacts, checked against their manifest) and
+`vidchopper-install.json`, rejects a version mismatch, and does not bundle ffmpeg/ffprobe. The install manifest is
+generated last by `VidChopperCLI agent manifest`, so it records the hashes of the shipped bytes, and the script
+checks that `agent status` verifies the folder against it.
+`tools/verify-release-archive.ps1` expands that exact ZIP in an isolated workspace, verifies inventory, the
+skill files against their manifests, the install manifest, the CLI and MCP versions and tool list, performs the
+ChapterBuilder dry-run/export and a safe-mode export, probes rendered outputs, and writes bounded JSON evidence
+including the archive SHA-256. Its optional `-E2eTestDirectory` runs the MCP and agent end-to-end tests with
+`VIDCHOPPER_PACKAGED_MCP` and `VIDCHOPPER_PACKAGED_CLI` pointing at the extracted executables, so the exact
+packaged bytes are the programs under test.
+
+On macOS, `tools/package-macos-app.sh` places `VidChopperCLI` and `VidChopperMCP` in `Contents/MacOS` and the
+skills and `vidchopper-install.json` in `Contents/Resources`; `tools/package-macos-cli.sh` puts both executables,
+the skills and the manifest in the standalone archive. The app's manifest lists the CLI and MCP server but not the
+GUI executable, because the manifest sits inside the bundle's code-signature seal.
+`tools/verify-macos-candidate.sh` checks the same contents on the exact DMG and archive.
 
 ## GitHub CI Parity
 
@@ -213,6 +228,7 @@ sequence is authoritative:
 | `1.0.0` | stable release | Windows 10/11 x64 stable boundary on the shared engine |
 | `1.1.0` | stable release | Windows 10/11 x64 release with the shared Unix foundation |
 | `1.2.0` | stable release | Cumulative Windows plus Apple Silicon macOS GUI and CLI release |
+| `1.4.0` | stable release | Adds the safe CLI mode, the MCP server and three agent skills on both platforms |
 
 Do not relabel history to fit obsolete shorthand. The release workflow now publishes through the
 protected stable path without `--prerelease` and asserts `isPrerelease == false` for stable releases.
@@ -240,17 +256,17 @@ protected stable path without `--prerelease` and asserts `isPrerelease == false`
 4. Dispatch `macOS Candidate` from `main` and record its successful run ID.
 5. Dispatch `Release` in `qualify` mode with that Mac run ID. The workflow rejects a source-SHA mismatch,
    builds and requalifies Windows, and retains one cumulative six-asset candidate set.
-6. Download those exact candidates to the M4 Pro and complete every journey in the 1.2.0 physical
-   evidence record, including browser quarantine and per-app approval.
+6. Run the packaged-archive checks (`tools/verify-release-archive.ps1`, `tools/verify-macos-candidate.sh`) and
+   the agent qualification runs on those exact candidates.
 7. Finalize the six asset sizes and hashes in the release manifest, set it to `release-ready`, and commit
-   the M4 Pro physical evidence without rebuilding either platform.
+   the evidence record without rebuilding either platform.
 
 ### Publication checklist
 
 1. Confirm the target tag and GitHub release do not already exist; never overwrite release history.
 2. Dispatch `Release` in `publish` mode with the passed cumulative and macOS candidate run IDs.
-3. Approve the protected `release-environment` job only after it validates the committed physical record,
-   candidate source commit, all six hashes, and cumulative evidence. Promotion never rebuilds.
+3. Approve the protected `release-environment` job only after it validates the candidate source commit,
+   all six hashes, and cumulative evidence. Promotion never rebuilds.
 4. For every stable release, verify the stable workflow path omits `--prerelease` and checks non-draft,
    non-prerelease metadata.
 5. Record the tag, commit, release URL, asset URL, checksum URL, and workflow run in Linear and the knowledge

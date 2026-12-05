@@ -7,17 +7,19 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "verification-common.ps1")
 
 $repoRoot = Get-RepoRoot
-# The CLI agent skill has its own stable version stream. It is bundled with each
-# application release, but its immutable artifact version does not follow the app.
-$skillVersion = "1.0.0"
+# The three agent skills have their own immutable artifact version. The package carries the artifacts that
+# match this release (v1.4.0 for VidChopper 1.4.0); a later application release that does not change the skills
+# keeps bundling the same artifacts.
+$skillVersion = "1.4.0"
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot "artifacts\release"
 }
 
 $guiExecutable = Join-Path $repoRoot "build\windows-gui-release\Release\VidChopper.exe"
 $cliExecutable = Join-Path $repoRoot "build\core-release\Release\VidChopperCLI.exe"
+$mcpExecutable = Join-Path $repoRoot "build\core-release\Release\VidChopperMCP.exe"
 $cliDependency = Join-Path $repoRoot "build\core-release\Release\yaml-cpp.dll"
-foreach ($required in @($guiExecutable, $cliExecutable, $cliDependency)) {
+foreach ($required in @($guiExecutable, $cliExecutable, $mcpExecutable, $cliDependency)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw "Required release executable was not found: $required"
     }
@@ -55,6 +57,7 @@ New-Item -ItemType Directory -Force -Path $stageDirectory | Out-Null
 
 Copy-Item -LiteralPath $guiExecutable -Destination $stageDirectory -Force
 Copy-Item -LiteralPath $cliExecutable -Destination $stageDirectory -Force
+Copy-Item -LiteralPath $mcpExecutable -Destination $stageDirectory -Force
 Copy-Item -LiteralPath $cliDependency -Destination $stageDirectory -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "packaging\windows\README.txt") -Destination (Join-Path $stageDirectory "README.txt") -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "packaging\windows\THIRD_PARTY_NOTICES.txt") -Destination $stageDirectory -Force
@@ -81,22 +84,51 @@ if ($LASTEXITCODE -ne 0 -or $versionOutput.Trim() -ne "VidChopperCLI $Version") 
     throw "Packaged CLI version mismatch. Expected 'VidChopperCLI $Version', got '$($versionOutput.Trim())'."
 }
 
+$packagedMcp = Join-Path $stageDirectory "VidChopperMCP.exe"
+$mcpVersionOutput = (& $packagedMcp --version) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $mcpVersionOutput.Trim() -ne "VidChopperMCP $Version") {
+    throw "Packaged MCP server version mismatch. Expected 'VidChopperMCP $Version', got '$($mcpVersionOutput.Trim())'."
+}
+
 & (Join-Path $repoRoot "tools\agent-skill-artifacts.ps1") -Mode Check
 if ($LASTEXITCODE -ne 0) {
     throw "Agent skill contract validation failed."
 }
 $skillArtifactRoot = Join-Path $repoRoot "packaging\releases\agent-skills\v$skillVersion"
-$skillArchive = Join-Path $skillArtifactRoot "vidchopper-cli.zip"
-$skillManifest = Join-Path $skillArtifactRoot "manifest.json"
-if (-not (Test-Path -LiteralPath $skillArchive -PathType Leaf) -or
-    -not (Test-Path -LiteralPath $skillManifest -PathType Leaf)) {
-    throw "Stable agent skill artifacts do not match skill version $skillVersion."
+$skillPackageArchive = Join-Path $skillArtifactRoot "vidchopper-skills.zip"
+$skillPackageManifest = Join-Path $skillArtifactRoot "manifest.json"
+if (-not (Test-Path -LiteralPath $skillPackageArchive -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $skillPackageManifest -PathType Leaf)) {
+    throw "Agent skill artifacts for version $skillVersion are missing."
 }
-$packagedSkillRoot = Join-Path $stageDirectory ".agents\skills\vidchopper-cli"
-New-Item -ItemType Directory -Force -Path $packagedSkillRoot | Out-Null
-Expand-Archive -LiteralPath $skillArchive -DestinationPath $packagedSkillRoot
-Copy-Item -LiteralPath $skillManifest `
-    -Destination (Join-Path $stageDirectory ".agents\skills\vidchopper-cli.manifest.json") -Force
+$skillPackage = Get-Content -Raw -LiteralPath $skillPackageManifest | ConvertFrom-Json
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $skillPackageArchive).Hash.ToLowerInvariant() -ne
+    $skillPackage.packageArchiveSha256) {
+    throw "vidchopper-skills.zip does not match its manifest."
+}
+$packagedSkillRoot = Join-Path $stageDirectory "skills"
+Expand-Archive -LiteralPath $skillPackageArchive -DestinationPath $packagedSkillRoot
+Copy-Item -LiteralPath $skillPackageManifest -Destination (Join-Path $packagedSkillRoot "manifest.json") -Force
+foreach ($skillName in @("vidchopper", "vidchopper-cli", "vidchopper-mcp")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $packagedSkillRoot "$skillName\SKILL.md") -PathType Leaf)) {
+        throw "The skills archive has no $skillName\SKILL.md."
+    }
+}
+
+# The install manifest is written last, after every executable is final, so its SHA-256 values are those of the
+# shipped bytes. The MCP server describes itself for the manifest.
+$manifestText = (& $packagedCli agent manifest --root $stageDirectory `
+        --gui VidChopper.exe --cli VidChopperCLI.exe --mcp VidChopperMCP.exe `
+        --skill skills/vidchopper --skill skills/vidchopper-cli --skill skills/vidchopper-mcp) -join "`n"
+if ($LASTEXITCODE -ne 0) {
+    throw "VidChopperCLI agent manifest failed: $manifestText"
+}
+[IO.File]::WriteAllText((Join-Path $stageDirectory "vidchopper-install.json"), $manifestText + "`n",
+    [Text.UTF8Encoding]::new($false))
+$statusText = (& $packagedCli agent status --search $stageDirectory) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $statusText -notmatch '"integrity"\s*:\s*"verified"') {
+    throw "The packaged install does not verify against its vidchopper-install.json: $statusText"
+}
 
 Compress-Archive -Path (Join-Path $stageDirectory "*") -DestinationPath $zipPath -Force
 Write-Output $zipPath

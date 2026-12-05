@@ -5,9 +5,10 @@ This release bundle is assembled from the VidChopper repository and the Windows 
 
 Bundled with the release zip
 ----------------------------
-- VidChopper application binaries from this repository
+- VidChopper application binaries from this repository: VidChopper.exe, VidChopperCLI.exe and VidChopperMCP.exe
+- The VidChopper agent skills and install manifest from this repository
 - Required Qt 6 runtime files deployed by windeployqt
-- yaml-cpp runtime library used by VidChopperCLI
+- yaml-cpp runtime library used by VidChopperCLI and VidChopperMCP
 - Microsoft Visual C++ runtime files deployed by windeployqt
 
 Not bundled with the release zip
@@ -20,6 +21,7 @@ Licensing notes
 - VidChopper source code in this repository is released under the MIT License. See LICENSE.
 - Qt runtime files remain subject to Qt's own licensing terms and redistribution obligations.
 - yaml-cpp is distributed under the MIT License: https://github.com/jbeder/yaml-cpp/blob/master/LICENSE
+- nlohmann-json is compiled into VidChopperCLI and VidChopperMCP and is distributed under the MIT License: https://github.com/nlohmann/json/blob/develop/LICENSE.MIT
 - FFmpeg and ffprobe have their own licenses and are intentionally not redistributed in this zip.
 
 Before redistributing this bundle or a modified version of it, review the current Qt and FFmpeg license terms yourself:

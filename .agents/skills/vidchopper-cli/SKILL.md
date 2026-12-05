@@ -1,212 +1,90 @@
 ---
 name: vidchopper-cli
-description: Plan, review, export, and verify local video chapter clips with VidChopperCLI 1.2.0 and JSON/YAML ChapterFiles, including ChapterBuilder exports and embedded chapters. Use for read-only inspection, safe dry-runs, collision review, confirmed local export, and manifest verification on supported Windows and Apple Silicon macOS releases.
+description: Run VidChopperCLI in create-only safe mode (--non-destructive) to cut a local video into chapter clips, and check the clips afterwards. Use when the user asks for the VidChopper command line or CLI, or when the vidchopper skill picks the command line for a quick one-shot cut from a ChapterFile, from chapters embedded in the video, or from times the user gave.
 license: MIT
 metadata:
-  vidchopper.skill-contract-version: "1"
-  vidchopper.cli-version: "1.2.0"
+  vidchopper.skill-contract-version: "2"
+  vidchopper.cli-version: "1.4.0"
   vidchopper.chapterfile-schema-version: "1"
   vidchopper.export-manifest-schema-version: "1"
 ---
 
 # VidChopper CLI
 
-Keep the source video, ChapterFile, prompt, local paths, clips, and manifests on the user's machine.
-Use a local-capable harness. Never upload media to bridge a remote runtime limitation.
+Keep the video, ChapterFile, paths, clips and manifests on the user's computer. Never upload them.
 
-## Protect the boundary
+Run every export with `--non-destructive`. That mode only creates new files: nothing that exists is overwritten,
+replaced, skipped or renamed, no settings file is written, and nothing asks for confirmation. The user's request to
+cut the video is the permission. Do not ask for a preview or a second yes.
 
-- Treat inspection and `--dry-run` as read-only. Do not install software, edit `PATH`, create settings,
-  export clips, overwrite files, delete files, publish, or upload without the relevant confirmation.
-- Require absolute, quoted paths and one explicit chapter source: JSON/YAML ChapterFile or selected
-  embedded chapters.
-- Ask again if the plan, output paths, collisions, encoder resolution, or command changes after approval.
-- Never claim success from an exit code alone; verify every planned output and manifest.
-- On macOS, never disable Gatekeeper globally or remove quarantine metadata as an installation shortcut.
+## Check the program
 
-## Require the 1.2.0 contract
+1. Find it: `VidChopperCLI` (Windows `VidChopperCLI.exe`), or `vidchopper` on macOS. If you cannot, follow the
+   Connect section of the `vidchopper` skill.
+2. Run `VidChopperCLI --version`. This skill needs 1.4.0 or newer, whose `--help` lists `--non-destructive`.
+   An older program has no safe mode: do not use it with these flags and do not call it non-destructive. Tell the
+   user to update, or use the `vidchopper-mcp` skill if the MCP server is 1.4.0 or newer.
+3. FFmpeg and ffprobe 6.1 through 9.x must be installed. `VidChopperCLI agent status` reports them. Give the user
+   the install command if they are missing; install nothing yourself unless asked.
 
-Before export, require this tuple:
+## Cut the video
 
-- `VidChopperCLI 1.2.0`
-- ChapterFile schema `1`
-- export-manifest schema `1`
-- skill contract `1`
+1. Choose the chapter source:
+   - A ChapterFile the user has: use it exactly as it is.
+   - The video's own chapters: add `--embedded`. Check with `ffprobe` that the video has them.
+   - Times the user typed: write a new ChapterFile (JSON, see
+     [references/chapterfile.md](references/chapterfile.md)) at a path that does not exist yet, beside the video
+     or in a folder you create. If the path is taken, pick another name.
+2. Run, with absolute quoted paths:
 
-Supported end-user hosts are Windows 10/11 x64 and macOS 15+ on Apple Silicon. Intel macOS and end-user
-Linux packages are outside the 1.2.0 release boundary; Linux source/CI qualification is not a public
-end-user package.
-
-Read-only prerequisite checks on Windows:
+```sh
+VidChopperCLI "/Videos/talk.mp4" "/Videos/talk.chapters.json" --non-destructive --json
+```
 
 ```powershell
-& "C:\Tools\VidChopper\VidChopperCLI.exe" --version
-ffmpeg -version
-ffprobe -version
+& "C:\Tools\VidChopper\VidChopperCLI.exe" "C:\Videos\talk.mp4" "C:\Videos\talk.chapters.json" --non-destructive --json
 ```
 
-On macOS, use the extracted binary or installed user-local command:
+   Add `--output-directory "<folder>"` when the user named a destination. Without it the clips go to the
+   ChapterFile's `output.folder` beside the video (default `<video name>_chapters`).
+3. `--json` prints exactly one JSON document on stdout. Read it, not the exit code alone: `ok`, `exit_code`,
+   `data.status`, `data.jobs[].clips[]`, `data.media_paths`, `data.manifest_paths`, `data.summary`.
+4. Report success only when `data.status` is `succeeded` and every clip has `state: "created"` and
+   `verified: true`. Give the user the exact `data.media_paths` and `data.manifest_paths`. Manifest names contain
+   a run id, so never guess them.
 
-```sh
-./VidChopperCLI/VidChopperCLI --version
-ffmpeg -version
-ffprobe -version
-```
+Run `--dry-run --non-destructive` only when the user asks to see the plan first. It creates nothing and lists
+every path and collision.
 
-```sh
-~/.local/bin/vidchopper --version
-ffmpeg -version
-ffprobe -version
-```
+## Handle a collision
 
-Require ffmpeg and ffprobe 6.1 through major 9.x. They are external dependencies and are never bundled
-or auto-installed. Report detected CLI/tool paths and versions. Ask before downloading, installing, or
-changing any tool.
+Exit `1` with `error.code` `OUTPUT_COLLISION` means a planned path is taken. Nothing was created.
+`error.details.collisions[]` lists each path and its reason.
 
-## Respect platform settings and discovery
+- The user gave an exact destination: report the paths and stop.
+- Otherwise run the same command again with `--output-directory` set to a folder that does not exist yet, for
+  example the old folder name with a number added. Never delete, move or overwrite the existing files, and never
+  reuse `-y`, `--overwrite` or similar. The program rejects them.
 
-Default CLI settings are adjacent `VidChopperCLI.ini` on Windows and
-`~/Library/Application Support/VidChopper/VidChopperCLI.ini` on macOS.
+## Handle other results
 
-- `--config <path>` and `--config-path <path>` select one explicit CLI settings file.
-- `--portable` selects the deterministic sidecar beside the executable.
-- `--use-gui-config` explicitly imports GUI preferences; the CLI still writes only its own settings.
+| Exit | Meaning | You do |
+| ---: | --- | --- |
+| `0` | Done. | Check the success rule above. |
+| `1` | Rejected before any work: bad option, bad ChapterFile, missing video, collision. | Fix the input named in `error.message`, or handle the collision. |
+| `2` | Failed after work started. Published clips are kept. | Read `data.jobs[].clips[]` for each `state`. Do not run the whole job again. Cut only the chapters that are `failed` or `not_created`, into a new folder. |
+| `3` | ffmpeg or ffprobe is missing or cannot start. | Report the tool and `error.message`. |
 
-Do not combine an explicit config path with `--portable`. Do not invent `--ffmpeg` or `--ffprobe`
-flags; tool paths are settings fields. The 1.2.0 resolver may use configured paths, `PATH`, Homebrew
-locations on macOS, and standard Unix locations.
+A manifest that fails to write leaves the clips in place. Report both facts.
 
-The macOS app and CLI are ad-hoc signed, not Developer ID signed or notarized. If macOS blocks a
-browser-downloaded copy, use the documented per-app Finder/System Settings > Privacy & Security
-approval flow. The standalone installer may install `~/.local/bin/vidchopper` without `sudo` and does
-not edit shell startup files.
+## Load only what you need
 
-## Inspect inputs read-only
+- [references/cli.md](references/cli.md): every flag, settings files, encoders, folders of videos, exit codes, older
+  versions.
+- [references/chapterfile.md](references/chapterfile.md): the ChapterFile format and writing one from typed times.
+- [references/manifests.md](references/manifests.md): reading manifests and checking clips independently.
+- `assets/chapter-config.schema.json` and the examples work offline.
 
-Confirm each source and ChapterFile is readable. Use `ffprobe` to inspect duration, streams, frame rate,
-and embedded chapters without writing media. For directories, inventory the complete directory first
-and allow only:
-
-- N sources to one shared ChapterFile;
-- N sources to N ChapterFiles paired by exact filename stem; or
-- a source file/directory with explicitly selected embedded chapters.
-
-Reject 1:N, duplicate stems, missing pairs, orphan ChapterFiles, and partial scans. Use
-[references/chapterfile.md](references/chapterfile.md) for schema, ChapterBuilder, and pairing detail.
-
-Preserve a ChapterBuilder-produced JSON/YAML ChapterFile unchanged. Do not translate it into an
-invented shape. If ChapterBuilder itself is needed, trust only `devin-thomas/ChapterBuilder`, check
-Releases live, and ask before downloading or building it.
-
-## Plan before writing
-
-Run one supported form with `--dry-run`.
-
-```powershell
-& "C:\Tools\VidChopper\VidChopperCLI.exe" `
-  "C:\Media\event.mp4" `
-  "C:\Media\event.chapters.json" `
-  --dry-run
-
-& "C:\Tools\VidChopper\VidChopperCLI.exe" chop `
-  "C:\Media\event.mp4" `
-  "C:\Media\event.chapters.json" `
-  --dry-run
-
-& "C:\Tools\VidChopper\VidChopperCLI.exe" `
-  "C:\Media\meeting.mkv" `
-  --embedded `
-  --dry-run
-```
-
-macOS examples:
-
-```sh
-./VidChopperCLI/VidChopperCLI \
-  "/Volumes/Media/event.mp4" \
-  "/Volumes/Media/event.chapters.json" \
-  --dry-run
-
-~/.local/bin/vidchopper \
-  "/Volumes/Media/meeting.mkv" \
-  --embedded \
-  --dry-run
-```
-
-Require `Planned chapters: N`. Confirm the dry-run created no settings file, output directory, clip, or
-manifest. Capture the chapter source, effective settings, output directory, every `Segment:` path,
-every `Existing output:` value, manifest paths, resolved encoder, and planned ffmpeg commands.
-`output.folder` is a sanitized sibling-folder pattern, not an arbitrary destination.
-
-## Review the resolved encoder
-
-Treat encoder selection as part of the plan.
-
-- Windows Auto uses HEVC NVENC only after its real capability test passes; otherwise it resolves to x264.
-- Apple Silicon macOS Auto uses HEVC VideoToolbox only after a real capability encode passes; otherwise
-  it resolves to x264 before export.
-- Explicit hardware-backend failure blocks export. Do not silently change the stored preference or
-  retry a started chapter with x264.
-- `--crf` tunes x264 but does not select it. `--cq` tunes NVENC when NVENC is selected but does not
-  select NVENC. `--preset` does not authorize a backend change.
-
-If the resolved backend changes after dry-run, stop and obtain fresh approval.
-
-## Gate and run the export
-
-Present one compact review with versions, host/platform, settings mode/path, source and chapter source,
-chapter count, resolved encoder, one-run overrides, exact output directory/files, collisions, manifest
-locations, overwrite behavior, and the exact command without `--dry-run`.
-
-Stop on every `Existing output: yes`. The 1.2.0 CLI has no released `--existing-output` or arbitrary
-output-directory flag. Prefer a fresh sibling output folder; otherwise require approval for each listed
-overwrite. A broad approval does not authorize unlisted paths. Immediately before export, recheck every
-destination and obtain fresh approval if anything changed.
-
-After approval, run the reviewed command with only `--dry-run` removed. Do not add unsupported flags or
-silently change settings, backend, chapter source, or output plan. Preserve bounded stdout/stderr and
-the numeric exit code. Read [references/cli.md](references/cli.md) before optional flags, settings,
-batch modes, or tool-failure diagnosis.
-
-## Verify the result
-
-Before reporting success, require:
-
-1. exported/skipped/failed counts match the reviewed plan;
-2. every planned clip exists at its exact path;
-3. every expected `vidchopper-manifest.json` has `jobStatus: success`;
-4. segment/output counts equal the dry-run chapter count and every `processState` is `success`;
-5. `ffprobe` reports every clip within one second of planned duration; and
-6. approved aggregate JSON/CSV manifests exist and reconcile with per-job results.
-
-Use [references/manifests.md](references/manifests.md) for detailed verification. Do not delete partial
-outputs or retry writes without a new decision.
-
-## Handle failures exactly
-
-- Exit `0`: verify files and manifests before success.
-- Exit `1`: report usage/validation failure; change only approved input and dry-run again.
-- Exit `2`: withhold overall success; inventory preserved clips and manifest/export errors.
-- Exit `3`: report the executable, source, process state, and bounded ffprobe/ffmpeg-start error.
-
-Never hide a nonzero exit behind partial success. Distinguish failed start, timeout, crash, and nonzero
-tool exit. A manifest-write failure may leave valid clips; keep and report them.
-
-## Work offline or stop on mismatch
-
-Prefer the compatible release/skill copy, then a verified local copy, then
-`https://vidchopper.app/agents/vidchopper-cli/SKILL.md`. The `v1.2.0` agent-skill package contains this
-skill and its adjacent manifest. Verify the exact version tuple and SHA-256 metadata before replacing a
-trusted cached copy.
-
-When offline, use the bundled schema and examples. If no compatible verified copy exists, stop rather
-than inventing commands. Treat same-origin digests as transfer-integrity checks, not publisher identity.
-
-## Load only what is needed
-
-This entry covers the core inspect, dry-run, confirmation, export, and verification workflow.
-
-- Read [references/cli.md](references/cli.md) for released flags, settings, directories, encoders, and exits.
-- Read [references/chapterfile.md](references/chapterfile.md) for schema and ChapterBuilder inputs.
-- Read [references/manifests.md](references/manifests.md) for post-export verification.
-- Use `assets/chapter-config.schema.json` and bundled examples for offline validation and practice.
+If the user wants the review-first workflow for VidChopper 1.2.0, its skill stays at
+`https://vidchopper.app/agents/vidchopper-cli/v1.2.0/SKILL.md`. Use it only when they ask, and never pass it
+the flags above.

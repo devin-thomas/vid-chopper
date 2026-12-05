@@ -6,7 +6,7 @@ const scriptsDirectory = path.dirname(fileURLToPath(import.meta.url));
 const routeSegmentPattern = /^[A-Za-z0-9._~-]+$/;
 const htmlSegmentPattern = /^[a-z0-9-]+$/;
 const sourceRoots = [
-  ".agents/skills/vidchopper-cli/",
+  ".agents/skills/",
   "docs/schemas/",
   "examples/",
   "packaging/releases/",

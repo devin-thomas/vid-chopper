@@ -1,7 +1,7 @@
-# Build VidChopper 1.2.0 from Source
+# Build VidChopper 1.4.0 from Source
 
 This guide covers supported Windows and Apple Silicon macOS builds plus Linux source/CI qualification.
-The 1.2.0 release does not publish or support an end-user Linux package.
+The 1.4.0 release does not publish or support an end-user Linux package.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ The 1.2.0 release does not publish or support an end-user Linux package.
 - The repository-pinned vcpkg baseline from `vcpkg.json`, with `nlohmann-json` and `yaml-cpp` installed
   through the manifest.
 - Qt 6.9 for GUI compilation. The GUI smoke lane supplies the appropriate offscreen environment.
-- External `ffmpeg` and `ffprobe`. The 1.2.0 contract supports versions 6.1 through major 9.x;
+- External `ffmpeg` and `ffprobe`. The 1.4.0 contract supports versions 6.1 through major 9.x;
   neither tool is bundled or auto-installed.
 
 The full GUI build is optional for the core/CLI source lane. Keep the checkout and all generated build
@@ -26,7 +26,7 @@ On an Apple Silicon Mac, bootstrap the prerequisites above and run:
 
 This installs the deployed bundle at `~/Applications/VidChopper.app` and launches it. Use
 `./script/build_and_run.sh --no-launch` to stage without opening the app. For the full local workflow,
-including the published DMG trust flow and optional CLI install, see [macOS 1.2.0 Installation](local-macos-install.md).
+including the published DMG trust flow and optional CLI install, see [macOS 1.4.0 Installation](local-macos-install.md).
 
 ## Bootstrap dependencies
 
@@ -82,6 +82,44 @@ The CLI executable is `VidChopperCLI.exe` on Windows and `VidChopperCLI` on Unix
 CLI flag surface is defined by `src/cli/cli_arguments.cpp`; use `--help` from the built executable rather
 than assuming a future flag exists.
 
+The stdio MCP server is built by the same configure with `VIDCHOPPER_BUILD_MCP=ON` (the default and the
+presets' value). It produces `VidChopperMCP` (`VidChopperMCP.exe` on Windows), which needs no Qt, no GUI and no
+runtime beyond FFmpeg and ffprobe. `VidChopperMCP --version` prints the version and `VidChopperMCP --describe`
+prints a JSON descriptor of the server and its tools; with no flag it serves the Model Context Protocol on
+stdin and stdout and writes diagnostics to stderr. `tools/mcp-inspector-smoke.sh <path to VidChopperMCP>` checks
+the built server with the official MCP Inspector CLI when Node.js is installed; it is a check only and no part of
+the product depends on it.
+
+The server runs exports in the background (`start_export`, `get_export_status`, `cancel_export`,
+`get_export_result`, `list_export_jobs`, `verify_outputs`). `--max-concurrent-exports <1 to 8>` sets how many
+exports encode at once (default 2); more wait in a queue of 16. When the server ends, by end of input or by SIGTERM,
+SIGINT or SIGHUP (on Windows, Ctrl+C, Ctrl+Break or closing its console), it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
+that were finished. If the server is killed outright, a guardian process (macOS and Linux) or a job object
+(Windows) stops ffmpeg. Output reservations keep their state in one small registry file per destination folder and
+hold one open handle per process, so the number of clips in a batch does not change how many files the server has
+open.
+
+## Verify on macOS and Linux
+
+`tools/verify.sh` is the Unix counterpart of `tools/verify.ps1`. Run it from the repository root with
+`VCPKG_ROOT` set and the pinned `clang-format` and `clang-tidy` from `tools/verification-requirements.txt`
+on `PATH` or in `.venv-tools/bin`:
+
+```sh
+tools/verify.sh --tier Quick
+tools/verify.sh --tier Full
+```
+
+Quick checks formatting, the static policy greps (including the Qt-free boundary over `src/core`,
+`src/services`, `src/request`, `src/acquisition`, `src/cli` and `src/mcp`) and the pinned `clang-tidy` configuration, then builds the
+`unix-core-release` preset and runs the `fast` tests. On Linux it also analyzes `src/core` with `clang-tidy`;
+the pinned `clang-tidy` cannot parse the macOS SDK's libc++ headers, so macOS checks the configuration only,
+as Windows does. Full adds the `slow` ffmpeg tests and the CLI end-to-end fixtures, and runs the GUI build and
+`qt` tests when Qt 6.9 is installed (`Qt6_ROOT`); otherwise it reports those stages as skipped. The Release
+tier, the release-metadata checks and the docs lane stay in `tools/verify.ps1`. Each stage prints its wall
+time, and the script ends with a stage summary. Set `VIDCHOPPER_VERIFY_JOBS` to limit build parallelism and
+`VCPKG_DEFAULT_BINARY_CACHE` to choose the vcpkg binary cache directory.
+
 ## GUI compile and smoke evidence
 
 With Qt 6.9 installed, configure a GUI build by pointing CMake at the Qt installation that contains
@@ -105,8 +143,8 @@ cleanly. Do not add a new GUI command-line flag to reproduce that smoke test; th
 source of truth.
 
 A successful source GUI compile/smoke lane is not a substitute for the exact packaged-candidate gate.
-Linux results remain source/CI evidence only; macOS end-user support requires the published, physically
-qualified 1.2.0 candidates.
+Linux results remain source/CI evidence only; macOS end-user support requires the published, qualified
+1.4.0 packages.
 
 ## Tool and encoder checks
 
@@ -120,12 +158,12 @@ ffprobe -version
 The resolver checks an explicit configured executable first, then `PATH`, common Homebrew locations such
 as `/opt/homebrew/bin` and `/usr/local/bin`, and standard Unix locations such as `/usr/local/bin` and
 `/usr/bin`. It normalizes duplicate candidates, verifies executability, runs `-version`, parses the
-version, and blocks versions below 6.1 or at major 10 and above. The current 1.2.0 source accepts major
+version, and blocks versions below 6.1 or at major 10 and above. The current 1.4.0 source accepts major
 9.x. A supported ffmpeg/ffprobe
 version mismatch remains a visible warning with both paths and versions.
 
 Auto encoder selection must use a real minimal capability encode before hardware export. Auto chooses
-usable HEVC VideoToolbox on Apple Silicon only in the `1.2.0` contract; Windows/Linux use usable HEVC
+usable HEVC VideoToolbox on Apple Silicon only in the `1.4.0` contract; Windows/Linux use usable HEVC
 NVENC when available; all other cases resolve to x264. A failed Auto capability test records the reason
 and falls back to x264 before export. An explicit hardware failure blocks export and never silently
 changes the stored preference.
@@ -133,7 +171,7 @@ changes the stored preference.
 ## Evidence boundary
 
 Record the source commit, OS/version/architecture, compiler, Qt version, FFmpeg and ffprobe paths and
-versions, lane outcome, and any failure or retest note in the [1.2.0 release evidence record](1.2.0-release-evidence.md).
+versions, lane outcome, and any failure or retest note in the [1.4.0 release evidence record](1.4.0-release-evidence.md).
 
 Linux package installation remains intentionally absent because public Linux packages are out of scope
 until 1.3.0.

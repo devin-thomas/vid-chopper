@@ -33,13 +33,10 @@ export function ReleasePage() {
     <main className="page-stack">
       <section className="subpage-hero release-hero">
         <div className="release-hero-copy">
-          <div className="hero-kicker">Release portal</div>
-          <h1>
-            Download the current Windows or Apple Silicon Mac release without
-            building Qt locally.
-          </h1>
+          <h1>VidChopper release downloads</h1>
           <p>
-            Use the portable ZIP on Windows or the DMG on Apple Silicon Macs,
+            Download the current release without building Qt locally. Use the
+            portable ZIP on Windows or the DMG on Apple Silicon Macs,
             then point VidChopper at ffmpeg and ffprobe if they are not already
             on your PATH.
           </p>
@@ -94,13 +91,13 @@ export function ReleasePage() {
         <article className="release-card">
           <h3>Published packages</h3>
           <ul>
-            <li>Windows x64 portable ZIP with GUI and CLI</li>
-            <li>Apple Silicon macOS DMG with native app</li>
+            <li>Windows x64 portable ZIP with the GUI, CLI and MCP server</li>
+            <li>Apple Silicon macOS DMG with the native app, CLI and MCP server</li>
             <li>
               <a href={releaseMacCliUrl}>Standalone Mac CLI archive</a>
             </li>
             <li>Required Qt and platform runtime files</li>
-            <li>Offline VidChopper CLI skill and integrity manifest</li>
+            <li>Three agent skills and an install manifest with SHA-256 digests</li>
             <li>Release readme, notices, and license files</li>
           </ul>
         </article>

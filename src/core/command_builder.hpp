@@ -21,6 +21,7 @@ namespace vidchopper {
     const Path& output_path,
     const ExportSettings& settings,
     const EncoderEnvironment& environment,
-    const std::optional<EncoderSelection>& selection = std::nullopt) -> std::vector<std::string>;
+    const std::optional<EncoderSelection>& selection = std::nullopt,
+    bool local_files_only = false) -> std::vector<std::string>;
 
 } // namespace vidchopper

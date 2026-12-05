@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vidchopper {
 
@@ -122,6 +123,17 @@ using Json = nlohmann::json;
     if (metadata.codec_type.size() > maximum_text_bytes || metadata.codec_name.size() > maximum_text_bytes) {
         return std::nullopt;
     }
+    // Dimensions are informational: a value that is not a sane picture size is left at 0, not treated as an error.
+    constexpr auto maximum_dimension = i64 {1000000};
+    for (const auto& [key, target] : {std::pair<const char*, u32*> {"width", &metadata.width},
+             std::pair<const char*, u32*> {"height", &metadata.height}}) {
+        if (value.contains(key) && value[key].is_number_integer()) {
+            const i64 pixels = value[key].get<i64>();
+            if (pixels > 0 && pixels <= maximum_dimension) {
+                *target = static_cast<u32>(pixels);
+            }
+        }
+    }
     return metadata;
 }
 
@@ -208,10 +220,11 @@ auto ProbeResult::ok() const noexcept -> bool {
     return success;
 }
 
-ProbeService::ProbeService(ProcessExecutor executor)
+ProbeService::ProbeService(ProcessExecutor executor, const ProbeOptions options)
     : executor_ {std::move(executor)}
     , tool_resolver_ {ToolDiscoveryOptions {.executor = executor_}}
-    , validate_tools_ {is_default_process_executor(executor_)} {
+    , validate_tools_ {is_default_process_executor(executor_)}
+    , options_ {options} {
 }
 
 auto ProbeService::probe(
@@ -231,16 +244,16 @@ auto ProbeService::probe(
         }
         resolved_executable = tool.selected_path;
     }
+    auto arguments = std::vector<std::string> {"-v", "error"};
+    if (options_.local_files_only) {
+        // ffprobe -protocol_whitelist: only the listed protocols may be opened, including by nested references.
+        arguments.insert(arguments.end(), {"-protocol_whitelist", "file"});
+    }
+    arguments.insert(arguments.end(),
+        {"-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path_to_utf8(source_path)});
     const auto request = ProcessRequest {
         .executable = resolved_executable,
-        .arguments = {"-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_format",
-            "-show_streams",
-            "-show_chapters",
-            path_to_utf8(source_path)},
+        .arguments = std::move(arguments),
         .stop_token = stop_token,
     };
     ProbeResult result = parse_probe_output(resolved_executable, source_path, executor_(request));

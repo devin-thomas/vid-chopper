@@ -128,15 +128,11 @@ export function DocsPage() {
             <>
               <section className="docs-hero-grid">
                 <div className="docs-hero-copy">
-                  <div className="hero-kicker">
-                    Product and CLI documentation
-                  </div>
                   <h1 tabIndex={-1} data-route-focus>
-                    Move from a local video to verified chapter clips without
-                    guessing.
+                    VidChopper product and CLI documentation
                   </h1>
                   <p>
-                    Follow the released CLI contract from prerequisites and
+                    Move from a local video to verified chapter clips. Follow the released CLI contract from prerequisites and
                     chapter discovery through a safe dry-run, confirmed export,
                     and manifest verification. Stable routes work for both
                     people and automation.
@@ -211,7 +207,6 @@ export function DocsPage() {
               className="docs-section-page"
               aria-labelledby={`${activeGuidepost.slug}-title`}
             >
-              <div className="hero-kicker">VidChopper documentation</div>
               <h1
                 id={`${activeGuidepost.slug}-title`}
                 tabIndex={-1}
@@ -228,7 +223,7 @@ export function DocsPage() {
 
           <section className="docs-callout">
             <div>
-              <h2>Machine-readable contracts stay beside the human journey.</h2>
+              <h2>Machine-readable contracts</h2>
               <ul>
                 <li>Versioned ChapterFile schema and JSON/YAML samples.</li>
                 <li>Immutable stable release metadata with package checksum.</li>
@@ -237,7 +232,7 @@ export function DocsPage() {
                   resources.
                 </li>
                 <li>
-                  The first-party agent skill is staged at{" "}
+                  The three first-party agent skills start at{" "}
                   <a href={agentSkillUrl}>{agentSkillUrl}</a>; VID-55 owns
                   production publication and live verification.
                 </li>

@@ -1,8 +1,8 @@
-VidChopper 1.2.0 for macOS
+VidChopper 1.4.0 for macOS
 ==========================
 
 This disk image contains the Apple Silicon VidChopper application and the
-standalone command-line package for the 1.2.0 release.
+standalone command-line package for the 1.4.0 release.
 
 Install
 -------
@@ -25,7 +25,16 @@ separately.
 Optional CLI
 ------------
 The VidChopperCLI directory contains the standalone command-line archive
-contents and a no-sudo user-local installer.
+contents, the MCP server, the agent skills and a no-sudo user-local installer.
+
+MCP server and agent skills
+---------------------------
+VidChopper.app carries VidChopperCLI and VidChopperMCP next to VidChopper in
+Contents/MacOS, and the three agent skills plus vidchopper-install.json in
+Contents/Resources. VidChopperMCP is a local stdio MCP server; it opens no
+network port and never overwrites or deletes a file. To connect an agent, open
+VidChopper, choose Advanced, then MCP Setup, or tell the agent "Connect to
+VidChopper".
 
 Trust and first launch
 ----------------------

@@ -15,9 +15,7 @@
   ],
   "machines": [
     {
-      "role": "m4-pro",
-      "hardwareModel": "Mac16,7",
-      "cpuModel": "Apple M4 Pro",
+      "role": "apple-silicon-macos",
       "osVersion": "26.5.2",
       "osBuild": "25F84",
       "ffmpegVersion": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers",
@@ -40,7 +38,7 @@
         {
           "name": "cancellation-no-orphans",
           "outcome": "waived-by-release-owner",
-          "observation": "The physical cancellation journey was not run before the M4 Pro became inaccessible."
+          "observation": "The physical cancellation journey was not run before the Apple silicon Mac became inaccessible."
         },
         { "name": "manifest-verification", "outcome": "passed" },
         { "name": "output-folder-open", "outcome": "passed" },
@@ -56,7 +54,7 @@
     }
   ],
   "firstLaunch": {
-    "machineRole": "m4-pro",
+    "machineRole": "apple-silicon-macos",
     "browserDownloaded": true,
     "quarantineObserved": true,
     "perAppApproval": true,
@@ -66,7 +64,7 @@
     "authorized": true,
     "authorizedBy": "Devin Thomas",
     "authorizedAt": "2026-09-04T11:49:04Z",
-    "reason": "Release owner directed the remaining physical checks to be bypassed because the M4 Pro cannot be reached for the next 10 hours.",
+    "reason": "Release owner directed the remaining physical checks to be bypassed because the Apple silicon Mac cannot be reached for the next 10 hours.",
     "tests": [
       "videotoolbox-export",
       "cancellation-no-orphans"

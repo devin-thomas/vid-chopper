@@ -6,9 +6,11 @@ packaging/releases/*.json text eol=lf
 packaging/releases/agent-skills/**/*.md text eol=lf
 packaging/releases/agent-skills/**/*.json text eol=lf
 packaging/releases/agent-skills/**/*.zip -text
+packaging/agent-skills/*.md text eol=lf
 *.pdf binary
-.agents/skills/vidchopper-cli/**/*.md text eol=lf
-.agents/skills/vidchopper-cli/**/*.json text eol=lf
-.agents/skills/vidchopper-cli/**/*.yaml text eol=lf
-.agents/skills/vidchopper-cli/**/*.yml text eol=lf
-.agents/skills/vidchopper-cli/**/*.zip -text
+.agents/skills/**/*.md text eol=lf
+.agents/skills/**/*.json text eol=lf
+.agents/skills/**/*.yaml text eol=lf
+.agents/skills/**/*.yml text eol=lf
+.agents/skills/**/*.zip -text
+tools/agent-qualification/** text eol=lf

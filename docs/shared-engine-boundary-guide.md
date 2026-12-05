@@ -5,7 +5,7 @@
 This guide is the authoritative contract for converging the GUI and CLI on one shared, Qt-free
 engine. It turns the decision in [ADR 0001](../knowledge/architecture/decisions/0001-shared-qt-free-engine.md)
 into implementable interfaces and migration gates. Canonical product nouns come from the
-[domain glossary](../CONTEXT.md); this guide does not redefine them.
+[domain glossary](../GLOSSARY.md); this guide does not redefine them.
 
 Normative words (`MUST`, `MUST NOT`, `SHOULD`, and `MAY`) describe the stable-release boundary.
 Code blocks show the required public shape. An implementation task may split declarations across
@@ -64,7 +64,8 @@ The allowed edges are:
 | `core` | C++20 standard library | Qt, Win32, process APIs, presentation adapters |
 | `services` | `core` and service ports | Qt, QObject, QString, QProcess, UI state |
 | `platform/windows` | service ports, `core`, Win32 | Qt or presentation policy |
-| `cli` adapter | `services`, `core` | Qt and `qt` adapter |
+| `request` | `services`, `core` | Qt, `cli`, and `qt` adapter |
+| `cli` adapter | `request`, `services`, `core` | Qt and `qt` adapter |
 | `qt` adapter | `services`, `core`, Qt | `cli` adapter or duplicated workflow |
 | executables | adapters and concrete services | domain decisions or orchestration |
 
@@ -419,7 +420,7 @@ rename.
 
 | Read or change | Canonical location |
 |---|---|
-| Domain vocabulary | [`CONTEXT.md`](../CONTEXT.md) |
+| Domain vocabulary | [`GLOSSARY.md`](../GLOSSARY.md) |
 | Accepted shared-engine decision | [ADR 0001](../knowledge/architecture/decisions/0001-shared-qt-free-engine.md) |
 | Current and transitional directory ownership | [repo map](../knowledge/architecture/repo-map.md) |
 | C++ and Qt conventions | [`CODING_STYLE.md`](../CODING_STYLE.md) |
@@ -428,6 +429,7 @@ rename.
 | Historical CLI plan | [historical companion](vidchopper_cli_architecture_plan.md) |
 | Core domain implementation | `src/core/` |
 | Shared planning, execution, and manifests | `src/services/` |
+| Shared request resolution | `src/request/` |
 | CLI presentation adapter | `src/cli/` |
 | Qt asynchronous adapter | `src/qt/services/` |
 | Native, integration, and Qt tests | `tests/` |

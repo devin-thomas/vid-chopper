@@ -1,4 +1,4 @@
 interface:
   display_name: "VidChopper CLI"
-  short_description: "Plan and verify local chapter exports"
-  default_prompt: "Use $vidchopper-cli to inspect my local video and ChapterFile, dry-run the export, and ask before writing clips."
+  short_description: "Cut videos into chapter clips from the command line"
+  default_prompt: "Use $vidchopper-cli to cut my local video into chapter clips with VidChopperCLI in safe mode and verify the clips."

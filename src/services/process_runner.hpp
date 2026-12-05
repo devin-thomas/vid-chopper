@@ -27,6 +27,9 @@ struct ProcessRequest {
     std::chrono::milliseconds timeout {10000};
     size_t stdout_limit_bytes {1024 * 1024};
     size_t stderr_limit_bytes {4096};
+    // A regular file the child reads as standard input. Empty means the null device, so a child never reads the
+    // parent's own input. The file is opened read-only by the parent before the child starts.
+    Path standard_input_file;
     std::stop_token stop_token;
     std::function<void(std::string_view)> standard_output_chunk;
     std::function<void(std::string_view)> standard_error_chunk;
@@ -49,5 +52,9 @@ using ProcessExecutor = std::function<ProcessResult(const ProcessRequest&)>;
 [[nodiscard]] auto run_process(const ProcessRequest& request) -> ProcessResult;
 [[nodiscard]] auto is_default_process_executor(const ProcessExecutor& executor) noexcept -> bool;
 [[nodiscard]] auto process_exit_state_name(ProcessExitState state) -> std::string;
+
+// Why a process did not succeed, in words for a person: its own message when it has one, otherwise what happened
+// ("it exited with code 7."). The state names above are for logs and files, not for people.
+[[nodiscard]] auto process_failure_reason(const ProcessResult& result) -> std::string;
 
 } // namespace vidchopper

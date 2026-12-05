@@ -24,7 +24,7 @@ reconstructing the codebase from scratch.
 
 ## Read First
 
-- [`CONTEXT.md`](../CONTEXT.md)
+- [`GLOSSARY.md`](../GLOSSARY.md)
 - [`knowledge/architecture/decisions/README.md`](architecture/decisions/README.md)
 - [`docs/shared-engine-boundary-guide.md`](../docs/shared-engine-boundary-guide.md)
 - [`knowledge/architecture/repo-map.md`](architecture/repo-map.md)
@@ -57,7 +57,7 @@ reconstructing the codebase from scratch.
 
 - Treat Linear as the authoritative source for roadmap state, issue status, ordering, and acceptance
   criteria. Repository documents are dated snapshots and must not create a competing task system.
-- Keep domain definitions in root `CONTEXT.md`; architecture documents should link to it instead of
+- Keep domain definitions in root `GLOSSARY.md`; architecture documents should link to it instead of
   creating local synonyms or duplicate definitions.
 - Update `knowledge/history/features-and-progress.md` when a release frontier or published milestone
   changes.

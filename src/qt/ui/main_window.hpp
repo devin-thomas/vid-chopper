@@ -48,6 +48,7 @@ private slots:
     void add_chapter();
     void remove_selected_chapters();
     void open_advanced_settings();
+    void open_mcp_setup();
     void redetect_gpu();
     void start_or_cancel_export();
     void handle_export_finished(bool success, const QStringList& errors);

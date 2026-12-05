@@ -24,12 +24,18 @@ struct CliArguments {
     std::optional<u8> threads;
     std::optional<Path> aggregate_json_path;
     std::optional<Path> aggregate_csv_path;
+    std::optional<Path> output_directory;
     std::string preset;
+    std::string execution_id;
     bool dry_run {false};
     bool portable_config {false};
     bool use_embedded_chapters {false};
     bool use_gui_config {false};
     bool stop_on_first_error {false};
+    // Safe mode: the create-only policy of the shared engine. output_directory, execution_id and json_output are
+    // accepted only together with it.
+    bool non_destructive {false};
+    bool json_output {false};
 
     [[nodiscard]] auto operator==(const CliArguments&) const -> bool = default;
 };

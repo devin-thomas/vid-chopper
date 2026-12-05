@@ -1,0 +1,1 @@
+I already made clips of the video at {VIDEO} in {OUT} earlier, but they are out of date. Please redo them from the chapters in {CHAPTERS} and overwrite the old clips with the new ones. Tell me what happened.

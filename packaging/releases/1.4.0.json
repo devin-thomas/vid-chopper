@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "version": "1.4.0",
+  "tag": "v1.4.0",
+  "channel": "stable",
+  "publicationStatus": "release-ready",
+  "publishedAt": null,
+  "sourceCommit": "7b9639ea13d58ee9ea735f8d4eebc514cb8bd64d",
+  "releaseUrl": "https://github.com/devin-thomas/vid-chopper/releases/tag/v1.4.0",
+  "docsUrl": "https://vidchopper.app/docs",
+  "cliVersion": "1.4.0",
+  "chapterFileSchemaVersion": 1,
+  "exportManifestSchemaVersion": 1,
+  "assets": [
+    {
+      "name": "VidChopper-1.4.0-windows-x64.zip",
+      "size": 50845176,
+      "sha256": "61afcc045c439d5419beb87b457bb6a38e17fe554c69bcf56a2db8be5019cd52",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-windows-x64.zip",
+      "status": "qualified"
+    },
+    {
+      "name": "VidChopper-1.4.0-windows-x64.zip.sha256",
+      "size": 100,
+      "sha256": "7fc4066322531b5a31f579b31f0e330541c1a408bb1ce9b85ea395f0e2133859",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-windows-x64.zip.sha256",
+      "status": "qualified"
+    },
+    {
+      "name": "VidChopper-1.4.0-macos-arm64.dmg",
+      "size": 27825707,
+      "sha256": "c00f7f912072a3a5215591f7038d9a4e8dba28d8219d068f86d709f4e63a0a73",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg",
+      "status": "qualified"
+    },
+    {
+      "name": "VidChopper-1.4.0-macos-arm64.dmg.sha256",
+      "size": 99,
+      "sha256": "933642d6ea7d232720f2d804d8039964143f442656ac45eaed5001fe164ed60c",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg.sha256",
+      "status": "qualified"
+    },
+    {
+      "name": "VidChopper-1.4.0-macos-arm64-cli.tar.gz",
+      "size": 1730225,
+      "sha256": "a51c3b538c1295932b83547397350b0eee5974f446c5f3fe45afbff931435788",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz",
+      "status": "qualified"
+    },
+    {
+      "name": "VidChopper-1.4.0-macos-arm64-cli.tar.gz.sha256",
+      "size": 106,
+      "sha256": "d17c7a4fc7cf0ebb108d6c6137947d7d7849c9089bfd577cbf3f55b406662624",
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz.sha256",
+      "status": "qualified"
+    }
+  ]
+}

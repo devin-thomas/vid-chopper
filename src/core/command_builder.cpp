@@ -28,6 +28,7 @@ constexpr auto map_metadata = std::string_view {"-map_metadata"};
 constexpr auto metadata = std::string_view {"-metadata"};
 constexpr auto movflags = std::string_view {"-movflags"};
 constexpr auto progress = std::string_view {"-progress"};
+constexpr auto protocol_whitelist = std::string_view {"-protocol_whitelist"};
 constexpr auto no_stats = std::string_view {"-nostats"};
 
 } // namespace ffmpeg_arg
@@ -174,7 +175,8 @@ auto output_path_for(const VideoMetadata& metadata,
     file_name = replace_all_copy(file_name, "%index%", index_text);
     file_name = sanitize_file_component(file_name);
 
-    return output_directory / (file_name + output_extension_for(metadata, settings));
+    // The name is UTF-8 text; a narrow string would be read in the Windows code page and garble non-ASCII titles.
+    return output_directory / path_from_utf8(file_name + output_extension_for(metadata, settings));
 }
 
 auto build_ffmpeg_command(const VideoMetadata& metadata,
@@ -182,7 +184,8 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
     const Path& output_path,
     const ExportSettings& settings,
     const EncoderEnvironment& environment,
-    const std::optional<EncoderSelection>& selection) -> std::vector<std::string> {
+    const std::optional<EncoderSelection>& selection,
+    const bool local_files_only) -> std::vector<std::string> {
     auto command = std::vector<std::string> {};
     command.reserve(32);
     command.emplace_back(settings.ffmpeg_path);
@@ -198,6 +201,10 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
         append(command, {ffmpeg_arg::seek, start_time});
     }
 
+    if (local_files_only) {
+        // Input option: only the local `file` protocol may be opened, including by references inside the media.
+        append(command, {ffmpeg_arg::protocol_whitelist, "file"});
+    }
     append(command, {ffmpeg_arg::input, path_to_utf8(metadata.source_path)});
 
     if (settings.seek_mode == SeekMode::Accurate) {
