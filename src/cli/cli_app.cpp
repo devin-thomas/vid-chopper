@@ -1,5 +1,6 @@
 #include "cli/cli_app.hpp"
 
+#include "acquisition/agent_command.hpp"
 #include "cli/chapter_source_policy.hpp"
 #include "cli/cli_arguments.hpp"
 #include "cli/cli_settings.hpp"
@@ -53,6 +54,19 @@ auto print_diagnostics(std::ostream& output, const RequestDiagnostics& diagnosti
 } // namespace
 
 auto run_cli(const CliRunRequest& request) -> CliExitCode {
+    if (is_agent_command(request.arguments)) {
+        auto discovery = current_discovery_environment(request.executable_path);
+        discovery.executor = request.process_executor;
+        auto clients = current_client_environment();
+        clients.executor = request.process_executor;
+        const AgentExitCode code = run_agent_command(request.arguments,
+            AgentCommandContext {.discovery = std::move(discovery),
+                .clients = std::move(clients),
+                .output = request.output,
+                .error_output = request.error_output});
+        return static_cast<CliExitCode>(code);
+    }
+
     const CliParseResult parsed = parse_cli_arguments(request.arguments);
     if (!parsed.ok()) {
         request.error_output << parsed.error_message << "\n\n" << cli_usage();

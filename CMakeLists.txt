@@ -175,6 +175,7 @@ if(VIDCHOPPER_BUILD_CLI)
         vidchopper_core
         vidchopper_services
         vidchopper_request
+        vidchopper_acquisition
     )
     apply_vidchopper_display_version(vidchopper_cli)
     target_compile_features(vidchopper_cli PUBLIC cxx_std_20)
@@ -234,7 +235,7 @@ if(VIDCHOPPER_BUILD_MCP)
 
     target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(vidchopper_mcp
-        PUBLIC vidchopper_core vidchopper_services vidchopper_request nlohmann_json::nlohmann_json
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition nlohmann_json::nlohmann_json
     )
     find_package(Threads REQUIRED)
     target_link_libraries(vidchopper_mcp PUBLIC Threads::Threads)
@@ -335,6 +336,13 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(vidchopper_test_mcp_runs_e2e tests/test_mcp_runs_e2e.cpp slow vidchopper_mcp)
         add_dependencies(vidchopper_test_mcp_runs_e2e VidChopperMCP)
         target_compile_definitions(vidchopper_test_mcp_runs_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
+    endif()
+    if(TARGET vidchopper_mcp AND TARGET VidChopperCLI)
+        add_vidchopper_test(vidchopper_test_agent_e2e tests/test_agent_e2e.cpp slow vidchopper_acquisition)
+        add_dependencies(vidchopper_test_agent_e2e VidChopperMCP VidChopperCLI)
+        target_compile_definitions(vidchopper_test_agent_e2e PRIVATE
+            VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>"
+            VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
 endif()
