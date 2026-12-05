@@ -129,7 +129,7 @@ auto keeps_a_symbolic_link() -> void {
     // A folder that is a link (a symbolic link, and on Windows a junction) holds the file: the real file is edited.
     auto folder_number = 0;
     for (const test_links::LinkKind& kind : test_links::directory_links()) {
-        test_links::scenario("the folder is a " + kind.name, [&]() -> void {
+        test_links::scenario("the file reached through a " + kind.name, [&]() -> void {
             TempDir directory {"folder-link" + std::to_string(++folder_number)};
             const Path real = directory.path() / "dotfiles" / "config.json";
             write_file(real, "linked\n");

@@ -273,6 +273,27 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(read_file(job.segments[0].output_path), std::string {"the source"}, "source unchanged");
     }
 
+    // ---- A second name for the Source (a hard link) is the Source: it is reported as one, never written.
+    test_links::scenario("an output that is a hard link to the source", [&]() -> void {
+        const Path run_root = root / "hard-alias";
+        ResolvedExportJob job = make_job(run_root);
+        const Path source = run_root / "source.mp4";
+        write_file(source, "the source");
+        std::filesystem::create_directories(job.segments[0].output_path.parent_path());
+        test_links::create_hard_link(source, job.segments[0].output_path);
+        job.metadata.source_path = source;
+        auto fake = FakeFfmpeg {};
+        const CreateOnlyExportResult result = run_create_only_export(ExportEngine {fake.executor()}, {job}, {});
+        test_support::expect_true(
+            !result.admitted && fake.requests.empty(), "the run is refused before any process starts");
+        test_support::expect_eq(result.admission_collisions.front().reason,
+            CollisionReason::InputAlias,
+            "reported as an alias of the input");
+        test_support::expect_eq(read_file(source), std::string {"the source"}, "the source is unchanged");
+        test_support::expect_eq(
+            read_file(job.segments[0].output_path), std::string {"the source"}, "and so is its other name");
+    });
+
     // ---- Something appears at a final path mid-run: never replaced, reported, the rest preserved.
     for (const bool stop_on_first_error : {false, true}) {
         const Path run_root = root / (stop_on_first_error ? "late-stop" : "late");

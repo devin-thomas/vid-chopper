@@ -57,8 +57,11 @@ struct ReadChunk {
 // A running VidChopperMCP with pipes on its standard input and output.
 class McpProcess final {
 public:
-    McpProcess(const std::vector<std::string>& arguments, const Path& error_log) {
-        start(arguments, error_log);
+    // `own_process_group` starts the server in a process group of its own on Windows, which is what lets a test send
+    // Ctrl+Break to it alone. Ctrl+C is not delivered to a group started that way, so the Ctrl+C test turns it off.
+    // POSIX has no use for it.
+    McpProcess(const std::vector<std::string>& arguments, const Path& error_log, const bool own_process_group = true) {
+        start(arguments, error_log, own_process_group);
     }
     McpProcess(const McpProcess&) = delete;
     auto operator=(const McpProcess&) -> McpProcess& = delete;
@@ -157,13 +160,14 @@ public:
         TerminateProcess(process_, 137);
     }
 
-    // The termination request of a console program: Ctrl+Break, sent to the server's own process group (it was
-    // started in one) so nothing else in the test run receives it. A process can only send a console event from
-    // inside the target's console, so a short-lived copy of this test program with no console of its own attaches to
-    // the server's console and sends it; see send_ctrl_break_from_helper.
-    auto request_termination() const -> void {
+    // The termination request of a console program. A process can only send a console event from inside the target's
+    // console, so a short-lived copy of this test program with no console of its own attaches to the server's console
+    // and sends it; see send_console_event_from_helper. Ctrl+Break goes to the server's process group alone; Ctrl+C
+    // goes to everything on the server's console, which is the server and the helper.
+    auto request_termination(const bool ctrl_c = false) const -> void {
         const Path self = test_process_support::executable_path();
-        auto command_line = quote_argument(self.wstring()) + L" --send-ctrl-break " + std::to_wstring(process_id_);
+        auto command_line = quote_argument(self.wstring())
+            + (ctrl_c ? L" --send-console-event c " : L" --send-console-event break ") + std::to_wstring(process_id_);
         auto startup = STARTUPINFOW {};
         startup.cb = sizeof(startup);
         auto information = PROCESS_INFORMATION {};
@@ -178,13 +182,13 @@ public:
                                       &startup,
                                       &information)
                 != FALSE,
-            "the Ctrl+Break sender starts");
+            "the console event sender starts");
         CloseHandle(information.hThread);
         WaitForSingleObject(information.hProcess, 20'000);
         auto code = DWORD {1};
         GetExitCodeProcess(information.hProcess, &code);
         CloseHandle(information.hProcess);
-        test_support::expect_eq(code, DWORD {0}, "the Ctrl+Break was sent");
+        test_support::expect_eq(code, DWORD {0}, "the console event was sent");
     }
 
     // What the server's handler for a console event ends the process with.
@@ -222,7 +226,7 @@ public:
     }
 
     // The termination request of a POSIX program.
-    auto request_termination() const -> void {
+    auto request_termination(const bool = false) const -> void {
         signal(SIGTERM);
     }
 
@@ -268,7 +272,7 @@ private:
         return quoted;
     }
 
-    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+    auto start(const std::vector<std::string>& arguments, const Path& error_log, const bool own_process_group) -> void {
         auto inheritable = SECURITY_ATTRIBUTES {.nLength = sizeof(SECURITY_ATTRIBUTES), .bInheritHandle = TRUE};
         HANDLE child_input = nullptr;
         HANDLE child_output = nullptr;
@@ -305,7 +309,7 @@ private:
             nullptr,
             nullptr,
             TRUE,
-            CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
+            CREATE_NO_WINDOW | (own_process_group ? CREATE_NEW_PROCESS_GROUP : 0),
             nullptr,
             nullptr,
             &startup,
@@ -371,7 +375,7 @@ private:
     int input_ {-1};
     int output_ {-1};
 
-    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+    auto start(const std::vector<std::string>& arguments, const Path& error_log, const bool) -> void {
         auto input = std::array<int, 2> {};
         auto output = std::array<int, 2> {};
         test_support::expect_true(::pipe(input.data()) == 0 && ::pipe(output.data()) == 0, "pipes");
@@ -701,6 +705,22 @@ auto test_termination_request_reaps_ffmpeg(const Path& slow) -> void {
     expect_no_staging(session.output);
 }
 
+#ifdef _WIN32
+// Ctrl+C, which a person at a console presses, does the same as Ctrl+Break.
+auto test_ctrl_c_reaps_ffmpeg(const Path& slow) -> void {
+    Session session;
+    McpProcess server {session.server_arguments(), session.root.path() / "server.log", false};
+    server.handshake();
+    static_cast<void>(start_slow_export(server, session, slow, session.marker));
+    server.request_termination(true);
+    const std::optional<int> exit_code = server.wait_exit(seconds {20});
+    test_support::expect_true(
+        exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code, "Ctrl+C ends the server");
+    test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
+    expect_no_staging(session.output);
+}
+#endif
+
 auto test_a_forced_stop_does_not_orphan_ffmpeg(const Path& slow) -> void {
     Session session;
     McpProcess server {session.server_arguments(), session.root.path() / "server.log"};
@@ -760,12 +780,18 @@ auto test_the_concurrency_option() -> void {
 
 #ifdef _WIN32
 // Runs in a short-lived copy of this program with no console: joins the console of the server with the given process
-// id and sends Ctrl+Break to that process's group.
-auto send_ctrl_break_from_helper(const DWORD server_id) -> int {
+// id and sends Ctrl+Break to that process's group, or Ctrl+C to the console. This program ignores Ctrl+C while it does.
+auto send_console_event_from_helper(const std::string& event, const DWORD server_id) -> int {
     if (AttachConsole(server_id) == FALSE) {
         return 2;
     }
-    const BOOL sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, server_id);
+    auto sent = FALSE;
+    if (event == "c") {
+        SetConsoleCtrlHandler(nullptr, TRUE);
+        sent = GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
+    } else {
+        sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, server_id);
+    }
     FreeConsole();
     return sent != FALSE ? 0 : 3;
 }
@@ -773,8 +799,8 @@ auto send_ctrl_break_from_helper(const DWORD server_id) -> int {
 
 auto main(const int argument_count, char** arguments) -> int {
 #ifdef _WIN32
-    if (argument_count == 3 && std::string {arguments[1]} == "--send-ctrl-break") {
-        return send_ctrl_break_from_helper(static_cast<DWORD>(std::stoul(arguments[2])));
+    if (argument_count == 4 && std::string {arguments[1]} == "--send-console-event") {
+        return send_console_event_from_helper(arguments[2], static_cast<DWORD>(std::stoul(arguments[3])));
     }
 #else
     static_cast<void>(argument_count);
@@ -790,6 +816,9 @@ auto main(const int argument_count, char** arguments) -> int {
     test_cancel_export_stops_ffmpeg(slow);
     test_end_of_input_reaps_ffmpeg(slow);
     test_termination_request_reaps_ffmpeg(slow);
+#ifdef _WIN32
+    test_ctrl_c_reaps_ffmpeg(slow);
+#endif
     test_a_forced_stop_does_not_orphan_ffmpeg(slow);
     test_a_second_server_cannot_clobber_the_first(short_video);
     test_the_concurrency_option();

@@ -119,7 +119,7 @@ auto verification() -> void {
     // programs and a skill folder are reached through it.
     auto folder_number = 0;
     for (const test_links::LinkKind& kind : test_links::directory_links()) {
-        test_links::scenario("a folder that is a " + kind.name + " to somewhere outside the package", [&]() -> void {
+        test_links::scenario("the package folders reached through a " + kind.name, [&]() -> void {
             const Package linked;
             const Path outside =
                 linked.directory.path().parent_path() / ("outside-folder" + std::to_string(++folder_number));
