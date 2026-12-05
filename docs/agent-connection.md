@@ -29,10 +29,11 @@ repository would share.
 Exit codes: `0` done (or nothing needed), `1` not done and the JSON says what to do (bad arguments, no install, no
 client, conflict), `3` something failed while doing it (the client's command, a write, the handshake check).
 
-Only the bare word `agent` as the first argument selects this command group. A video that is named exactly `agent`
-(no extension) is therefore written with its folder or as `./agent` (`.gent` on Windows), or after `chop`:
+Only the bare word `agent` as the first argument selects this command group. A folder of videos named exactly
+`agent` (a video file needs an `.mp4`, `.mkv` or `.mov` extension, so only a folder can have that name) is therefore
+written as `./agent` (`.\agent` on Windows) or with its parent folder, or after `chop`:
 `VidChopperCLI chop agent chapters.json`. Any argument with a path separator or an extension, such as
-`agent.mp4` or `/videos/agent`, is a file.
+`agent.mp4` or `/videos/agent`, is an input path.
 
 ## How discovery works
 

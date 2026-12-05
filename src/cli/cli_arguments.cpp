@@ -338,7 +338,7 @@ auto cli_usage() -> std::string {
            "                         Find this install and add its MCP server to Claude Code, Claude Desktop or\n"
            "                         Codex. Prints JSON; see docs/agent-connection.md.\n"
            "                         Only the bare word `agent` as the first argument selects this command. An input\n"
-           "                         file named exactly `agent` is written ./agent (or with its folder or extension),\n"
+           "                         folder of videos named exactly `agent` is written ./agent (or with its parent folder),\n"
            "                         or comes after `chop`: VidChopperCLI.exe chop agent <chapters.json>.\n"
            "\n"
            "Configuration note:\n"

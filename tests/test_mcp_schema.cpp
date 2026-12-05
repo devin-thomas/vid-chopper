@@ -130,7 +130,7 @@ auto test_unknown_property_suggestions() -> void {
     test_support::expect_eq(unrelated.violations.size(), size_t {1}, "an unrelated name is one violation");
     test_support::expect_true(unrelated.violations.front().suggestion.empty(), "an unrelated name has no suggestion");
     test_support::expect_true(
-        unrelated.violations.front().message.find("Allowed properties: source, chapter_files, count.")
+        unrelated.violations.front().message.find("Allowed properties: chapter_files, count, source.")
             != std::string::npos,
         "an unrelated name lists the allowed properties");
 

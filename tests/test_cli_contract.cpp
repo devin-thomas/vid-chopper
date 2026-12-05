@@ -138,9 +138,10 @@ auto main() -> int {
     test_support::expect_true(contains(chop.output, "Summary: exported=1"), "chop invocation should summarize export");
     test_support::expect_true(chop.error_output.empty(), "chop invocation should not print errors");
 
-    // A video file named exactly `agent` is shadowed by the agent command when it is the bare first argument. Written
-    // with its folder, as ./agent, or after chop, it is an ordinary input file.
-    touch(root / "agent");
+    // A folder of videos named exactly `agent` is shadowed by the agent command when it is the bare first argument. (A
+    // video needs a .mp4, .mkv or .mov extension, so only a folder can have that exact name.) Written with its parent
+    // folder, as ./agent, or after chop, it is an ordinary input.
+    touch(root / "agent" / "clip.mp4");
     const Path previous_directory = std::filesystem::current_path();
     std::filesystem::current_path(root);
     const CliRunSnapshot agent_path =
@@ -150,14 +151,15 @@ auto main() -> int {
     const CliRunSnapshot agent_bare = run_with({"agent", json_config_path, "--dry-run"}, executable_path);
     std::filesystem::current_path(previous_directory);
     for (const CliRunSnapshot* const run : {&agent_path, &agent_dot_slash, &agent_after_chop}) {
-        test_support::expect_eq(
-            run->exit_code, CliExitCode::Success, "an input file named agent is planned when it is not the bare word");
+        test_support::expect_eq(run->exit_code,
+            CliExitCode::Success,
+            "an input folder named agent is planned when it is not the bare word");
         test_support::expect_true(contains(run->output, "Planned chapters: 1"), "and reaches the chapter planner");
     }
     test_support::expect_true(
         contains(agent_bare.output, "INVALID_ARGUMENT") && !contains(agent_bare.output, "Planned chapters"),
         "the bare word agent selects the agent command, which is why the usage names the other spellings");
-    test_support::expect_true(contains(cli_usage(), "./agent"), "the usage names ./agent for a file called agent");
+    test_support::expect_true(contains(cli_usage(), "./agent"), "the usage names ./agent for a folder called agent");
 
     const CliRunSnapshot embedded = run_with({input_path, "--embedded"}, executable_path);
     test_support::expect_eq(embedded.exit_code, CliExitCode::Success, "explicit embedded invocation should run");

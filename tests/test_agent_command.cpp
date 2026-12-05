@@ -51,7 +51,7 @@ auto usage_errors() -> void {
     test_support::expect_true(
         is_agent_command({"agent", "status"}) && !is_agent_command({"chop"}) && !is_agent_command({}),
         "the group is selected by its first word");
-    // Only the bare word selects the group, so an input file that happens to be named agent stays reachable by any
+    // Only the bare word selects the group, so an input folder that happens to be named agent stays reachable by any
     // spelling that is not the bare word: with a folder, an extension, or after chop.
     for (const std::vector<std::string>& arguments :
         std::vector<std::vector<std::string>> {{"./agent", "chapters.json"},
