@@ -2,7 +2,7 @@
 # Local verification for macOS and Linux: the Unix twin of tools/verify.ps1.
 #
 # Tiers:
-#   Quick  pinned clang-format check, static policy greps, Qt-free build and fast tests.
+#   Quick  pinned clang-format check, static policy greps, clang-tidy, Qt-free build and fast tests.
 #   Full   Quick plus slow ffmpeg tests and the CLI end-to-end fixtures. The Qt GUI build and the
 #          Qt tests run too when Qt 6.9 is installed, and are reported as skipped otherwise.
 #
@@ -228,14 +228,22 @@ static_checks() {
     if [[ "$version_output" != *"$CLANG_VERSION"* ]]; then
         fail "Static policy checks" "Expected clang-tidy $CLANG_VERSION, got: $version_output"
     fi
-    local sdk_args=()
-    if [[ "$(uname -s)" == "Darwin" ]]; then
-        sdk_args=("-isysroot" "$(xcrun --show-sdk-path)")
-    fi
     cd "$REPO_ROOT"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        # The pinned clang-tidy 18 cannot parse the newer libc++ headers in the macOS SDK, so macOS
+        # validates the configuration only, as Windows does. The Linux Quick lane analyzes src/core.
+        "$clang_tidy" --verify-config
+        echo "macOS validates the pinned clang-tidy configuration; the Linux Quick lane analyzes every core translation unit against GCC 13."
+        return 0
+    fi
+    local gcc13_root="/usr/lib/gcc/x86_64-linux-gnu/13"
+    local gcc_args=()
+    if [[ -d "$gcc13_root" ]]; then
+        gcc_args=("--gcc-install-dir=$gcc13_root")
+    fi
     local source
     while IFS= read -r source; do
-        "$clang_tidy" "$source" -- -std=c++20 -Isrc ${sdk_args[@]+"${sdk_args[@]}"}
+        "$clang_tidy" "$source" -- -std=c++20 -Isrc ${gcc_args[@]+"${gcc_args[@]}"}
     done < <(git -C "$REPO_ROOT" ls-files "src/core/*.cpp")
 }
 
