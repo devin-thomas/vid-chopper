@@ -3,6 +3,8 @@
 #include "mcp/inspection_tools.hpp"
 #include "mcp/plan_store.hpp"
 #include "mcp/protocol.hpp"
+#include "mcp/run_registry.hpp"
+#include "services/child_containment.hpp"
 #include "services/encoder_capability.hpp"
 #include "services/tool_discovery.hpp"
 
@@ -227,7 +229,35 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
                 {"inspection", schema::boolean_type("probe_video, read_chapter_file, validate_chapters."), true},
                 {"planning", schema::boolean_type("plan_export."), true},
                 {"chapter_file_saving", schema::boolean_type("save_chapter_file, create-only."), true},
-                {"export_execution", schema::boolean_type("False: this server version cannot run exports yet."), true},
+                {"export_execution",
+                    schema::boolean_type("start_export and the run tools: asynchronous exports."),
+                    true},
+            }),
+            true},
+        {"runs",
+            schema::object_type({
+                {"concurrent_limit", schema::integer_type("Exports that run at once.", 1, 1000), true},
+                {"waiting_limit",
+                    schema::integer_type("Exports that may wait for a slot before QUEUE_FULL.", 0, 100000),
+                    true},
+                {"retained_limit",
+                    schema::integer_type("Exports kept for the session, finished or not.", 1, 100000),
+                    true},
+                {"running", schema::integer_type("Exports running now.", 0, 1000), true},
+                {"waiting", schema::integer_type("Exports waiting now.", 0, 100000), true},
+                {"retained", schema::integer_type("Exports kept now.", 0, 100000), true},
+                {"child_containment",
+                    schema::object_type({
+                        {"method",
+                            schema::enum_type({"none", "job_object", "guardian_process"},
+                                "How ffmpeg is kept from outliving the server."),
+                            true},
+                        {"covers_forced_exit",
+                            schema::boolean_type("True when ffmpeg is also stopped if the server is killed."),
+                            true},
+                        {"detail", schema::string_type("How it works, or why it is off.", 0, 512), true},
+                    }),
+                    true},
             }),
             true},
         {"limits",
@@ -237,7 +267,6 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
                 {"pending_tool_calls",
                     schema::integer_type("Tool calls running or waiting before QUEUE_FULL.", 1, 4096),
                     true},
-                {"maximum_jobs_per_plan", schema::integer_type("Jobs in one plan_export call.", 1, 1024), true},
                 {"maximum_chapters_per_job", schema::integer_type("Chapters per video.", 1, 1024), true},
                 {"maximum_chapter_file_bytes", schema::integer_type("Largest ChapterFile read.", 1, 1073741824), true},
                 {"stored_plans", schema::integer_type("Plans kept in memory; the oldest is evicted.", 1, 1024), true},
@@ -304,12 +333,36 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
             data["settings"] = std::move(settings);
             data["policy"] = policy_json(base);
 
-            data["features"] = Json {
-                {"inspection", true}, {"planning", true}, {"chapter_file_saving", true}, {"export_execution", false}};
+            data["features"] = Json {{"inspection", true},
+                {"planning", true},
+                {"chapter_file_saving", true},
+                {"export_execution", context->runs != nullptr}};
+            auto runs = Json::object();
+            if (context->runs) {
+                const RunRegistry::Occupancy occupancy = context->runs->occupancy();
+                runs["concurrent_limit"] = context->runs->limits().active;
+                runs["waiting_limit"] = context->runs->limits().waiting;
+                runs["retained_limit"] = context->runs->limits().retained;
+                runs["running"] = occupancy.running;
+                runs["waiting"] = occupancy.waiting;
+                runs["retained"] = occupancy.retained;
+            } else {
+                runs["concurrent_limit"] = default_active_runs;
+                runs["waiting_limit"] = default_waiting_runs;
+                runs["retained_limit"] = maximum_retained_runs;
+                runs["running"] = 0;
+                runs["waiting"] = 0;
+                runs["retained"] = 0;
+            }
+            const ContainmentStatus containment = child_containment_status();
+            runs["child_containment"] = Json {{"method", std::string {containment_method_name(containment.method)}},
+                {"covers_forced_exit", containment.covers_forced_exit},
+                {"detail",
+                    containment.detail.empty() ? std::string {"Not active in this process."} : containment.detail}};
+            data["runs"] = std::move(runs);
             data["limits"] = Json {{"maximum_message_bytes", context->limits.maximum_message_bytes},
                 {"concurrent_tool_calls", context->limits.concurrent_tool_calls},
                 {"pending_tool_calls", context->limits.pending_tool_calls},
-                {"maximum_jobs_per_plan", maximum_jobs_per_plan},
                 {"maximum_chapters_per_job", maximum_chapters},
                 {"maximum_chapter_file_bytes", maximum_chapter_file_bytes},
                 {"stored_plans", context->plans ? context->plans->capacity() : size_t {0}}};

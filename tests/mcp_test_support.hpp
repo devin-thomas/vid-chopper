@@ -179,7 +179,8 @@ struct ToolHarness {
 }
 
 // Checks the CallToolResult shape and that structuredContent satisfies the tool's advertised outputSchema.
-inline auto expect_conforms(const ToolHarness& harness, const std::string_view name, const Json& result) -> void {
+template <typename Harness>
+inline auto expect_conforms(const Harness& harness, const std::string_view name, const Json& result) -> void {
     test_support::expect_true(result.contains("structuredContent"), "a result should carry structuredContent");
     test_support::expect_true(result["isError"].is_boolean(), "a result should say whether it is an error");
     test_support::expect_true(result["content"].is_array() && result["content"][0]["type"] == "text",

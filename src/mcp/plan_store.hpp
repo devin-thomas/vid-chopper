@@ -5,6 +5,7 @@
 #include "mcp/tool_context.hpp"
 #include "request/export_request.hpp"
 #include "request/request_resolver.hpp"
+#include "services/output_reservation.hpp"
 
 #include <deque>
 #include <memory>
@@ -83,8 +84,32 @@ struct PlanPreflight {
 
 [[nodiscard]] auto collisions_json(const std::vector<PlanCollision>& collisions) -> Json;
 
+// The engine's collisions as plan collisions. `identities` maps a job's position in the resolved jobs back to its
+// position in the request; it may be empty.
+[[nodiscard]] auto to_plan_collisions(const std::vector<OutputCollision>& collisions,
+    const std::vector<ResolvedJobIdentity>& identities) -> std::vector<PlanCollision>;
+
+// The OUTPUT_COLLISION failure for a non-empty list of collisions: nothing was created or changed.
+[[nodiscard]] auto collision_failure(const std::vector<PlanCollision>& collisions) -> ToolOutcome;
+
+enum class PlanChangeKind : u8 {
+    Source = 0,
+    ChapterFile = 1,
+    Settings = 2,
+    Output = 3,
+};
+
+struct PlanChange {
+    PlanChangeKind kind {PlanChangeKind::Source};
+    std::string text;
+};
+
 // What changed since the plan was made, one sentence each; empty when the plan is still current. Checks the
-// source videos, file ChapterSources, the CLI settings file and whether any planned output now exists.
+// source videos, file ChapterSources and the CLI settings file, and, when `include_outputs` is set, whether any
+// planned output now exists.
+[[nodiscard]] auto inspect_plan_changes(const StoredPlan& plan, bool include_outputs = true) -> std::vector<PlanChange>;
+
+// The same, as plain sentences.
 [[nodiscard]] auto describe_plan_changes(const StoredPlan& plan) -> std::vector<std::string>;
 
 } // namespace vidchopper::mcp

@@ -15,9 +15,7 @@ namespace vidchopper::mcp {
 
 namespace {
 
-constexpr auto maximum_name_characters = size_t {200};
 constexpr auto maximum_diagnostics_listed = size_t {64};
-constexpr auto preset_pattern = std::string_view {"^[A-Za-z0-9_.-]{1,32}$"};
 
 [[nodiscard]] auto overwrite_mode_name(const OverwriteMode mode) -> std::string {
     switch (mode) {
@@ -53,12 +51,10 @@ constexpr auto preset_pattern = std::string_view {"^[A-Za-z0-9_.-]{1,32}$"};
 }
 
 [[nodiscard]] auto preset_schema() -> Json {
-    auto definition = schema::string_type(
-        "Encoder preset name for this call, for example 'slow' (x264) or 'p5' (NVENC). Letters, digits, '_', '.', '-'.",
-        1,
-        32);
-    definition["pattern"] = std::string {preset_pattern};
-    return definition;
+    // Main's CLI passes any preset text to FFmpeg as one argument, with no shell involved (control characters are
+    // refused by settings resolution), so the schema adds no pattern of its own.
+    return schema::string_type(
+        "Encoder preset name for this call, for example 'slow' (x264) or 'p5' (NVENC).", 1, maximum_request_bytes);
 }
 
 [[nodiscard]] auto looks_like_scheme(const std::string_view text) -> bool {
@@ -211,11 +207,12 @@ auto path_argument(const Json& value, const std::string_view field) -> PathArgum
         problem.has_value()) {
         auto details = Json::object();
         details["field"] = std::string {field};
-        return PathArgument {.failure = tool_failure(error_code::invalid_argument,
-                                 std::format("{} {}", field, *problem),
-                                 true,
-                                 "Give an absolute local file path.",
-                                 std::move(details))};
+        return PathArgument {
+            .failure = tool_failure(error_code::invalid_argument,
+                std::format("{} {}", field, *problem),
+                true,
+                "Give an absolute local file path. Optional fields can be left out instead of being filled with a placeholder.",
+                std::move(details))};
     }
     return PathArgument {.path = parse_local_path(value)};
 }
@@ -233,7 +230,7 @@ auto existing_file_argument(const Json& value, const std::string_view field) -> 
             .failure = tool_failure(error_code::source_not_found,
                 std::format("{} is not an existing regular file: {}", field, path_to_utf8(*argument.path)),
                 true,
-                "Check the path. It must name a file, not a directory or a URL.",
+                "Check the path. It must name a file, not a directory or a URL. Optional fields can be left out instead of being filled with a placeholder.",
                 std::move(details))};
     }
     return argument;
@@ -247,7 +244,7 @@ auto chapter_schema() -> Json {
     return schema::object_type(
         {
             {"name",
-                schema::string_type("Chapter title, also used in the output file name.", 1, maximum_name_characters),
+                schema::string_type("Chapter title, also used in the output file name.", 1, maximum_request_bytes),
                 true},
             {"start",
                 timestamp_schema(
@@ -256,7 +253,7 @@ auto chapter_schema() -> Json {
             {"end", timestamp_schema("End time, after start. Same formats as start. Example: \"00:02:30.000\"."), true},
             {"outputName",
                 schema::string_type(
-                    "Optional output file name override (without extension).", 1, maximum_name_characters),
+                    "Optional output file name override (without extension).", 1, maximum_request_bytes),
                 false},
         },
         "One chapter. Chapters must be in order, must not overlap and must each be at least 1 second long.");
@@ -272,10 +269,11 @@ auto chapter_file_properties() -> std::vector<schema::Property> {
                         schema::string_type(
                             "Output folder NAME created beside the source, '%source%' is the source file name. Not a path.",
                             1,
-                            200),
+                            maximum_request_bytes),
                         false},
                     {"namingPattern",
-                        schema::string_type("Output file naming pattern, for example '%index% - %name%'.", 1, 200),
+                        schema::string_type(
+                            "Output file naming pattern, for example '%index% - %name%'.", 1, maximum_request_bytes),
                         false},
                 },
                 "Optional output naming."),

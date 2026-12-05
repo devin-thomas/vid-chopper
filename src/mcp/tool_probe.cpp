@@ -30,7 +30,7 @@ auto make_probe_video_tool(std::shared_ptr<ToolContext> context) -> ToolDefiniti
     auto data = schema::object_type({
         {"source",
             schema::object_type({
-                {"path", schema::string_type("The file that was probed.", 1, 4096), true},
+                {"path", schema::string_type("The file that was probed.", 1, maximum_path_characters), true},
                 {"size_bytes", schema::integer_type("File size in bytes.", 0, 9007199254740991), true},
                 {"modified",
                     schema::string_type("Opaque modification stamp; it changes when the file changes.", 1, 32),

@@ -81,8 +81,8 @@ auto test_get_capabilities() -> void {
         data["server"]["tools"][0].get<std::string>(), std::string {"get_capabilities"}, "capabilities comes first");
     test_support::expect_true(
         data["server"]["protocol_versions"][0] == "2026-07-28", "the current revision is listed first");
-    test_support::expect_true(
-        !data["features"]["export_execution"].get<bool>(), "the server says it cannot run exports yet");
+    test_support::expect_true(!data["features"]["export_execution"].get<bool>(),
+        "without the run tools the server says it cannot run exports");
     test_support::expect_eq(data["settings"]["effective"]["crf"].get<int>(), 24, "stored settings are read");
     test_support::expect_true(data["settings"]["cli_settings_loaded"].get<bool>(), "the stored settings were loaded");
     test_support::expect_eq(
@@ -99,7 +99,8 @@ auto test_get_capabilities() -> void {
         "ffprobe is unavailable");
     test_support::expect_true(!data["media_tools"]["ffprobe"]["reason"].get<std::string>().empty(), "with a reason");
     test_support::expect_true(!structured(result)["warnings"].empty(), "and a warning");
-    test_support::expect_eq(data["limits"]["maximum_jobs_per_plan"].get<int>(), 32, "limits are reported");
+    test_support::expect_eq(data["limits"]["maximum_chapters_per_job"].get<int>(), 255, "limits are reported");
+    test_support::expect_true(!data["limits"].contains("maximum_jobs_per_plan"), "there is no job limit to report");
 
     const Json checked = call_tool(*fixture.harness, "get_capabilities", Json {{"check_encoders", true}});
     expect_conforms(*fixture.harness, "get_capabilities", checked);
@@ -646,6 +647,39 @@ auto test_plan_export_explicit_directory_and_embedded() -> void {
     test_support::expect_eq(structured(mixed)["data"]["jobs"][0]["index"].get<int>(), 1, "keeping the request index");
 }
 
+auto test_null_arguments_are_omitted_ones() -> void {
+    Fixture fixture;
+    const auto chapters = inline_chapters({{"Opening", "00:00:00.000", "00:00:02.500"}});
+    auto planned_job = job(fixture.video("event.mp4"), chapters);
+    planned_job["output_directory"] = nullptr;
+    planned_job["settings"] = Json {{"crf", nullptr}};
+    const Json result = call_tool(*fixture.harness,
+        "plan_export",
+        Json {{"jobs", Json::array({planned_job})},
+            {"batch", nullptr},
+            {"aggregate_json_path", nullptr},
+            {"aggregate_csv_path", nullptr},
+            {"include_commands", nullptr},
+            {"stop_on_first_error", nullptr}});
+    expect_conforms(*fixture.harness, "plan_export", result);
+    test_support::expect_true(!result["isError"].get<bool>(), "null optional fields mean absent: " + result.dump());
+
+    // Null in a required place is reported as missing, not accepted.
+    const Json missing = call_tool(*fixture.harness, "probe_video", Json {{"source", nullptr}});
+    test_support::expect_eq(
+        error_code_of(missing), std::string {"INVALID_ARGUMENT"}, "a null required field is refused");
+    test_support::expect_true(
+        structured(missing)["error"]["message"].get<std::string>().find("source") != std::string::npos, "and named");
+
+    // The text "null" is a relative path, refused like any other, with a hint that optional fields can be left out.
+    const Json text = call_tool(
+        *fixture.harness, "plan_export", Json {{"jobs", Json::array({planned_job})}, {"aggregate_csv_path", "null"}});
+    test_support::expect_eq(error_code_of(text), std::string {"INVALID_ARGUMENT"}, "the text null is not a path");
+    test_support::expect_true(
+        structured(text)["error"]["hint"].get<std::string>().find("left out") != std::string::npos,
+        "the hint says optional fields can be left out");
+}
+
 auto test_plan_export_collisions() -> void {
     Fixture fixture;
     const auto chapters =
@@ -738,17 +772,31 @@ auto test_plan_export_argument_errors() -> void {
         "INVALID_ARGUMENT",
         "both jobs and batch");
     expect_code(Json {{"jobs", Json::array()}}, "INVALID_ARGUMENT", "an empty job list");
-    auto too_many = Json::array();
-    for (auto index = 0; index < 33; ++index) {
-        too_many.push_back(good_job);
+    // There is no product limit on the number of jobs: 40 plan, each into its own folder.
+    auto many = Json::array();
+    for (auto index = 0; index < 40; ++index) {
+        auto each = good_job;
+        each["output_directory"] = path_to_utf8(fixture.root.path() / std::format("out {}", index));
+        many.push_back(std::move(each));
     }
-    expect_code(Json {{"jobs", too_many}}, "INVALID_ARGUMENT", "more than 32 jobs");
+    const Json planned_many = call_tool(*fixture.harness, "plan_export", Json {{"jobs", many}});
+    test_support::expect_true(!planned_many["isError"].get<bool>(), "forty jobs plan: " + planned_many.dump());
+    test_support::expect_eq(structured(planned_many)["data"]["totals"]["jobs"].get<int>(), 40, "all of them");
 
     auto bad_settings = good_job;
     bad_settings["settings"] = Json {{"crf", 99}};
     expect_code(Json {{"jobs", Json::array({bad_settings})}}, "INVALID_ARGUMENT", "an out-of-range crf");
-    bad_settings["settings"] = Json {{"preset", "slow; rm -rf /"}};
-    expect_code(Json {{"jobs", Json::array({bad_settings})}}, "INVALID_ARGUMENT", "a preset with shell characters");
+    // No shell is involved, so a preset is passed to ffmpeg as one argument whatever characters it has; only a
+    // control character, which cannot be passed in an argument list, is refused (as main's settings resolution does).
+    auto odd_preset = good_job;
+    odd_preset["settings"] = Json {{"preset", "p7 hq; not a shell"}};
+    const Json odd = call_tool(*fixture.harness, "plan_export", Json {{"jobs", Json::array({odd_preset})}});
+    test_support::expect_true(!odd["isError"].get<bool>(), "any printable preset text is accepted: " + odd.dump());
+    test_support::expect_eq(structured(odd)["data"]["jobs"][0]["settings"]["x264_preset"].get<std::string>(),
+        std::string {"p7 hq; not a shell"},
+        "and passed on unchanged");
+    bad_settings["settings"] = Json {{"preset", "slow\nfast"}};
+    expect_code(Json {{"jobs", Json::array({bad_settings})}}, "INVALID_SETTINGS", "a preset with a control character");
     bad_settings["settings"] = Json {{"encoder", "av1"}};
     expect_code(Json {{"jobs", Json::array({bad_settings})}}, "INVALID_ARGUMENT", "an unknown encoder");
     bad_settings["settings"] = Json {{"extra_ffmpeg_args", "-y"}};
@@ -936,6 +984,7 @@ auto main() -> int {
     test_validate_chapters();
     test_read_chapter_file();
     test_read_chapter_file_changes_nothing();
+    test_null_arguments_are_omitted_ones();
     test_save_chapter_file();
     test_save_chapter_file_touches_only_its_target();
     test_plan_export_paths_and_settings();

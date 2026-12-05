@@ -9,8 +9,8 @@
 #include <string_view>
 #include <vector>
 
-// The tool registry is the seam between the protocol layer and the tools. VIDMCP-006 adds its asynchronous run
-// tools by registering more ToolDefinitions; nothing in the protocol layer knows a tool by name.
+// The tool registry is the seam between the protocol layer and the tools. The asynchronous run tools are added by
+// registering more ToolDefinitions; nothing in the protocol layer knows a tool by name.
 namespace vidchopper::mcp {
 
 // Stable machine-readable error codes. A client may branch on these; the message text may change.
@@ -29,13 +29,23 @@ inline constexpr auto permission_denied = std::string_view {"PERMISSION_DENIED"}
 inline constexpr auto plan_not_found = std::string_view {"PLAN_NOT_FOUND"};
 inline constexpr auto plan_stale = std::string_view {"PLAN_STALE"};
 inline constexpr auto queue_full = std::string_view {"QUEUE_FULL"};
+inline constexpr auto run_not_found = std::string_view {"RUN_NOT_FOUND"};
+inline constexpr auto run_limit_reached = std::string_view {"RUN_LIMIT_REACHED"};
+inline constexpr auto source_changed = std::string_view {"SOURCE_CHANGED"};
+inline constexpr auto encoder_unavailable = std::string_view {"ENCODER_UNAVAILABLE"};
+inline constexpr auto shutting_down = std::string_view {"SHUTTING_DOWN"};
 inline constexpr auto cancelled = std::string_view {"CANCELLED"};
 inline constexpr auto result_too_large = std::string_view {"RESULT_TOO_LARGE"};
 inline constexpr auto internal_error = std::string_view {"INTERNAL_ERROR"};
+inline constexpr auto output_path_too_long = std::string_view {"OUTPUT_PATH_TOO_LONG"};
 
 } // namespace error_code
 
 inline constexpr auto maximum_result_bytes = size_t {2 * 1024 * 1024};
+// SPEC section 4 asks for finite limits on request sizes. This is a memory bound on one JSON-RPC line, not a rule
+// about content: it is large enough for a batch of many videos with inline chapters (255 chapters of a few hundred
+// bytes each is about 100 KB per video) and small enough that one request cannot exhaust memory.
+inline constexpr auto maximum_request_bytes = size_t {16 * 1024 * 1024};
 
 struct ToolAnnotations {
     std::string title;

@@ -55,19 +55,11 @@ auto PlanStore::size() const -> size_t {
     return plans_.size();
 }
 
-auto find_plan_collisions(const std::vector<ResolvedExportJob>& jobs,
-    const std::vector<ResolvedJobIdentity>& identities,
-    const std::optional<Path>& aggregate_json_path,
-    const std::optional<Path>& aggregate_csv_path) -> PlanPreflight {
-    auto report = PlanPreflight {};
-    const AdmissionResult admission = preflight_create_only_export(jobs,
-        CreateOnlyOptions {
-            .aggregate_json_path = aggregate_json_path,
-            .aggregate_csv_path = aggregate_csv_path,
-        });
-    report.errors = admission.errors;
+auto to_plan_collisions(const std::vector<OutputCollision>& collisions,
+    const std::vector<ResolvedJobIdentity>& identities) -> std::vector<PlanCollision> {
+    auto converted = std::vector<PlanCollision> {};
     constexpr auto maximum_detail_bytes = size_t {512};
-    for (const OutputCollision& collision : admission.collisions) {
+    for (const OutputCollision& collision : collisions) {
         auto entry = PlanCollision {
             .path = collision.artifact.path,
             .reason = std::string {collision_reason_name(collision.reason)},
@@ -83,9 +75,38 @@ auto find_plan_collisions(const std::vector<ResolvedExportJob>& jobs,
         if (collision.artifact.chapter_index.has_value()) {
             entry.segment_index = *collision.artifact.chapter_index;
         }
-        report.collisions.push_back(std::move(entry));
+        converted.push_back(std::move(entry));
     }
-    return report;
+    return converted;
+}
+
+auto find_plan_collisions(const std::vector<ResolvedExportJob>& jobs,
+    const std::vector<ResolvedJobIdentity>& identities,
+    const std::optional<Path>& aggregate_json_path,
+    const std::optional<Path>& aggregate_csv_path) -> PlanPreflight {
+    const AdmissionResult admission = preflight_create_only_export(jobs,
+        CreateOnlyOptions {
+            .aggregate_json_path = aggregate_json_path,
+            .aggregate_csv_path = aggregate_csv_path,
+        });
+    return PlanPreflight {
+        .collisions = to_plan_collisions(admission.collisions, identities),
+        .errors = admission.errors,
+    };
+}
+
+auto collision_failure(const std::vector<PlanCollision>& collisions) -> ToolOutcome {
+    auto details = Json::object();
+    details["collisions"] = collisions_json(collisions);
+    details["collision_count"] = collisions.size();
+    return tool_failure(error_code::output_collision,
+        std::format("{} planned output path(s) already exist, are in use or would replace an input; the first is {}. "
+                    "Nothing was created or changed.",
+            collisions.size(),
+            path_to_utf8(collisions.front().path)),
+        true,
+        "Choose a different output_directory (a new folder) and try again. Never delete or overwrite existing files.",
+        std::move(details));
 }
 
 auto collisions_json(const std::vector<PlanCollision>& collisions) -> Json {
@@ -111,43 +132,58 @@ auto collisions_json(const std::vector<PlanCollision>& collisions) -> Json {
     return entries;
 }
 
-auto describe_plan_changes(const StoredPlan& plan) -> std::vector<std::string> {
-    auto changes = std::vector<std::string> {};
-    const auto note = [&changes](std::string text) -> void {
+auto inspect_plan_changes(const StoredPlan& plan, const bool include_outputs) -> std::vector<PlanChange> {
+    auto changes = std::vector<PlanChange> {};
+    const auto note = [&changes](const PlanChangeKind kind, std::string text) -> void {
         if (changes.size() < maximum_listed_changes) {
-            changes.push_back(std::move(text));
+            changes.push_back(PlanChange {.kind = kind, .text = std::move(text)});
         }
     };
 
     for (const ResolvedJobIdentity& identity : plan.resolution.identities) {
         const FileStamp source = stamp_of(identity.source.path);
         if (!source.exists) {
-            note(std::format("Source {} no longer exists.", path_to_utf8(identity.source.path)));
+            note(
+                PlanChangeKind::Source, std::format("Source {} no longer exists.", path_to_utf8(identity.source.path)));
         } else if (source.size_bytes != identity.source.size_bytes
             || source.modified_ticks != identity.source.modified_ticks) {
-            note(std::format("Source {} changed on disk.", path_to_utf8(identity.source.path)));
+            note(PlanChangeKind::Source, std::format("Source {} changed on disk.", path_to_utf8(identity.source.path)));
         }
         if (identity.chapter_source.path.has_value()) {
             const FileStamp chapter_file = stamp_of(*identity.chapter_source.path);
             if (!chapter_file.exists) {
-                note(std::format("ChapterFile {} no longer exists.", path_to_utf8(*identity.chapter_source.path)));
+                note(PlanChangeKind::ChapterFile,
+                    std::format("ChapterFile {} no longer exists.", path_to_utf8(*identity.chapter_source.path)));
             } else if (chapter_file.size_bytes != identity.chapter_source.size_bytes
                 || chapter_file.modified_ticks != identity.chapter_source.modified_ticks) {
-                note(std::format("ChapterFile {} changed on disk.", path_to_utf8(*identity.chapter_source.path)));
+                note(PlanChangeKind::ChapterFile,
+                    std::format("ChapterFile {} changed on disk.", path_to_utf8(*identity.chapter_source.path)));
             }
         }
     }
 
     if (!plan.settings_path.empty() && stamp_of(plan.settings_path) != plan.settings_stamp) {
-        note(std::format("The CLI settings file {} changed.", path_to_utf8(plan.settings_path)));
+        note(PlanChangeKind::Settings,
+            std::format("The CLI settings file {} changed.", path_to_utf8(plan.settings_path)));
     }
 
-    const PlanPreflight preflight = find_plan_collisions(
-        plan.resolution.jobs, plan.resolution.identities, plan.aggregate_json_path, plan.aggregate_csv_path);
-    for (const PlanCollision& collision : preflight.collisions) {
-        note(std::format("Planned path {} is now taken ({}).", path_to_utf8(collision.path), collision.reason));
+    if (include_outputs) {
+        const PlanPreflight preflight = find_plan_collisions(
+            plan.resolution.jobs, plan.resolution.identities, plan.aggregate_json_path, plan.aggregate_csv_path);
+        for (const PlanCollision& collision : preflight.collisions) {
+            note(PlanChangeKind::Output,
+                std::format("Planned path {} is now taken ({}).", path_to_utf8(collision.path), collision.reason));
+        }
     }
     return changes;
+}
+
+auto describe_plan_changes(const StoredPlan& plan) -> std::vector<std::string> {
+    auto sentences = std::vector<std::string> {};
+    for (PlanChange& change : inspect_plan_changes(plan)) {
+        sentences.push_back(std::move(change.text));
+    }
+    return sentences;
 }
 
 } // namespace vidchopper::mcp

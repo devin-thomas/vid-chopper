@@ -7,12 +7,14 @@
 #include "mcp/tool_registry.hpp"
 
 #include <chrono>
+#include <functional>
+#include <utility>
 
 namespace vidchopper::mcp {
 
 struct ServerLimits {
     // A longer line is discarded and answered with an Invalid Request error.
-    size_t maximum_line_bytes {1024 * 1024};
+    size_t maximum_line_bytes {maximum_request_bytes};
     // Tool calls that run at the same time. The read loop never runs a tool itself, so a slow call cannot stop
     // the server from reading a cancellation or answering another request.
     size_t worker_count {4};
@@ -31,11 +33,18 @@ public:
     // Returns 0 on an orderly end, 1 when the writer failed.
     [[nodiscard]] auto serve(LineReader& reader, LineWriter& writer) -> int;
 
+    // Runs once, as soon as input ends and before the server waits for accepted calls. The export runs use it to
+    // stop and reap their children, which also wakes any status call that is waiting for progress.
+    auto set_input_closed_handler(std::function<void()> handler) -> void {
+        input_closed_ = std::move(handler);
+    }
+
 private:
     const ToolRegistry* registry_ {nullptr};
     ServerIdentity identity_;
     ServerLimits limits_;
     Logger* logger_ {nullptr};
+    std::function<void()> input_closed_;
 };
 
 } // namespace vidchopper::mcp

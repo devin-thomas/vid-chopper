@@ -163,6 +163,8 @@ if(VIDCHOPPER_BUILD_MCP)
     add_library(vidchopper_mcp
         src/mcp/app.cpp
         src/mcp/app.hpp
+        src/mcp/descriptor_limit.cpp
+        src/mcp/descriptor_limit.hpp
         src/mcp/inspection_tools.cpp
         src/mcp/inspection_tools.hpp
         src/mcp/json_rpc.cpp
@@ -175,8 +177,19 @@ if(VIDCHOPPER_BUILD_MCP)
         src/mcp/plan_store.hpp
         src/mcp/protocol.cpp
         src/mcp/protocol.hpp
+        src/mcp/request_arguments.cpp
+        src/mcp/request_arguments.hpp
+        src/mcp/run_json.cpp
+        src/mcp/run_json.hpp
+        src/mcp/run_registry.cpp
+        src/mcp/run_registry.hpp
+        src/mcp/run_tools.hpp
+        src/mcp/run_verification.cpp
+        src/mcp/run_verification.hpp
         src/mcp/server.cpp
         src/mcp/server.hpp
+        src/mcp/shutdown_signals.cpp
+        src/mcp/shutdown_signals.hpp
         src/mcp/stdio_channel.cpp
         src/mcp/stdio_channel.hpp
         src/mcp/tool_capabilities.cpp
@@ -187,6 +200,8 @@ if(VIDCHOPPER_BUILD_MCP)
         src/mcp/tool_probe.cpp
         src/mcp/tool_registry.cpp
         src/mcp/tool_registry.hpp
+        src/mcp/tool_runs.cpp
+        src/mcp/tool_verify.cpp
     )
 
     target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -278,9 +293,13 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(vidchopper_test_mcp_server tests/test_mcp_server.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_tools tests/test_mcp_tools.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_plan_store tests/test_mcp_plan_store.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_runs tests/test_mcp_runs.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_e2e tests/test_mcp_e2e.cpp slow vidchopper_mcp)
         add_dependencies(vidchopper_test_mcp_e2e VidChopperMCP)
         target_compile_definitions(vidchopper_test_mcp_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
+        add_vidchopper_test(vidchopper_test_mcp_runs_e2e tests/test_mcp_runs_e2e.cpp slow vidchopper_mcp)
+        add_dependencies(vidchopper_test_mcp_runs_e2e VidChopperMCP)
+        target_compile_definitions(vidchopper_test_mcp_runs_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
 endif()

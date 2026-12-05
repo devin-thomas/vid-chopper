@@ -1,11 +1,18 @@
 #include "core/path_utils.hpp"
 #include "mcp/app.hpp"
+#include "mcp/descriptor_limit.hpp"
 #include "mcp/inspection_tools.hpp"
 #include "mcp/log.hpp"
+#include "mcp/run_registry.hpp"
+#include "mcp/run_tools.hpp"
 #include "mcp/server.hpp"
+#include "mcp/shutdown_signals.hpp"
 #include "mcp/stdio_channel.hpp"
+#include "services/child_containment.hpp"
 
+#include <charconv>
 #include <cstddef>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -40,6 +47,7 @@ struct Options {
     bool show_help {false};
     ConfigPathOptions config;
     LogLevel log_level {LogLevel::Info};
+    size_t max_concurrent_exports {mcp::default_active_runs};
     std::string error;
 };
 
@@ -67,6 +75,19 @@ struct Options {
         } else if (argument == "--config" || argument == "--config-path") {
             if (const std::optional<std::string> value = value_after(); value.has_value()) {
                 options.config.explicit_path = path_from_utf8(*value);
+            }
+        } else if (argument == "--max-concurrent-exports") {
+            if (const std::optional<std::string> value = value_after(); value.has_value()) {
+                auto parsed = size_t {0};
+                const auto [end, code] = std::from_chars(value->data(), value->data() + value->size(), parsed);
+                if (code != std::errc {} || end != value->data() + value->size() || parsed < minimum_active_runs
+                    || parsed > maximum_active_runs) {
+                    options.error = std::format("--max-concurrent-exports must be a whole number from {} to {}.",
+                        minimum_active_runs,
+                        maximum_active_runs);
+                } else {
+                    options.max_concurrent_exports = parsed;
+                }
             }
         } else if (argument == "--log-level") {
             if (const std::optional<std::string> value = value_after(); value.has_value()) {
@@ -115,6 +136,11 @@ auto main(int argc, char* argv[]) -> int {
         return 0;
     }
 
+    // Before any thread exists: the POSIX guardian that keeps ffmpeg from outliving a killed server is forked here.
+    // A tool listing (--describe) starts no process and needs none.
+    const ContainmentStatus containment = options.show_describe ? ContainmentStatus {} : install_child_containment();
+
+    static_cast<void>(raise_descriptor_limit());
     const auto limits = ServerLimits {};
     auto context = std::make_shared<ToolContext>();
     context->executable_path = argc > 0 ? path_from_utf8(argv[0]) : Path {};
@@ -125,8 +151,10 @@ auto main(int argc, char* argv[]) -> int {
         .concurrent_tool_calls = limits.worker_count,
         .pending_tool_calls = limits.maximum_pending_calls,
     };
+    context->runs =
+        std::make_shared<RunRegistry>(RunLimits {.active = options.max_concurrent_exports}, context->process_executor);
     auto registry = ToolRegistry {};
-    register_inspection_tools(registry, context);
+    register_all_tools(registry, context);
 
     if (options.show_describe) {
         std::cout << describe_server(registry, version).dump(2) << "\n";
@@ -140,6 +168,15 @@ auto main(int argc, char* argv[]) -> int {
     }
     auto logger = Logger {options.log_level, stderr_sink()};
     logger.log(LogLevel::Info, "vidchopper-mcp " + version + " ready on stdio.");
+    logger.log(LogLevel::Info,
+        std::format("vidchopper-mcp: child containment {}: {}",
+            containment_method_name(containment.method),
+            containment.detail.empty() ? std::string {"not active"} : containment.detail));
+    // A termination request cancels every run and reaps ffmpeg before the process ends. Input ending does the same
+    // below, after the server loop returns.
+    if (!watch_for_shutdown_signals([runs = context->runs]() -> void { runs->shutdown(); })) {
+        logger.log(LogLevel::Error, "vidchopper-mcp: could not watch for termination signals.");
+    }
 
     auto reader = LineReader {[&channel](char* const buffer, const size_t capacity) -> std::ptrdiff_t {
                                   return channel->read_chunk(buffer, capacity);
@@ -147,5 +184,11 @@ auto main(int argc, char* argv[]) -> int {
         limits.maximum_line_bytes};
     auto writer = LineWriter {[&channel](const std::string_view bytes) -> bool { return channel->write_bytes(bytes); }};
     auto server = Server {registry, make_server_identity(version), limits, logger};
-    return server.serve(reader, writer);
+    server.set_input_closed_handler([runs = context->runs]() -> void { runs->shutdown(); });
+    const int exit_code = server.serve(reader, writer);
+    // End of input: stop accepting exports, cancel what is queued or running, and wait until every ffmpeg process
+    // has been stopped and reaped. Clips that were already finished stay where they are.
+    context->runs->shutdown();
+    logger.log(LogLevel::Info, "vidchopper-mcp: all exports stopped.");
+    return exit_code;
 }

@@ -149,7 +149,7 @@ auto make_read_chapter_file_tool(std::shared_ptr<ToolContext> context) -> ToolDe
         "Example: {\"path\":\"/Users/me/Videos/event.chapters.json\",\"source\":\"/Users/me/Videos/event.mp4\"}");
 
     auto data = schema::object_type({
-        {"path", schema::string_type("The ChapterFile that was read.", 1, 4096), true},
+        {"path", schema::string_type("The ChapterFile that was read.", 1, maximum_path_characters), true},
         {"format", schema::enum_type({"json", "yaml"}, "File format."), true},
         {"valid", schema::boolean_type("True when the file is a valid ChapterFile."), true},
         {"duration_checked",
@@ -449,7 +449,7 @@ auto make_save_chapter_file_tool(std::shared_ptr<ToolContext> context) -> ToolDe
         "\"00:00:00.000\",\"end\":\"00:01:00.000\"}]}");
 
     auto data = schema::object_type({
-        {"path", schema::string_type("The file that was created.", 1, 4096), true},
+        {"path", schema::string_type("The file that was created.", 1, maximum_path_characters), true},
         {"format", schema::enum_type({"json", "yaml"}, "Format written."), true},
         {"bytes", schema::integer_type("Size of the file.", 0, 1073741824), true},
         {"chapter_count", schema::integer_type("Chapters written.", 1, 255), true},

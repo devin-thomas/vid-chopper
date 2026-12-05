@@ -13,6 +13,7 @@
 #include "services/probe_service.hpp"
 #include "services/process_runner.hpp"
 
+#include <climits>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -23,6 +24,7 @@
 namespace vidchopper::mcp {
 
 class PlanStore;
+class RunRegistry;
 
 // The bounds the server reports in get_capabilities. The server fills them from its own limits.
 struct ReportedLimits {
@@ -42,12 +44,24 @@ struct ToolContext {
     ReportedLimits limits;
     const ToolRegistry* registry {nullptr};
     std::shared_ptr<PlanStore> plans;
+    // The export runs of this server process. Created by register_run_tools when the caller did not supply one.
+    std::shared_ptr<RunRegistry> runs;
 };
 
 // Limits on tool input, shared by the schemas and the handlers.
-inline constexpr auto maximum_path_characters = size_t {4096};
+// The longest path the platform accepts, so the schema refuses nothing the operating system would take: PATH_MAX
+// on macOS (1024) and Linux (4096), and 32767 UTF-16 units for a Windows extended-length path.
+#ifdef _WIN32
+inline constexpr auto maximum_path_characters = size_t {32767};
+#else
+inline constexpr auto maximum_path_characters = size_t {PATH_MAX};
+#endif
+// Longest single file or folder name: NAME_MAX is 255 bytes on APFS and ext4, and 255 UTF-16 units on NTFS.
+inline constexpr auto maximum_name_component_units = size_t {255};
 inline constexpr auto maximum_chapters = size_t {255};
-inline constexpr auto maximum_jobs_per_plan = size_t {32};
+// Only an upper bound for the schema's arrays, derived from the request size: a job needs well over 64 bytes of
+// request text, so no request that fits in one line can hold more. There is no product limit on jobs.
+inline constexpr auto maximum_jobs_per_plan = maximum_request_bytes / 64;
 inline constexpr auto maximum_chapter_file_bytes = u64 {1024 * 1024};
 // Plan segments listed in one response; the plan itself always holds every segment.
 inline constexpr auto maximum_listed_segments = size_t {600};

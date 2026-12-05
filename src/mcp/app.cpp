@@ -15,9 +15,13 @@ auto make_server_identity(std::string version) -> ServerIdentity {
             "URLs. Usual order: get_capabilities (is FFmpeg installed), probe_video (duration and embedded "
             "chapters), then pick chapters: generate_chapters for an even split, read_chapter_file for an existing "
             "ChapterFile, or write them yourself. validate_chapters checks them and plan_export previews the exact "
-            "clip paths without writing anything. No tool overwrites or deletes a file: if plan_export or "
-            "save_chapter_file reports OUTPUT_COLLISION, choose another path. This server version plans but cannot "
-            "run exports yet.",
+            "clip paths without writing anything. start_export runs the export in the background and returns a "
+            "run_id at once: call get_export_status with wait_seconds 20 (it waits for progress) until terminal is "
+            "true, then "
+            "get_export_result for the exact clip and manifest paths (verify_outputs checks them again from disk). "
+            "cancel_export stops a run; list_export_jobs shows this session's runs. No tool overwrites or deletes a "
+            "file: if plan_export, start_export or save_chapter_file reports OUTPUT_COLLISION, choose another path. "
+            "Leave optional arguments out rather than passing null.",
     };
 }
 

@@ -167,8 +167,34 @@ auto ToolRegistry::list() const -> Json {
     return tools;
 }
 
+namespace {
+
+// Clients and models often send null for an optional field they do not use. No tool field takes null, so an
+// object member that is null means the same as one that is absent, at any depth. A null in a list stays, and fails
+// the schema like any other wrong value. A null for a required field is reported as missing.
+auto drop_null_members(Json& value) -> void {
+    if (value.is_object()) {
+        for (auto member = value.begin(); member != value.end();) {
+            if (member->is_null()) {
+                member = value.erase(member);
+            } else {
+                drop_null_members(*member);
+                ++member;
+            }
+        }
+    } else if (value.is_array()) {
+        for (Json& element : value) {
+            drop_null_members(element);
+        }
+    }
+}
+
+} // namespace
+
 auto ToolRegistry::call(
-    const ToolDefinition& tool, const Json& arguments, const std::stop_token stop_token) const -> Json {
+    const ToolDefinition& tool, const Json& supplied_arguments, const std::stop_token stop_token) const -> Json {
+    Json arguments = supplied_arguments;
+    drop_null_members(arguments);
     const SchemaValidation validation = validate_against_schema(tool.input_schema, arguments);
     if (!validation.ok()) {
         auto violations = Json::array();

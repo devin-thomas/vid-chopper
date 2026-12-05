@@ -255,6 +255,9 @@ auto Server::serve(LineReader& reader, LineWriter& writer) -> int {
             }
         }
 
+        if (input_closed_) {
+            input_closed_();
+        }
         if (exit_code != 0) {
             scheduler.cancel_all();
         }

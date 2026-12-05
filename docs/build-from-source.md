@@ -90,6 +90,14 @@ stdin and stdout and writes diagnostics to stderr. `tools/mcp-inspector-smoke.sh
 the built server with the official MCP Inspector CLI when Node.js is installed; it is a check only and no part of
 the product depends on it.
 
+The server runs exports in the background (`start_export`, `get_export_status`, `cancel_export`,
+`get_export_result`, `list_export_jobs`, `verify_outputs`). `--max-concurrent-exports <1 to 8>` sets how many
+exports encode at once (default 2); more wait in a queue of 16. When the server ends, by end of input or by SIGTERM,
+SIGINT or SIGHUP, it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
+that were finished. If the server is killed outright, a guardian process (macOS and Linux) or a job object
+(Windows) stops ffmpeg. Output reservations hold one open lock file per planned output, so the server raises its
+open-file limit at startup.
+
 ## Verify on macOS and Linux
 
 `tools/verify.sh` is the Unix counterpart of `tools/verify.ps1`. Run it from the repository root with
