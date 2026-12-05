@@ -1,0 +1,26 @@
+{
+  "skillName": "vidchopper",
+  "skillContractVersion": 2,
+  "productVersion": "1.4.0",
+  "skillSha256": "9111608eac53ef4bb6b749cc0b5a4d345e641c1e7f12b54542bc693c8d0b04fd",
+  "skillArchiveSha256": "9b1187d5f5f93c0f20dd7e72490a4ebc321ba7de52d5fd60783fac02c1d15349",
+  "sourceCommit": "85e76bc13419700d26ab08f6b17b2a60e681fbcf",
+  "repositoryPath": ".agents/skills/vidchopper/SKILL.md",
+  "stableUrl": "https://vidchopper.app/agents/vidchopper/SKILL.md",
+  "versionedUrl": "https://vidchopper.app/agents/vidchopper/v1.4.0/SKILL.md",
+  "archiveUrl": "https://vidchopper.app/agents/vidchopper/v1.4.0/vidchopper.zip",
+  "files": [
+    {
+      "path": "SKILL.md",
+      "sha256": "9111608eac53ef4bb6b749cc0b5a4d345e641c1e7f12b54542bc693c8d0b04fd"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "sha256": "3e55be89b9fb6eecce07c69ff69f00180b521502320513570ac6136283e29d45"
+    },
+    {
+      "path": "references/connect.md",
+      "sha256": "04fed54dfabfdc9d31c7d199ad5f6ed9773cf86e061af7b900950955e007caf8"
+    }
+  ]
+}
