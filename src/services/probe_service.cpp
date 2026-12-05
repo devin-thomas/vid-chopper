@@ -123,6 +123,17 @@ using Json = nlohmann::json;
     if (metadata.codec_type.size() > maximum_text_bytes || metadata.codec_name.size() > maximum_text_bytes) {
         return std::nullopt;
     }
+    // Dimensions are informational: a value that is not a sane picture size is left at 0, not treated as an error.
+    constexpr auto maximum_dimension = i64 {1000000};
+    for (const auto& [key, target] : {std::pair<const char*, u32*> {"width", &metadata.width},
+             std::pair<const char*, u32*> {"height", &metadata.height}}) {
+        if (value.contains(key) && value[key].is_number_integer()) {
+            const i64 pixels = value[key].get<i64>();
+            if (pixels > 0 && pixels <= maximum_dimension) {
+                *target = static_cast<u32>(pixels);
+            }
+        }
+    }
     return metadata;
 }
 
