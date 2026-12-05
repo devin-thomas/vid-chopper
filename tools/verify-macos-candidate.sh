@@ -477,8 +477,23 @@ mcp_export_check() {
     response="$(mcp_response 2)"
     jq -e '.result.structuredContent.ok == true' <<<"$response" >/dev/null
     run_id="$(jq -r '.result.structuredContent.data.run_id' <<<"$response")"
-    mcp_send "$(jq -nc --arg run "$run_id" '{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"get_export_status",arguments:{run_id:$run,wait_seconds:60}}}')"
-    mcp_response 3 | jq -e '.result.structuredContent.data.terminal == true and .result.structuredContent.data.state == "succeeded"' >/dev/null
+    # A waiting status call returns when the run ends or after at most 30 seconds, so a long run takes several calls.
+    local status_id=10
+    local terminal=false
+    while [[ "$terminal" != "true" ]]; do
+        status_id=$((status_id + 1))
+        if ((status_id > 20)); then
+            echo "$label: the MCP export did not finish." >&2
+            exit 1
+        fi
+        mcp_send "$(jq -nc --argjson id "$status_id" --arg run "$run_id" '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"get_export_status",arguments:{run_id:$run,wait_seconds:30}}}')"
+        response="$(mcp_response "$status_id")"
+        terminal="$(jq -r '.result.structuredContent.data.terminal' <<<"$response")"
+    done
+    if [[ "$(jq -r '.result.structuredContent.data.state' <<<"$response")" != "succeeded" ]]; then
+        echo "$label: the MCP export did not succeed: $response" >&2
+        exit 1
+    fi
     mcp_send "$(jq -nc --arg run "$run_id" '{jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"get_export_result",arguments:{run_id:$run}}}')"
     response="$(mcp_response 4)"
     jq -e '(.result.structuredContent.data.segments | length == 2) and all(.result.structuredContent.data.segments[]; .verification.passed == true)' \
