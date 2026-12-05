@@ -68,6 +68,8 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
 
 add_library(vidchopper_services
+    src/services/create_only_export.cpp
+    src/services/create_only_export.hpp
     src/services/encoder_capability.cpp
     src/services/encoder_capability.hpp
     src/services/export_engine.cpp
@@ -76,10 +78,14 @@ add_library(vidchopper_services
     src/services/export_planner.hpp
     src/services/manifest_writer.cpp
     src/services/manifest_writer.hpp
+    src/services/output_reservation.cpp
+    src/services/output_reservation.hpp
     src/services/probe_service.cpp
     src/services/probe_service.hpp
     src/services/process_runner.cpp
     src/services/process_runner.hpp
+    src/services/safe_filesystem.cpp
+    src/services/safe_filesystem.hpp
     src/services/tool_discovery.cpp
     src/services/tool_discovery.hpp
 )
@@ -194,6 +200,9 @@ if(VIDCHOPPER_BUILD_TESTS)
     )
     add_vidchopper_test(vidchopper_test_export_runner tests/test_export_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_manifest_writer tests/test_manifest_writer.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_safe_filesystem tests/test_safe_filesystem.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_output_reservation tests/test_output_reservation.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_create_only_export tests/test_create_only_export.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_request_diagnostics tests/test_request_diagnostics.cpp fast vidchopper_request)
     add_vidchopper_test(
         vidchopper_test_request_chapter_config tests/test_request_chapter_config.cpp fast vidchopper_request

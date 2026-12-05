@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vidchopper {
 
@@ -208,10 +209,11 @@ auto ProbeResult::ok() const noexcept -> bool {
     return success;
 }
 
-ProbeService::ProbeService(ProcessExecutor executor)
+ProbeService::ProbeService(ProcessExecutor executor, const ProbeOptions options)
     : executor_ {std::move(executor)}
     , tool_resolver_ {ToolDiscoveryOptions {.executor = executor_}}
-    , validate_tools_ {is_default_process_executor(executor_)} {
+    , validate_tools_ {is_default_process_executor(executor_)}
+    , options_ {options} {
 }
 
 auto ProbeService::probe(
@@ -231,16 +233,16 @@ auto ProbeService::probe(
         }
         resolved_executable = tool.selected_path;
     }
+    auto arguments = std::vector<std::string> {"-v", "error"};
+    if (options_.local_files_only) {
+        // ffprobe -protocol_whitelist: only the listed protocols may be opened, including by nested references.
+        arguments.insert(arguments.end(), {"-protocol_whitelist", "file"});
+    }
+    arguments.insert(arguments.end(),
+        {"-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path_to_utf8(source_path)});
     const auto request = ProcessRequest {
         .executable = resolved_executable,
-        .arguments = {"-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_format",
-            "-show_streams",
-            "-show_chapters",
-            path_to_utf8(source_path)},
+        .arguments = std::move(arguments),
         .stop_token = stop_token,
     };
     ProbeResult result = parse_probe_output(resolved_executable, source_path, executor_(request));

@@ -63,6 +63,13 @@ auto plan_outputs(const std::vector<OutputPlanInput>& inputs) -> OutputPlanResul
             }
         }
 
+        if (input.create_only && !trim_copy(input.settings.extra_ffmpeg_args).empty()) {
+            result.errors.push_back(std::format("Invalid output plan for source '{}': create-only planning does not "
+                                                "accept extra FFmpeg arguments.",
+                path_to_utf8(input.metadata.source_path)));
+            continue;
+        }
+
         const Path output_directory =
             input.output_directory.value_or(default_output_directory(input.metadata.source_path, input.settings));
         const ResolvedEncoder encoder = resolve_encoder(input.settings, input.environment, input.encoder_selection);
@@ -72,15 +79,22 @@ auto plan_outputs(const std::vector<OutputPlanInput>& inputs) -> OutputPlanResul
             .used_fallback = encoder.used_fallback,
             .reason = encoder.selection_reason,
         });
+        // The create-only policy never consults the overwrite preference; record the neutral value so the plan
+        // does not advertise an overwrite it will not perform.
+        auto job_settings = input.settings;
+        if (input.create_only) {
+            job_settings.overwrite_mode = OverwriteMode::Ask;
+        }
         auto job = ResolvedExportJob {
             .metadata = input.metadata,
             .chapter_source_path = input.chapter_source_path,
             .uses_embedded_chapters = input.uses_embedded_chapters,
             .output_directory = output_directory,
-            .settings = input.settings,
+            .settings = job_settings,
             .environment = input.environment,
             .encoder_selection = encoder_selection,
             .encoder = encoder,
+            .create_only = input.create_only,
         };
         job.segments.reserve(input.chapters.size());
 
@@ -107,8 +121,13 @@ auto plan_outputs(const std::vector<OutputPlanInput>& inputs) -> OutputPlanResul
                 .chapter = chapter,
                 .chapter_index = chapter_index,
                 .output_path = output_path,
-                .command = build_ffmpeg_command(
-                    input.metadata, chapter, output_path, input.settings, input.environment, input.encoder_selection),
+                .command = build_ffmpeg_command(input.metadata,
+                    chapter,
+                    output_path,
+                    job_settings,
+                    input.environment,
+                    input.encoder_selection,
+                    input.create_only),
             });
         }
 
