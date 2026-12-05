@@ -8,7 +8,7 @@ every place the agent stumbled. The stumbles (friction) are the main output: eac
 schema or an error message to fix.
 
 The harness has no product dependency. It is portable POSIX `sh` plus one Python 3 file that uses only the
-standard library. It needs `claude` (Claude Code 2.1 or newer), `ffmpeg` and `ffprobe` (6.1 to 9.x), and a built
+standard library. It needs `claude` (Claude Code 2.1 or newer), `ffmpeg` and `ffprobe` (6.1 to 9.x, real binaries: `run.sh` refuses a version-manager shim script), and a built
 `VidChopperMCP` and, for the CLI scenarios, `VidChopperCLI`.
 
 ## Run it

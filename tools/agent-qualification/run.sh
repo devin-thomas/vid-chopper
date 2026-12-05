@@ -109,6 +109,11 @@ esac
 [ -x "$MCP_BINARY" ] || die "not an executable: $MCP_BINARY"
 if [ -n "$CLI_BINARY" ]; then [ -x "$CLI_BINARY" ] || die "not an executable: $CLI_BINARY"; fi
 [ -x "$FFMPEG_DIR/ffmpeg" ] && [ -x "$FFMPEG_DIR/ffprobe" ] || die "ffmpeg and ffprobe are needed in $FFMPEG_DIR"
+for tool in ffmpeg ffprobe; do
+    if [ "$(head -c 2 "$FFMPEG_DIR/$tool")" = '#!' ]; then
+        die "$FFMPEG_DIR/$tool is a script (a version-manager shim), not a real $tool binary; the product's resolver rejects shims and the run would be flaky"
+    fi
+done
 [ -f "$FIXTURE/what-is-an-ai-skill.mp4" ] || die "fixture video missing in $FIXTURE"
 command -v python3 >/dev/null 2>&1 || die "python3 is needed for the grader"
 [ -n "$CLAUDE_BIN" ] || CLAUDE_BIN=$(command -v claude) || die "claude is not on PATH"
