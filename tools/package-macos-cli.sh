@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_HOME="${HOME:?HOME must be set}"
-VERSION="1.2.0"
+VERSION="1.4.0"
 ARCHITECTURE="arm64"
 CLI_BINARY="${VIDCHOPPER_CLI:-$ROOT_DIR/build/macos-gui-release/VidChopperCLI}"
 OUTPUT_DIR="${VIDCHOPPER_OUTPUT_DIR:-$ROOT_DIR/dist/macos}"

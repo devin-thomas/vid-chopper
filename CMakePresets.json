@@ -16,7 +16,7 @@
         "VIDCHOPPER_BUILD_GUI": "OFF",
         "VIDCHOPPER_BUILD_TESTS": "ON",
         "VIDCHOPPER_BUILD_QT_TESTS": "OFF",
-        "VIDCHOPPER_DISPLAY_VERSION": "1.2.0"
+        "VIDCHOPPER_DISPLAY_VERSION": "1.4.0"
       }
     },
     {

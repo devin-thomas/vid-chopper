@@ -5,7 +5,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version for m
 
 project(
     VidChopper
-    VERSION 1.2.0
+    VERSION 1.4.0
     DESCRIPTION "Qt desktop app for splitting videos into chapter clips with ffmpeg"
     LANGUAGES CXX
 )
@@ -15,7 +15,7 @@ option(VIDCHOPPER_BUILD_MCP "Build the no-Qt stdio MCP server target" ON)
 option(VIDCHOPPER_BUILD_GUI "Build the Qt GUI target" ON)
 option(VIDCHOPPER_BUILD_TESTS "Build the test targets" ON)
 option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
-set(VIDCHOPPER_DISPLAY_VERSION "1.2.0" CACHE STRING "User-facing version string")
+set(VIDCHOPPER_DISPLAY_VERSION "1.4.0" CACHE STRING "User-facing version string")
 
 if(APPLE)
     if(NOT "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")

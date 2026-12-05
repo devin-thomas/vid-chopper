@@ -6,7 +6,7 @@ on:
       version:
         description: Release version without the v prefix
         required: true
-        default: 1.2.0
+        default: 1.4.0
         type: string
       mode:
         description: Qualify immutable candidates or promote a passed candidate run
