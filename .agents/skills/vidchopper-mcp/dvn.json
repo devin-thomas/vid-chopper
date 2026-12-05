@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "skillName": "vidchopper-mcp",
+  "skillBlobSha": "ae53ad1ac40f7ac4ae6f56ff31d45e94bfe61b4a",
+  "auditComplete": true,
+  "resources": [
+    {
+      "key": "reference-0",
+      "path": "assets/chapter-config.example.json",
+      "gitBlobSha": "8e270c37531819bfe75735ec54c1d6bdddc28fbd",
+      "required": "optional"
+    },
+    {
+      "key": "reference-1",
+      "path": "assets/chapter-config.schema.json",
+      "gitBlobSha": "a47ad016f06aa078815a4c5129b08adee622371d",
+      "required": "optional"
+    },
+    {
+      "key": "reference-2",
+      "path": "assets/export-request.batch.json",
+      "gitBlobSha": "f46e755c564328b926d5f36b0271c91172fb8e9e",
+      "required": "optional"
+    },
+    {
+      "key": "reference-3",
+      "path": "assets/export-request.inline.json",
+      "gitBlobSha": "47542fbce454b7d63c271765a58af7deb80db5b2",
+      "required": "optional"
+    },
+    {
+      "key": "reference-4",
+      "path": "references/export-requests.md",
+      "gitBlobSha": "2d4ed82df83720b5d4f9671eb5e19788284317da",
+      "required": "optional"
+    },
+    {
+      "key": "reference-5",
+      "path": "references/runs-and-errors.md",
+      "gitBlobSha": "7af57fad4f773fc784e02a908bfddc82cdd290e9",
+      "required": "optional"
+    },
+    {
+      "key": "reference-6",
+      "path": "references/tools.md",
+      "gitBlobSha": "4a9223f7f699737050810bd2373661d4b675ba32",
+      "required": "optional"
+    }
+  ],
+  "stages": [],
+  "dependencies": []
+}

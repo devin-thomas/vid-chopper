@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "skillName": "vidchopper",
+  "skillBlobSha": "09e90654f0739bdfd95123f31b0a379eadb8448e",
+  "auditComplete": true,
+  "resources": [
+    {
+      "key": "reference-0",
+      "path": "references/connect.md",
+      "gitBlobSha": "ed01faa0ee82e0e699bc07e5010806bf62854c88",
+      "required": "optional"
+    }
+  ],
+  "stages": [],
+  "dependencies": []
+}

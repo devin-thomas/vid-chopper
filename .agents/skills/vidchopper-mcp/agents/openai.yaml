@@ -1,0 +1,4 @@
+interface:
+  display_name: "VidChopper MCP"
+  short_description: "Cut videos into chapter clips with the VidChopper tools"
+  default_prompt: "Use $vidchopper-mcp to cut my local video into chapter clips, follow the export until it ends, and report the exact clip paths."

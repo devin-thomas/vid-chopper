@@ -1,0 +1,7 @@
+{
+  "batch": {
+    "source": "/Users/me/Videos/talks",
+    "chapter_files": "/Users/me/Videos/talks-chapters",
+    "output_directory": "/Users/me/Videos/talks-clips"
+  }
+}
