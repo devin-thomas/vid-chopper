@@ -68,7 +68,7 @@ export function DocsPage() {
         <img src={appIcon} alt="" />
         <div>
           <strong>VidChopper</strong>
-          <span>Product + CLI Docs</span>
+          <span>App, CLI and MCP docs</span>
         </div>
       </div>
       {docsIndex ? (
@@ -233,8 +233,7 @@ export function DocsPage() {
                 </li>
                 <li>
                   The three first-party agent skills start at{" "}
-                  <a href={agentSkillUrl}>{agentSkillUrl}</a>; VID-55 owns
-                  production publication and live verification.
+                  <a href={agentSkillUrl}>{agentSkillUrl}</a>.
                 </li>
               </ul>
             </div>
