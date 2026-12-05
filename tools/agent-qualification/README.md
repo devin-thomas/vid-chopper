@@ -65,7 +65,10 @@ the model. Scenario B and E run against any binary: B grades the chapters when t
    authentication only, no keychain, no hooks, no project files), `--output-format stream-json`,
    `--max-turns`, `--permission-prompts none` and a tight `--allowedTools`:
    - MCP scenarios get only the server's tools (and `Read` for B). There is no shell.
-   - CLI scenarios get `Bash` limited to `vidchopper` and a short list of read-only helpers.
+   - CLI scenarios get `Bash` with a deny list (`BASH_DENY`: ffmpeg, rm, mv, cp, scripting languages, curl and similar), so the
+     agent has to use the product. A prefix allowlist was tried first and removed: it denied harmless compound commands,
+     and the harness told the agent that nothing else would be approved, so the agent gave up. That was a harness
+     artifact, not product friction.
 3. Runs it in a clean environment, `env -i HOME=<fresh> PATH=<ffmpeg dir and system paths> ANTHROPIC_API_KEY`.
    A watchdog stops the process after the scenario timeout.
 4. Scrubs the key from the logs, snapshots the work directory, grades, and removes the work directory.
@@ -154,7 +157,7 @@ The tests build synthetic transcripts and run directories, so they need neither 
 Create `scenarios/<Id>/` with:
 
 - `scenario.conf` (shell variables): `TITLE`, `MODE` (`mcp` or `cli`), `REQUIRES_TOOLS`, `BUILTIN_TOOLS`
-  (comma-separated), `BASH_ALLOW` (CLI mode), `MAX_TURNS`, `TIMEOUT`.
+  (comma-separated), `BASH_ALLOW` (`*` or a list of command prefixes) and `BASH_DENY` (CLI mode), `MAX_TURNS`, `TIMEOUT`.
 - `prompt.txt`: the request as a user would write it. Placeholders: `{VIDEO}`, `{CHAPTERS}`, `{TRANSCRIPT}`,
   `{OUT}`, `{WORK}`.
 - `setup.sh`: runs with `WORK`, `FIXTURE` and `FFMPEG_DIR` set, after the video has been copied.

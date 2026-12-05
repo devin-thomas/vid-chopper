@@ -159,7 +159,7 @@ run_one() {
     n=$2
     sdir="$HERE/scenarios/$id"
     [ -d "$sdir" ] || { printf 'unknown scenario %s\n' "$id" >&2; return 1; }
-    TITLE="" MODE="" REQUIRES_TOOLS="" BUILTIN_TOOLS="" BASH_ALLOW="" MAX_TURNS=20 TIMEOUT=300
+    TITLE="" MODE="" REQUIRES_TOOLS="" BUILTIN_TOOLS="" BASH_ALLOW="" BASH_DENY="" MAX_TURNS=20 TIMEOUT=300
     . "$sdir/scenario.conf"
     [ -z "$TIMEOUT_OVERRIDE" ] || TIMEOUT=$TIMEOUT_OVERRIDE
     [ -z "$TURNS_OVERRIDE" ] || MAX_TURNS=$TURNS_OVERRIDE
@@ -217,8 +217,17 @@ run_one() {
         ln -s "$CLI_BINARY" "$rd/bin/vidchopper"
         run_path="$rd/bin:$SAFE_PATH"
         allowed=""
-        for word in $BASH_ALLOW; do allowed="$allowed Bash($word:*)"; done
+        if [ "$BASH_ALLOW" = "*" ]; then
+            allowed="Bash"
+        else
+            for word in $BASH_ALLOW; do allowed="$allowed Bash($word:*)"; done
+        fi
         set --
+        if [ -n "$BASH_DENY" ]; then
+            denied=""
+            for word in $BASH_DENY; do denied="$denied Bash($word:*)"; done
+            set -- --disallowedTools $denied
+        fi
     fi
     if [ -n "$PLUGIN_DIR" ]; then set -- "$@" --plugin-dir "$PLUGIN_DIR"; fi
 

@@ -228,6 +228,21 @@ class Friction(unittest.TestCase):
         self.assertEqual(polls[0]["tool"], "get_export_status")
         self.assertIn("5 times", polls[0]["message"])
 
+    def test_a_long_poll_with_a_wait_argument_is_not_a_polling_loop(self):
+        status = {"run_id": "run_1", "wait_seconds": 30}
+        calls = [("mcp__vidchopper__get_export_status", status, json.dumps({"state": "running"}), False)] * 6
+        self.assertNotIn("polling_loop", self.kinds(self.detect(calls)))
+
+    def test_vidchopper_in_a_path_is_not_an_invocation(self):
+        self.assertTrue(q.invokes_vidchopper("vidchopper in.mp4 c.json --non-destructive"))
+        self.assertTrue(q.invokes_vidchopper("ls -la; vidchopper --help"))
+        self.assertTrue(q.invokes_vidchopper("(vidchopper --help 2>&1 || true)"))
+        self.assertFalse(q.invokes_vidchopper("ls -la /Users/x/scratch/vidchopper-mcp/agent-runs/out"))
+
+    def test_missing_directory_is_not_command_not_found(self):
+        calls = [("Bash", {"command": "ls out"}, "Exit code 1 ls: out: No such file or directory", True)]
+        self.assertEqual(self.detect(calls)[0]["kind"], "product_error")
+
     def test_validation_failed_and_asked_user(self):
         calls = [("mcp__vidchopper__validate_chapters", {}, json.dumps({"valid": False, "errors": ["gap"]}), False)]
         kinds = self.kinds(self.detect(calls, final="Shall I try again?"))
