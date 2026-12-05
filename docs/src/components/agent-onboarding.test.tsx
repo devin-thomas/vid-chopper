@@ -25,11 +25,13 @@ function setClipboard(writeText?: (value: string) => Promise<void>) {
 }
 
 describe("AgentOnboarding", () => {
-  it("keeps the stable skill URL, dry-run, and consequential-action gates in the prompt", () => {
+  it("points the prompt at the vidchopper skill and keeps media local", () => {
+    expect(agentSkillUrl).toBe("https://vidchopper.app/agents/vidchopper/SKILL.md");
     expect(agentOnboardingPrompt).toContain(agentSkillUrl);
-    expect(agentOnboardingPrompt).toContain("dry-run");
-    for (const gate of ["exporting", "overwriting", "uploading", "publishing", "deleting"]) {
-      expect(agentOnboardingPrompt).toContain(gate);
+    expect(agentOnboardingPrompt).toContain("discover my local VidChopper installation");
+    expect(agentOnboardingPrompt).toContain("connect the appropriate interface");
+    for (const upload of ["upload", "send", "share"]) {
+      expect(agentOnboardingPrompt).not.toContain(upload);
     }
   });
 

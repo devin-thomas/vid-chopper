@@ -8,6 +8,7 @@
     "/",
     "/docs",
     "/docs/getting-started",
+    "/docs/agent-skills",
     "/docs/support-boundary",
     "/docs/cli",
     "/docs/chapterfiles",
@@ -25,6 +26,7 @@
     "/": "VidChopper | Local chapter clip export",
     "/docs": "Documentation | VidChopper",
     "/docs/getting-started": "Getting started | VidChopper Docs",
+    "/docs/agent-skills": "Agent skills | VidChopper Docs",
     "/docs/support-boundary": "1.2.0 support boundary | VidChopper Docs",
     "/docs/cli": "CLI invocation | VidChopper Docs",
     "/docs/chapterfiles": "ChapterFiles | VidChopper Docs",
@@ -121,16 +123,123 @@
       "sha256": "2ba20c1a13cf96cf8e991eac00410b0dcffdc46506ffa87f4b167e40bea32f26"
     },
     {
+      "source": ".agents/skills/vidchopper/SKILL.md",
+      "route": "/agents/vidchopper/SKILL.md",
+      "contentType": "text/markdown; charset=utf-8",
+      "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/manifest.json",
+      "route": "/agents/vidchopper/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/SKILL.md",
+      "route": "/agents/vidchopper/v1.4.0/SKILL.md",
+      "contentType": "text/markdown; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "9111608eac53ef4bb6b749cc0b5a4d345e641c1e7f12b54542bc693c8d0b04fd"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/manifest.json",
+      "route": "/agents/vidchopper/v1.4.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "f787fc29fff05310e825b3ef409fb780912d40ec9d3f28ba3247d99bd7f6dfe9"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/vidchopper.zip",
+      "route": "/agents/vidchopper/v1.4.0/vidchopper.zip",
+      "contentType": "application/zip",
+      "cache": "immutable",
+      "sha256": "9b1187d5f5f93c0f20dd7e72490a4ebc321ba7de52d5fd60783fac02c1d15349"
+    },
+    {
       "source": ".agents/skills/vidchopper-cli/SKILL.md",
       "route": "/agents/vidchopper-cli/SKILL.md",
       "contentType": "text/markdown; charset=utf-8",
       "cache": "stable"
     },
     {
-      "source": "packaging/releases/agent-skills/v1.2.0/manifest.json",
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/manifest.json",
       "route": "/agents/vidchopper-cli/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/SKILL.md",
+      "route": "/agents/vidchopper-cli/v1.4.0/SKILL.md",
+      "contentType": "text/markdown; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "8bb89be2ca244cbf5247160090360561445ff16040d2154b4feeebf73e75cc79"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/manifest.json",
+      "route": "/agents/vidchopper-cli/v1.4.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "69c4264efcc8a6c8102c2c3c387cf5fe66d01d34e7931d1f5a15ac93675a8f04"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/vidchopper-cli.zip",
+      "route": "/agents/vidchopper-cli/v1.4.0/vidchopper-cli.zip",
+      "contentType": "application/zip",
+      "cache": "immutable",
+      "sha256": "4917988b58e086dc6e7435e4660440db46860bb204ca9158f0443b691ba96ccb"
+    },
+    {
+      "source": ".agents/skills/vidchopper-mcp/SKILL.md",
+      "route": "/agents/vidchopper-mcp/SKILL.md",
+      "contentType": "text/markdown; charset=utf-8",
+      "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/manifest.json",
+      "route": "/agents/vidchopper-mcp/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/SKILL.md",
+      "route": "/agents/vidchopper-mcp/v1.4.0/SKILL.md",
+      "contentType": "text/markdown; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "2493aba0a4544da6974a0b5ae28785b75558e9a7c1f69b047742a6f6ccce8210"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/manifest.json",
+      "route": "/agents/vidchopper-mcp/v1.4.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "a032408767499de4e24342899cac419d085e18cc0ba5846f5d459654d6a8e671"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/vidchopper-mcp.zip",
+      "route": "/agents/vidchopper-mcp/v1.4.0/vidchopper-mcp.zip",
+      "contentType": "application/zip",
+      "cache": "immutable",
+      "sha256": "c6aa18ac11008a0181f8bf29c6f03e63af7de3cf7159386b93d646b4215934e7"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/manifest.json",
+      "route": "/agents/vidchopper-skills/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/manifest.json",
+      "route": "/agents/vidchopper-skills/v1.4.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "9a460df36873af4720ab03d3e7c1c75b88da07b614e16a1a6aad9f91c0494d1f"
+    },
+    {
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-skills.zip",
+      "route": "/agents/vidchopper-skills/v1.4.0/vidchopper-skills.zip",
+      "contentType": "application/zip",
+      "cache": "immutable",
+      "sha256": "e6a4fc81fe85395fa853c08ee43fb9e04ac9541966f2d8aa13fab8c62db66fa5"
     },
     {
       "source": "packaging/releases/agent-skills/v1.2.0/SKILL.md",
@@ -196,7 +305,7 @@
       "sha256": "15d82b609af3491d7f776a14b0f08b3e59356330f3955953a5b0c08962ed17e3"
     },
     {
-      "source": "packaging/releases/agent-skills/v1.2.0/index.json",
+      "source": "packaging/releases/agent-skills/v1.4.0/index.json",
       "route": "/.well-known/agent-skills/index.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "stable"
@@ -224,6 +333,9 @@
     "/samples/not-a-real-sample.json",
     "/agents/not-a-real-skill/SKILL.md",
     "/agents/vidchopper-cli/v0.3.1/SKILL.md",
+    "/agents/vidchopper-skills/v1.2.0/vidchopper-skills.zip",
+    "/agents/vidchopper-mcp/v1.2.0/SKILL.md",
+    "/agents/vidchopper/v1.2.0/SKILL.md",
     "/agents/vidchopper-cli/v0.3.0-beta/not-a-real-resource.md",
     "/.well-known/agent-skills/not-a-real-index.json"
   ]

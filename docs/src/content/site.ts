@@ -5,8 +5,12 @@ export const docsUrl = `${siteUrl}/docs`;
 export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;
 export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;
 export const releaseMetadataUrl = `${siteUrl}/releases/v1.2.0/manifest.json`;
-export const agentSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
-export const agentOnboardingPrompt = `Follow ${agentSkillUrl}. Inspect my video and chapter inputs, show me a dry-run, and ask before exporting, overwriting, uploading, publishing, or deleting anything.`;
+export const agentSkillVersion = "1.4.0";
+export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;
+export const agentCliSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
+export const agentMcpSkillUrl = `${siteUrl}/agents/vidchopper-mcp/SKILL.md`;
+export const agentSkillPackageUrl = `${siteUrl}/agents/vidchopper-skills/v${agentSkillVersion}/vidchopper-skills.zip`;
+export const agentOnboardingPrompt = `Read ${agentSkillUrl}, discover my local VidChopper installation, connect the appropriate interface, and use it to process my videos.`;
 export const releaseVersion = "v1.2.0";
 export const releasePageUrl = `${repositoryUrl}/releases/tag/${releaseVersion}`;
 export const releaseZipUrl =
@@ -30,9 +34,15 @@ export const docsLinks = [
     href: chapterFileSampleUrl,
   },
   {
-    title: "VidChopper CLI agent skill",
+    title: "VidChopper agent skills",
     description:
-      "First-party local-media workflow with dry-run, collision confirmation, and manifest verification gates.",
+      "Three first-party skills: connect an agent, cut videos from the command line, or cut them through MCP.",
+    href: `${docsUrl}/agent-skills`,
+  },
+  {
+    title: "vidchopper agent skill",
+    description:
+      "The skill to start from: it connects an agent to the local install and chooses the command line or MCP.",
     href: agentSkillUrl,
   },
   {
@@ -221,6 +231,31 @@ export const docsGuideposts = [
     command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" --version
 ffmpeg -version
 ffprobe -version`,
+  },
+  {
+    slug: "agent-skills",
+    path: "/docs/agent-skills",
+    title: "Agent skills",
+    summary:
+      "Three skills for agents. Each works on its own, runs on your computer, and keeps media, paths, and clips local.",
+    points: [
+      "vidchopper connects an agent to the local VidChopper and chooses the command line or MCP.",
+      "vidchopper-cli cuts a video with VidChopperCLI --non-destructive, which only creates new files and needs no confirmation.",
+      "vidchopper-mcp cuts videos through the VidChopper MCP tools and follows each export in the background until it ends.",
+      "The command line suits one quick cut. MCP suits chapters still to make or check, several videos, long exports, progress, and cancelling. Naming an interface always wins.",
+      "The three skills ship with VidChopper 1.4.0 and are also hosted one by one, with a manifest of SHA-256 digests, and as one package.",
+      "VidChopper 1.2.0 keeps its own unchanged skill, which never receives the safe-mode flags.",
+    ],
+    links: [
+      { label: "Open the vidchopper skill", href: agentSkillUrl },
+      { label: "Open the vidchopper-cli skill", href: agentCliSkillUrl },
+      { label: "Open the vidchopper-mcp skill", href: agentMcpSkillUrl },
+      { label: "Download all three skills", href: agentSkillPackageUrl },
+      {
+        label: "Open the unchanged 1.2.0 skill",
+        href: `${siteUrl}/agents/vidchopper-cli/v1.2.0/SKILL.md`,
+      },
+    ],
   },
   {
     slug: "support-boundary",

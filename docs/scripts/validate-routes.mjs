@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
@@ -812,7 +812,7 @@ try {
     "export const docsUrl = `${siteUrl}/docs`;",
     "export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;",
     "export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;",
-    "export const agentSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;",
+    "export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;",
     `export const releaseMetadataUrl = \`\${siteUrl}/releases/v${packageMetadata.version}/manifest.json\`;`,
   ];
   for (const expected of expectedSiteConstants) {
@@ -862,6 +862,7 @@ try {
     "VidChopperCLI.exe <input-video> <chapters.json|chapters.yaml> [options]",
     "VidChopperCLI.exe <input-video> --embedded [options]",
     "VidChopperCLI.exe chop <input-video> <chapters.json|chapters.yaml> [options]",
+    "VidChopperCLI.exe agent status|register|unregister|manifest",
   ];
   const usageExpression = cliArguments.match(
     /auto cli_usage\(\) -> std::string \{\s*return ([\s\S]*?);\s*\}/,
@@ -892,155 +893,250 @@ try {
     );
     if (match) flagArity.set(match[1], match[2] ? 1 : 0);
   }
-  const currentFlags = new Set(
-    [...cliArguments.matchAll(/"(--[a-z0-9-]+)"/g)].map((match) => match[1]),
+  // The options safe mode rejects by name (unsafe_flags) are not part of the usage text; every other flag is.
+  const rejectedFlags = new Set(
+    [
+      ...(
+        cliArguments.match(/unsafe_flags = std::array<std::string_view, \d+> \{([\s\S]*?)\};/)?.[1] ?? ""
+      ).matchAll(/"(--[a-z0-9-]+)"/g),
+    ].map((match) => match[1]),
   );
+  const currentFlags = new Set(
+    [...cliArguments.matchAll(/"(--[a-z0-9-]+)"/g)]
+      .map((match) => match[1])
+      .filter((flag) => !rejectedFlags.has(flag)),
+  );
+  assert(rejectedFlags.size > 0, "Could not parse the safe-mode rejected options.");
   assert(
     JSON.stringify([...currentFlags].sort()) ===
       JSON.stringify([...flagArity.keys()].sort()),
-    `Frozen ${packageMetadata.version} flag contract drifted from cli_arguments.cpp.`,
+    `CLI usage text drifted from the flags in cli_arguments.cpp.`,
   );
 
-  // The application release version and the offline agent-skill contract have
-  // independent version streams. Keep the stable skill route pinned until its
-  // own compatibility contract advances.
-  const stableSkillVersion = "1.0.0";
-  const stableSkillManifest = JSON.parse(
-    await readFile(
-      path.join(
-        repositoryRoot,
-        "packaging",
-        "releases",
-        "agent-skills",
-        `v${stableSkillVersion}`,
-        "manifest.json",
-      ),
-      "utf8",
-    ),
-  );
-  const releasedFlags = new Set(stableSkillManifest.cliFlags);
-  const stableSkillRoute = "/agents/vidchopper-cli/SKILL.md";
-  const stableSkillManifestRoute = "/agents/vidchopper-cli/manifest.json";
-  const versionedSkillRoute =
-    `/agents/vidchopper-cli/v${stableSkillVersion}/SKILL.md`;
-  const versionedSkillManifestRoute =
-    `/agents/vidchopper-cli/v${stableSkillVersion}/manifest.json`;
-  const skillArchiveRoute =
-    `/agents/vidchopper-cli/v${stableSkillVersion}/vidchopper-cli.zip`;
+  // The application release version and the agent-skill version are separate
+  // streams. The skill set of a version is published once and then never
+  // changes; earlier versions stay on their immutable routes.
+  const skillVersion = "1.4.0";
+  const skillContractVersion = 2;
+  const skillNames = ["vidchopper", "vidchopper-cli", "vidchopper-mcp"];
+  const packageName = "vidchopper-skills";
   const skillIndexRoute = "/.well-known/agent-skills/index.json";
-  for (const route of [
-    stableSkillRoute,
-    stableSkillManifestRoute,
-    versionedSkillRoute,
-    versionedSkillManifestRoute,
-    skillArchiveRoute,
+  const skillRoutes = (name) => ({
+    stable: `/agents/${name}/SKILL.md`,
+    stableManifest: `/agents/${name}/manifest.json`,
+    versioned: `/agents/${name}/v${skillVersion}/SKILL.md`,
+    versionedManifest: `/agents/${name}/v${skillVersion}/manifest.json`,
+    archive: `/agents/${name}/v${skillVersion}/${name}.zip`,
+  });
+  const packageManifestRoute = `/agents/${packageName}/manifest.json`;
+  const versionedPackageManifestRoute = `/agents/${packageName}/v${skillVersion}/manifest.json`;
+  const packageArchiveRoute = `/agents/${packageName}/v${skillVersion}/${packageName}.zip`;
+  const expectedSkillRoutes = [
+    ...skillNames.flatMap((name) => Object.values(skillRoutes(name))),
+    packageManifestRoute,
+    versionedPackageManifestRoute,
+    packageArchiveRoute,
     skillIndexRoute,
-  ]) {
+  ];
+  for (const route of expectedSkillRoutes) {
     assert(observedAssets.has(route), `Agent skill route is missing: ${route}`);
   }
+
+  const mcpToolSources = [];
+  for (const entry of await readdir(path.join(repositoryRoot, "src", "mcp"))) {
+    if (/^tool_.*\.cpp$/.test(entry)) {
+      mcpToolSources.push(
+        await readFile(path.join(repositoryRoot, "src", "mcp", entry), "utf8"),
+      );
+    }
+  }
+  const mcpTools = mcpToolSources
+    .flatMap((source) =>
+      [...source.matchAll(/\.name = "([a-z_]+)",\s*\.description/g)].map(
+        (match) => match[1],
+      ),
+    )
+    .sort();
+  assert(mcpTools.length === 13, "The MCP server must expose 13 tools.");
+  const acceptedFlags = [...currentFlags].sort();
+
+  const skillManifests = new Map();
+  const decoder = new TextDecoder();
+  for (const name of skillNames) {
+    const routesOfSkill = skillRoutes(name);
+    assert(
+      Buffer.compare(
+        observedAssets.get(routesOfSkill.stable),
+        observedAssets.get(routesOfSkill.versioned),
+      ) === 0,
+      `${name}: stable and versioned skill bytes must be identical.`,
+    );
+    assert(
+      Buffer.compare(
+        observedAssets.get(routesOfSkill.stableManifest),
+        observedAssets.get(routesOfSkill.versionedManifest),
+      ) === 0,
+      `${name}: stable and versioned manifests must be byte-identical aliases.`,
+    );
+    const skillBytes = observedAssets.get(routesOfSkill.versioned);
+    const archiveBytes = observedAssets.get(routesOfSkill.archive);
+    const manifest = JSON.parse(
+      decoder.decode(observedAssets.get(routesOfSkill.versionedManifest)),
+    );
+    skillManifests.set(name, manifest);
+    assert(
+      manifest.skillName === name &&
+        manifest.skillContractVersion === skillContractVersion &&
+        manifest.productVersion === skillVersion,
+      `${name}: skill compatibility tuple drifted.`,
+    );
+    if (name !== "vidchopper") {
+      assert(
+        manifest.chapterFileSchemaVersion === schemaVersion &&
+          manifest.exportManifestSchemaVersion === 1,
+        `${name}: ChapterFile or export manifest schema version drifted.`,
+      );
+      assert(
+        manifest.chapterFileSchemaSha256 ===
+          sha256(observedAssets.get(versionedSchemaRoute)),
+        `${name}: manifest ChapterFile schema digest drifted.`,
+      );
+    }
+    assert(
+      manifest.skillSha256 === sha256(skillBytes),
+      `${name}: manifest SKILL.md digest drifted.`,
+    );
+    assert(
+      manifest.skillArchiveSha256 === sha256(archiveBytes),
+      `${name}: manifest archive digest drifted.`,
+    );
+    assert(
+      manifest.repositoryPath === `.agents/skills/${name}/SKILL.md` &&
+        /^[a-f0-9]{40}$/.test(manifest.sourceCommit),
+      `${name}: skill source identity drifted.`,
+    );
+    assert(
+      manifest.stableUrl ===
+        new URL(routesOfSkill.stable, routes.canonicalOrigin).href &&
+        manifest.versionedUrl ===
+          new URL(routesOfSkill.versioned, routes.canonicalOrigin).href &&
+        manifest.archiveUrl ===
+          new URL(routesOfSkill.archive, routes.canonicalOrigin).href,
+      `${name}: skill manifest URLs drifted.`,
+    );
+    const { stdout: sourceSkillBytes } = await execFileAsync(
+      "git",
+      [
+        "-C",
+        repositoryRoot,
+        "show",
+        `${manifest.sourceCommit}:${manifest.repositoryPath}`,
+      ],
+      { encoding: "buffer", maxBuffer: 2 * 1024 * 1024, windowsHide: true },
+    );
+    assert(
+      Buffer.compare(skillBytes, sourceSkillBytes) === 0,
+      `${name}: sourceCommit does not resolve to the published SKILL.md bytes.`,
+    );
+    const skillText = decoder.decode(skillBytes);
+    assert(
+      skillText.includes(`name: ${name}\n`) &&
+        skillText.includes(
+          `vidchopper.skill-contract-version: "${skillContractVersion}"`,
+        ),
+      `${name}: published skill frontmatter drifted.`,
+    );
+  }
   assert(
-    Buffer.compare(
-      observedAssets.get(stableSkillRoute),
-      observedAssets.get(versionedSkillRoute),
-    ) === 0,
-    "Stable and versioned agent skill bytes must be identical.",
+    JSON.stringify(skillManifests.get("vidchopper-cli").cliFlags) ===
+      JSON.stringify(acceptedFlags),
+    "vidchopper-cli manifest flags drifted from the released CLI.",
   );
   assert(
-    Buffer.compare(
-      observedAssets.get(stableSkillManifestRoute),
-      observedAssets.get(versionedSkillManifestRoute),
-    ) === 0,
-    "Stable and versioned agent skill manifests must be byte-identical aliases.",
+    JSON.stringify(skillManifests.get("vidchopper-mcp").tools) ===
+      JSON.stringify(mcpTools),
+    "vidchopper-mcp manifest tools drifted from the MCP server.",
+  );
+  const cliSkillText = decoder.decode(
+    observedAssets.get(skillRoutes("vidchopper-cli").versioned),
+  );
+  assert(
+    cliSkillText.includes("--non-destructive"),
+    "The CLI skill must run exports with --non-destructive.",
   );
 
-  const skillBytes = observedAssets.get(versionedSkillRoute);
-  const skillArchiveBytes = observedAssets.get(skillArchiveRoute);
-  const skillManifest = JSON.parse(
-    new TextDecoder().decode(observedAssets.get(versionedSkillManifestRoute)),
+  assert(
+    Buffer.compare(
+      observedAssets.get(packageManifestRoute),
+      observedAssets.get(versionedPackageManifestRoute),
+    ) === 0,
+    "Stable and versioned package manifests must be byte-identical aliases.",
+  );
+  const packageManifest = JSON.parse(
+    decoder.decode(observedAssets.get(versionedPackageManifestRoute)),
   );
   assert(
-    skillManifest.skillContractVersion === 1 &&
-      skillManifest.cliVersion === stableSkillVersion &&
-      skillManifest.chapterFileSchemaVersion === schemaVersion &&
-      skillManifest.exportManifestSchemaVersion === 1,
-    "Agent skill compatibility tuple drifted.",
+    packageManifest.packageName === packageName &&
+      packageManifest.skillContractVersion === skillContractVersion &&
+      packageManifest.productVersion === skillVersion &&
+      packageManifest.packageArchiveSha256 ===
+        sha256(observedAssets.get(packageArchiveRoute)) &&
+      packageManifest.archiveUrl ===
+        new URL(packageArchiveRoute, routes.canonicalOrigin).href,
+    "Agent skill package manifest drifted.",
   );
   assert(
-    skillManifest.skillSha256 === sha256(skillBytes),
-    "Agent skill manifest SKILL.md digest drifted.",
+    JSON.stringify(packageManifest.skills.map((entry) => entry.name)) ===
+      JSON.stringify(skillNames),
+    "Agent skill package inventory drifted.",
   );
-  assert(
-    skillManifest.skillArchiveSha256 === sha256(skillArchiveBytes),
-    "Agent skill manifest archive digest drifted.",
-  );
-  assert(
-    skillManifest.chapterFileSchemaSha256 ===
-      sha256(observedAssets.get(versionedSchemaRoute)),
-    "Agent skill manifest ChapterFile schema digest drifted.",
-  );
-  assert(
-    skillManifest.repositoryPath ===
-      ".agents/skills/vidchopper-cli/SKILL.md" &&
-      /^[a-f0-9]{40}$/.test(skillManifest.sourceCommit),
-    "Agent skill source identity drifted.",
-  );
-  assert(
-    skillManifest.stableUrl ===
-      new URL(stableSkillRoute, routes.canonicalOrigin).href &&
-      skillManifest.versionedUrl ===
-        new URL(versionedSkillRoute, routes.canonicalOrigin).href &&
-      skillManifest.archiveUrl ===
-        new URL(skillArchiveRoute, routes.canonicalOrigin).href,
-    "Agent skill manifest URLs drifted.",
-  );
-  assert(
-    JSON.stringify([...skillManifest.cliFlags].sort()) ===
-      JSON.stringify([...releasedFlags].sort()),
-    "Agent skill manifest flags drifted from the released CLI.",
-  );
-
-  const { stdout: sourceSkillBytes } = await execFileAsync(
-    "git",
-    [
-      "-C",
-      repositoryRoot,
-      "show",
-      `${skillManifest.sourceCommit}:${skillManifest.repositoryPath}`,
-    ],
-    { encoding: "buffer", maxBuffer: 2 * 1024 * 1024, windowsHide: true },
-  );
-  assert(
-    Buffer.compare(skillBytes, sourceSkillBytes) === 0,
-    "Agent skill sourceCommit does not resolve to the published SKILL.md bytes.",
-  );
+  for (const entry of packageManifest.skills) {
+    const routesOfSkill = skillRoutes(entry.name);
+    assert(
+      entry.skillSha256 === sha256(observedAssets.get(routesOfSkill.versioned)) &&
+        entry.skillArchiveSha256 ===
+          sha256(observedAssets.get(routesOfSkill.archive)) &&
+        entry.manifestSha256 ===
+          sha256(observedAssets.get(routesOfSkill.versionedManifest)),
+      `${entry.name}: package manifest digests drifted.`,
+    );
+  }
 
   const skillIndex = JSON.parse(
-    new TextDecoder().decode(observedAssets.get(skillIndexRoute)),
+    decoder.decode(observedAssets.get(skillIndexRoute)),
   );
-  const skillIndexEntry = skillIndex.skills?.[0];
   assert(
     skillIndex.$schema ===
       "https://schemas.agentskills.io/discovery/0.2.0/schema.json" &&
-      skillIndex.skills?.length === 1 &&
-      skillIndexEntry?.name === "vidchopper-cli" &&
-      skillIndexEntry?.type === "archive" &&
-      skillIndexEntry?.url === skillArchiveRoute &&
-      skillIndexEntry?.digest ===
-        `sha256:${skillManifest.skillArchiveSha256}`,
+      JSON.stringify(skillIndex.skills?.map((entry) => entry.name)) ===
+        JSON.stringify(skillNames),
     "Agent skill discovery index drifted.",
   );
-
-  const skillText = new TextDecoder().decode(skillBytes);
-  for (const required of [
-    "name: vidchopper-cli",
-    'vidchopper.skill-contract-version: "1"',
-    "Planned chapters: N",
-    "Existing output: yes",
-    "Immediately before export",
-  ]) {
+  for (const entry of skillIndex.skills) {
     assert(
-      skillText.includes(required),
-      `Published agent skill safety contract drifted: ${required}`,
+      entry.type === "archive" &&
+        entry.url === skillRoutes(entry.name).archive &&
+        entry.digest ===
+          `sha256:${skillManifests.get(entry.name).skillArchiveSha256}`,
+      `Agent skill discovery index drifted for ${entry.name}.`,
+    );
+  }
+
+  // Version 1.2.0 of the CLI skill stays immutable and never learns the
+  // safe-mode flags. Its route digests are checked with every other
+  // immutable asset above.
+  const legacySkillManifest = JSON.parse(
+    decoder.decode(observedAssets.get("/agents/vidchopper-cli/v1.2.0/manifest.json")),
+  );
+  assert(
+    legacySkillManifest.skillContractVersion === 1 &&
+      legacySkillManifest.cliVersion === "1.2.0",
+    "The 1.2.0 agent skill tuple drifted.",
+  );
+  for (const flag of ["--non-destructive", "--output-directory", "--execution-id", "--json"]) {
+    assert(
+      !legacySkillManifest.cliFlags.includes(flag),
+      `The 1.2.0 agent skill must not list ${flag}.`,
     );
   }
 
@@ -1107,13 +1203,9 @@ try {
     "The no-JavaScript fallback must render before the empty React root.",
   );
   for (const fallbackContract of [
-    "https://vidchopper.app/agents/vidchopper-cli/SKILL.md",
-    "dry-run",
-    "exporting",
-    "overwriting",
-    "uploading",
-    "publishing",
-    "deleting",
+    "https://vidchopper.app/agents/vidchopper/SKILL.md",
+    "discover my local VidChopper installation",
+    "connect the appropriate interface",
   ]) {
     assert(
       rootHtml.includes(fallbackContract),

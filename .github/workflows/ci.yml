@@ -51,7 +51,7 @@ jobs:
             docs:
               - '.gitattributes'
               - '.gitignore'
-              - '.agents/skills/vidchopper-cli/**'
+              - '.agents/skills/**'
               - '.github/workflows/**'
               - 'CMakeLists.txt'
               - 'CONTEXT.md'
@@ -77,15 +77,17 @@ jobs:
               - 'tools/verification-common.ps1'
               - 'tools/verify.ps1'
             agent_skill:
-              - '.agents/skills/vidchopper-cli/**'
+              - '.agents/skills/**'
               - '.gitattributes'
               - '.github/workflows/ci.yml'
               - 'docs/routes.json'
               - 'docs/schemas/chapter-config/v1/schema.json'
               - 'examples/chapter-config/v1/chapter-config.json'
               - 'examples/chapter-config/v1/chapter-config.yaml'
+              - 'packaging/agent-skills/**'
               - 'packaging/releases/agent-skills/**'
               - 'src/cli/cli_arguments.cpp'
+              - 'src/mcp/**'
               - 'tests/fixtures/chapterbuilder/tns-2xko-36-chapters.json'
               - 'tools/agent-skill-artifacts.ps1'
 
