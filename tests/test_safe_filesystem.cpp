@@ -1,12 +1,9 @@
 #include "core/path_utils.hpp"
 #include "services/process_runner.hpp"
 #include "services/safe_filesystem.hpp"
+#include "test_links.hpp"
 #include "test_process_support.hpp"
 #include "test_support.hpp"
-
-#ifndef _WIN32
-#include <unistd.h>
-#endif
 
 #include <chrono>
 #include <filesystem>
@@ -103,31 +100,97 @@ auto main(const int argument_count, char** arguments) -> int {
         PublishStatus::TargetExists,
         "an existing directory should be reported");
 
-#ifndef _WIN32
-    // Symbolic links are entries too, even dangling ones, and are not followed.
-    std::filesystem::create_symlink(root / "nowhere", root / "dangling.mp4");
-    write_file(root / "s1.staged", "x");
-    test_support::expect_eq(publish_no_replace(root / "s1.staged", root / "dangling.mp4").status,
-        PublishStatus::TargetExists,
-        "a dangling symbolic link should be reported");
-    test_support::expect_true(
-        !std::filesystem::exists(root / "nowhere"), "a dangling link must not be written through");
-    std::filesystem::create_symlink(root / "b.mp4", root / "alias.mp4");
-    write_file(root / "s2.staged", "x");
-    test_support::expect_eq(publish_no_replace(root / "s2.staged", root / "alias.mp4").status,
-        PublishStatus::TargetExists,
-        "a symbolic link to a file should be reported");
-    test_support::expect_eq(read_file(root / "b.mp4"), std::string {"precious"}, "a link must not be written through");
-#endif
+    // Links are entries too, even dangling ones, and are not followed: a symbolic link on any platform and a
+    // junction on Windows, whether they lead to a file, to a folder or to nothing.
+    auto link_number = 0;
+    for (const test_links::LinkKind& kind : test_links::dangling_links()) {
+        const std::string tag = std::to_string(++link_number);
+        test_links::scenario("a dangling " + kind.name, [&]() -> void {
+            const Path missing = root / ("nowhere" + tag);
+            const Path dangling = root / ("dangling" + tag + ".mp4");
+            kind.create_dangling(missing, dangling);
+            write_file(root / ("s" + tag + ".staged"), "x");
+            test_support::expect_eq(publish_no_replace(root / ("s" + tag + ".staged"), dangling).status,
+                PublishStatus::TargetExists,
+                "a dangling link should be reported");
+            const CreateResult created = create_file_exclusive(dangling, "x");
+            test_support::expect_eq(created.status,
+                CreateStatus::AlreadyExists,
+                "exclusive creation must not follow a link (" + kind.name + ": " + created.detail + ")");
+            test_support::expect_true(!std::filesystem::exists(missing), "no file may appear behind a link");
+            auto detail = std::string {};
+            test_support::expect_eq(entry_state(dangling, detail), EntryState::Present, "a dangling link is an entry");
+        });
+    }
+    test_links::scenario("a symbolic link to a file", [&]() -> void {
+        const test_links::LinkKind kind = test_links::file_symlink_kind();
+        kind.create(root / "b.mp4", root / "alias.mp4");
+        write_file(root / "s2.staged", "x");
+        test_support::expect_eq(publish_no_replace(root / "s2.staged", root / "alias.mp4").status,
+            PublishStatus::TargetExists,
+            "a symbolic link to a file should be reported");
+        test_support::expect_eq(
+            read_file(root / "b.mp4"), std::string {"precious"}, "a link must not be written through");
+    });
+    for (const test_links::LinkKind& kind : test_links::directory_links()) {
+        const std::string tag = std::to_string(++link_number);
+        test_links::scenario("publishing onto a " + kind.name, [&]() -> void {
+            write_file(root / ("real" + tag) / "inside.txt", "inside");
+            kind.create(root / ("real" + tag), root / ("folder-link" + tag));
+            write_file(root / ("s" + tag + ".staged"), "x");
+            test_support::expect_eq(
+                publish_no_replace(root / ("s" + tag + ".staged"), root / ("folder-link" + tag)).status,
+                PublishStatus::TargetExists,
+                "a link to a folder should be reported");
+            test_support::expect_eq(read_file(root / ("real" + tag) / "inside.txt"),
+                std::string {"inside"},
+                "the folder behind the link is unchanged");
+            test_support::expect_eq(test_process_support::list_names(root / ("real" + tag)),
+                std::vector<std::string> {"inside.txt"},
+                "nothing was added behind the link");
+        });
+    }
+
+    // A second name for a file is the file: publishing onto it reports it and changes nothing.
+    test_links::scenario("a hard link", [&]() -> void {
+        test_links::create_hard_link(root / "b.mp4", root / "second-name.mp4");
+        write_file(root / "s3.staged", "x");
+        test_support::expect_eq(publish_no_replace(root / "s3.staged", root / "second-name.mp4").status,
+            PublishStatus::TargetExists,
+            "a hard link should be reported");
+        test_support::expect_eq(read_file(root / "b.mp4"), std::string {"precious"}, "the file is unchanged");
+    });
+
+    // A read-only file is an existing target like any other.
+    {
+        write_file(root / "locked.mp4", "kept");
+        const test_links::ReadOnlyFile marked {root / "locked.mp4"};
+        write_file(root / "locked.staged", "newcomer");
+        test_support::expect_eq(publish_no_replace(root / "locked.staged", root / "locked.mp4").status,
+            PublishStatus::TargetExists,
+            "a read-only file should be reported");
+        test_support::expect_eq(read_file(root / "locked.mp4"), std::string {"kept"}, "a read-only file is unchanged");
+        test_support::expect_true(marked.marked(), "and is still read-only");
+    }
+
+    // A folder that cannot be written to fails the publication: nothing appears and the staged file stays.
+    test_links::scenario("a folder nobody can write to", [&]() -> void {
+        std::filesystem::create_directories(root / "closed");
+        write_file(root / "closed.staged", "newcomer");
+        const test_links::UnwritableFolder closed {root / "closed"};
+        test_support::expect_eq(publish_no_replace(root / "closed.staged", root / "closed" / "a.mp4").status,
+            PublishStatus::Failed,
+            "publishing into an unwritable folder should fail");
+        test_support::expect_true(!std::filesystem::exists(root / "closed" / "a.mp4"), "nothing is published");
+        test_support::expect_eq(
+            read_file(root / "closed.staged"), std::string {"newcomer"}, "the staged file stays where it was");
+    });
 
     // Entry state sees every kind of entry.
     auto detail = std::string {};
     test_support::expect_eq(entry_state(root / "missing", detail), EntryState::Absent, "missing entry");
     test_support::expect_eq(entry_state(root / "b.mp4", detail), EntryState::Present, "file entry");
     test_support::expect_eq(entry_state(root / "d.mp4", detail), EntryState::Present, "directory entry");
-#ifndef _WIN32
-    test_support::expect_eq(entry_state(root / "dangling.mp4", detail), EntryState::Present, "dangling link entry");
-#endif
 
     // Exclusive creation never truncates.
     const CreateResult created = create_file_exclusive(root / "m.json", "first");
@@ -135,12 +198,6 @@ auto main(const int argument_count, char** arguments) -> int {
     const CreateResult again = create_file_exclusive(root / "m.json", "second");
     test_support::expect_eq(again.status, CreateStatus::AlreadyExists, "an existing file should be refused");
     test_support::expect_eq(read_file(root / "m.json"), std::string {"first"}, "exclusive creation must not truncate");
-#ifndef _WIN32
-    test_support::expect_eq(create_file_exclusive(root / "dangling.mp4", "x").status,
-        CreateStatus::AlreadyExists,
-        "exclusive creation must not follow a symbolic link");
-    test_support::expect_true(!std::filesystem::exists(root / "nowhere"), "no file may appear behind a link");
-#endif
 
     // Owned removal: only the entry that was created, never a replacement.
     test_support::expect_true(remove_owned_file(root / "m.json", created.identity).empty(), "owned file removal");
@@ -204,5 +261,5 @@ auto main(const int argument_count, char** arguments) -> int {
         read_file(root / "owned-by-user.mp4"), std::string {"user data"}, "an existing target must be byte-identical");
 
     std::filesystem::remove_all(root);
-    return 0;
+    return test_links::exit_code();
 }

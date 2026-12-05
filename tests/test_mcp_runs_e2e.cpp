@@ -1,10 +1,12 @@
 // End to end for asynchronous exports: starts the real VidChopperMCP executable and the real ffmpeg, follows an
 // export with get_export_status, and proves that no ffmpeg process outlives the server however it ends: end of
-// input, a forced stop (SIGKILL, or TerminateProcess on Windows), SIGTERM on POSIX, and cancel_export. The processes
+// input, a forced stop (SIGKILL, or TerminateProcess on Windows), a termination request (SIGTERM on POSIX, Ctrl+Break
+// on Windows), and cancel_export. The processes
 // are found by a marker unique to each test's output folder.
 #include "mcp_test_support.hpp"
 #include "packaged_executables.hpp"
 #include "services/process_runner.hpp"
+#include "test_process_support.hpp"
 
 #include <array>
 #include <chrono>
@@ -155,6 +157,39 @@ public:
         TerminateProcess(process_, 137);
     }
 
+    // The termination request of a console program: Ctrl+Break, sent to the server's own process group (it was
+    // started in one) so nothing else in the test run receives it. A process can only send a console event from
+    // inside the target's console, so a short-lived copy of this test program with no console of its own attaches to
+    // the server's console and sends it; see send_ctrl_break_from_helper.
+    auto request_termination() const -> void {
+        const Path self = test_process_support::executable_path();
+        auto command_line = quote_argument(self.wstring()) + L" --send-ctrl-break " + std::to_wstring(process_id_);
+        auto startup = STARTUPINFOW {};
+        startup.cb = sizeof(startup);
+        auto information = PROCESS_INFORMATION {};
+        test_support::expect_true(CreateProcessW(self.c_str(),
+                                      command_line.data(),
+                                      nullptr,
+                                      nullptr,
+                                      FALSE,
+                                      DETACHED_PROCESS,
+                                      nullptr,
+                                      nullptr,
+                                      &startup,
+                                      &information)
+                != FALSE,
+            "the Ctrl+Break sender starts");
+        CloseHandle(information.hThread);
+        WaitForSingleObject(information.hProcess, 20'000);
+        auto code = DWORD {1};
+        GetExitCodeProcess(information.hProcess, &code);
+        CloseHandle(information.hProcess);
+        test_support::expect_eq(code, DWORD {0}, "the Ctrl+Break was sent");
+    }
+
+    // What the server's handler for a console event ends the process with.
+    static constexpr auto terminated_exit_code = 1;
+
     static constexpr auto killed_exit_code = 137;
 #else
     auto close_input() -> void {
@@ -186,6 +221,14 @@ public:
         signal(SIGKILL);
     }
 
+    // The termination request of a POSIX program.
+    auto request_termination() const -> void {
+        signal(SIGTERM);
+    }
+
+    // What a process ended by that signal reports.
+    static constexpr auto terminated_exit_code = 128 + SIGTERM;
+
     static constexpr auto killed_exit_code = 128 + SIGKILL;
 #endif
 
@@ -196,6 +239,7 @@ private:
 
 #ifdef _WIN32
     HANDLE process_ {nullptr};
+    DWORD process_id_ {0};
     HANDLE input_ {nullptr};
     HANDLE output_ {nullptr};
 
@@ -261,7 +305,7 @@ private:
             nullptr,
             nullptr,
             TRUE,
-            CREATE_NO_WINDOW,
+            CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
             nullptr,
             nullptr,
             &startup,
@@ -272,6 +316,7 @@ private:
         test_support::expect_true(created != FALSE, "the server starts");
         CloseHandle(information.hThread);
         process_ = information.hProcess;
+        process_id_ = information.dwProcessId;
     }
 
     auto stop_if_running() -> void {
@@ -641,20 +686,20 @@ auto test_end_of_input_reaps_ffmpeg(const Path& slow) -> void {
     expect_no_staging(session.output);
 }
 
-#ifndef _WIN32
-// Windows has no SIGTERM for a server without a console; its two ways to end are end of input and a forced stop.
-auto test_sigterm_reaps_ffmpeg(const Path& slow) -> void {
+// A termination request (SIGTERM, or Ctrl+Break on Windows) cancels the exports, stops and reaps ffmpeg, removes the
+// staging files and ends the server.
+auto test_termination_request_reaps_ffmpeg(const Path& slow) -> void {
     Session session;
     McpProcess server {session.server_arguments(), session.root.path() / "server.log"};
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
-    server.signal(SIGTERM);
+    server.request_termination();
     const std::optional<int> exit_code = server.wait_exit(seconds {20});
-    test_support::expect_true(exit_code.has_value() && *exit_code == 128 + SIGTERM, "SIGTERM ends the server");
+    test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
+        "a termination request ends the server");
     test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
     expect_no_staging(session.output);
 }
-#endif
 
 auto test_a_forced_stop_does_not_orphan_ffmpeg(const Path& slow) -> void {
     Session session;
@@ -713,7 +758,28 @@ auto test_the_concurrency_option() -> void {
 
 } // namespace
 
-auto main() -> int {
+#ifdef _WIN32
+// Runs in a short-lived copy of this program with no console: joins the console of the server with the given process
+// id and sends Ctrl+Break to that process's group.
+auto send_ctrl_break_from_helper(const DWORD server_id) -> int {
+    if (AttachConsole(server_id) == FALSE) {
+        return 2;
+    }
+    const BOOL sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, server_id);
+    FreeConsole();
+    return sent != FALSE ? 0 : 3;
+}
+#endif
+
+auto main(const int argument_count, char** arguments) -> int {
+#ifdef _WIN32
+    if (argument_count == 3 && std::string {arguments[1]} == "--send-ctrl-break") {
+        return send_ctrl_break_from_helper(static_cast<DWORD>(std::stoul(arguments[2])));
+    }
+#else
+    static_cast<void>(argument_count);
+    static_cast<void>(arguments);
+#endif
     const TempDir media {"runs e2e media"};
     const Path short_video = media.path() / "short_video.mp4";
     const Path slow = media.path() / "slow.mp4";
@@ -723,9 +789,7 @@ auto main() -> int {
     test_an_export_is_followed_to_its_result(short_video);
     test_cancel_export_stops_ffmpeg(slow);
     test_end_of_input_reaps_ffmpeg(slow);
-#ifndef _WIN32
-    test_sigterm_reaps_ffmpeg(slow);
-#endif
+    test_termination_request_reaps_ffmpeg(slow);
     test_a_forced_stop_does_not_orphan_ffmpeg(slow);
     test_a_second_server_cannot_clobber_the_first(short_video);
     test_the_concurrency_option();

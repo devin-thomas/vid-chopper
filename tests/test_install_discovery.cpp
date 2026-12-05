@@ -1,6 +1,7 @@
 #include "acquisition/install_discovery.hpp"
 #include "acquisition/sha256.hpp"
 #include "acquisition_test_support.hpp"
+#include "test_links.hpp"
 
 #include <filesystem>
 #include <string>
@@ -150,23 +151,62 @@ auto finds_standalone_installs() -> void {
 }
 
 auto follows_aliases() -> void {
-#ifndef _WIN32
-    const World world;
-    const Path app = world.home / "Applications" / "VidChopper.app";
-    make_bundle(app, true);
-    std::filesystem::create_directories(world.bin());
-    std::filesystem::create_symlink(app / "Contents" / "MacOS" / "VidChopperMCP", world.bin() / "vidchopper-mcp");
-    auto environment = world.discovery_environment();
-    // Only the PATH leads to the install here.
-    environment.home = std::nullopt;
-    const DiscoveryReport report = discover_installation(environment);
-    test_support::expect_true(report.selected.has_value(), "found through a PATH alias");
-    const InstallCandidate& found = report.candidates[*report.selected];
-    test_support::expect_eq(found.source, std::string {"path"}, "found by PATH");
-    test_support::expect_true(found.has_manifest && found.integrity == IntegrityState::Verified,
-        "the alias leads to the bundle and its manifest");
-    test_support::expect_eq(found.root, std::filesystem::canonical(app), "the install root is the bundle");
-#endif
+    test_links::scenario("a PATH alias that is a symbolic link", []() -> void {
+        const World world;
+        const Path app = world.home / "Applications" / "VidChopper.app";
+        make_bundle(app, true);
+        std::filesystem::create_directories(world.bin());
+        test_links::file_symlink_kind().create(
+            app / "Contents" / "MacOS" / "VidChopperMCP", world.bin() / "vidchopper-mcp");
+        auto environment = world.discovery_environment();
+        // Only the PATH leads to the install here.
+        environment.home = std::nullopt;
+        const DiscoveryReport report = discover_installation(environment);
+        test_support::expect_true(report.selected.has_value(), "found through a PATH alias");
+        const InstallCandidate& found = report.candidates[*report.selected];
+        test_support::expect_eq(found.source, std::string {"path"}, "found by PATH");
+        test_support::expect_true(found.has_manifest && found.integrity == IntegrityState::Verified,
+            "the alias leads to the bundle and its manifest");
+        test_support::expect_eq(found.root, std::filesystem::canonical(app), "the install root is the bundle");
+    });
+
+    // A PATH folder that is itself a link to the install folder (a symbolic link, and on Windows a junction).
+    auto folder_number = 0;
+    for (const test_links::LinkKind& kind : test_links::directory_links()) {
+        test_links::scenario("a PATH folder that is a " + kind.name, [&]() -> void {
+            const World world;
+            const Path app = world.home / "Applications" / "VidChopper.app";
+            make_bundle(app, true);
+            const Path alias = world.dir.path() / ("tools" + std::to_string(++folder_number));
+            kind.create(app / "Contents" / "MacOS", alias);
+            auto environment = world.discovery_environment();
+            environment.home = std::nullopt;
+            environment.path_directories = {alias};
+            const DiscoveryReport report = discover_installation(environment);
+            test_support::expect_true(report.selected.has_value(), "found through a PATH folder link");
+            const InstallCandidate& found = report.candidates[*report.selected];
+            test_support::expect_true(found.has_manifest && found.integrity == IntegrityState::Verified,
+                "the link leads to the bundle and its manifest");
+            test_support::expect_eq(found.root, std::filesystem::canonical(app), "the install root is the bundle");
+        });
+    }
+}
+
+// The bounded search of the download folders does not follow a link to a folder: a symbolic link, and on Windows a
+// junction. The same package standing in the folder itself is found.
+auto the_search_does_not_follow_links() -> void {
+    auto link_number = 0;
+    for (const test_links::LinkKind& kind : test_links::directory_links()) {
+        test_links::scenario("a " + kind.name + " in Downloads", [&]() -> void {
+            const World world;
+            const Path elsewhere = world.dir.path() / ("elsewhere" + std::to_string(++link_number));
+            make_package(elsewhere / "VidChopper", elsewhere / "VidChopper" / "vidchopper-install.json", true);
+            std::filesystem::create_directories(world.home / "Downloads");
+            kind.create(elsewhere, world.home / "Downloads" / "linked");
+            test_support::expect_true(!discover_installation(world.discovery_environment()).selected.has_value(),
+                "a package behind a link is not found by the search");
+        });
+    }
 }
 
 auto searches_known_places_only_when_needed() -> void {
@@ -246,8 +286,9 @@ auto main() -> int {
     detects_tampering_and_skew();
     finds_standalone_installs();
     follows_aliases();
+    the_search_does_not_follow_links();
     searches_known_places_only_when_needed();
     reports_a_cli_only_install();
     names();
-    return 0;
+    return test_links::exit_code();
 }

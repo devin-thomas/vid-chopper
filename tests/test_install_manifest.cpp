@@ -1,6 +1,7 @@
 #include "acquisition/install_manifest.hpp"
 #include "acquisition/sha256.hpp"
 #include "acquisition_test_support.hpp"
+#include "test_links.hpp"
 
 #include <filesystem>
 #include <string>
@@ -100,18 +101,42 @@ auto verification() -> void {
     test_support::expect_true(
         !verify_install_manifest(missing.directory.path() / "m.json", missing.manifest()).ok, "a missing file fails");
 
-#ifndef _WIN32
     // A link inside the package that leads outside it is not inside the package.
-    const Package linked;
-    const Path outside = linked.directory.path().parent_path() / "outside-target";
-    write_file(outside, "mcp bytes");
-    std::filesystem::remove(linked.mcp);
-    std::filesystem::create_symlink(outside, linked.mcp);
-    const ManifestVerification escaped = verify_install_manifest(linked.directory.path() / "m.json", linked.manifest());
-    test_support::expect_true(
-        !escaped.ok && acq_test::contains(escaped.problems.front(), "outside"), "a link out of the package is refused");
-    std::filesystem::remove(outside);
-#endif
+    test_links::scenario("a symbolic link to a file outside the package", []() -> void {
+        const Package linked;
+        const Path outside = linked.directory.path().parent_path() / "outside-target";
+        write_file(outside, "mcp bytes");
+        std::filesystem::remove(linked.mcp);
+        test_links::file_symlink_kind().create(outside, linked.mcp);
+        const ManifestVerification escaped =
+            verify_install_manifest(linked.directory.path() / "m.json", linked.manifest());
+        test_support::expect_true(!escaped.ok && acq_test::contains(escaped.problems.front(), "outside"),
+            "a link out of the package is refused");
+        std::filesystem::remove(outside);
+    });
+
+    // The same when a whole folder of the package is a link (a symbolic link, and on Windows a junction): the
+    // programs and a skill folder are reached through it.
+    auto folder_number = 0;
+    for (const test_links::LinkKind& kind : test_links::directory_links()) {
+        test_links::scenario("a folder that is a " + kind.name + " to somewhere outside the package", [&]() -> void {
+            const Package linked;
+            const Path outside =
+                linked.directory.path().parent_path() / ("outside-folder" + std::to_string(++folder_number));
+            std::filesystem::create_directories(outside / "vidchopper");
+            std::filesystem::rename(linked.directory.path() / "bin", outside / "bin");
+            std::filesystem::remove_all(linked.directory.path() / "skills" / "vidchopper");
+            kind.create(outside / "bin", linked.directory.path() / "bin");
+            kind.create(outside / "vidchopper", linked.directory.path() / "skills" / "vidchopper");
+            const ManifestVerification escaped =
+                verify_install_manifest(linked.directory.path() / "m.json", linked.manifest());
+            test_support::expect_true(!escaped.ok, "components reached through a folder link out are refused");
+            test_support::expect_true(
+                acq_test::contains(escaped.problems.front(), "outside"), "and the problem says why");
+            test_support::expect_true(!escaped.cli.has_value() && !escaped.mcp.has_value(), "none is accepted");
+            std::filesystem::remove_all(outside);
+        });
+    }
 
     const Package skill;
     auto manifest = skill.manifest();
@@ -158,5 +183,5 @@ auto main() -> int {
     round_trip_and_parse();
     verification();
     building();
-    return 0;
+    return test_links::exit_code();
 }

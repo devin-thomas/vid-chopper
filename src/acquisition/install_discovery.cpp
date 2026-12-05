@@ -297,7 +297,9 @@ auto search_below(const DiscoveryEnvironment& environment,
                 break;
             }
             auto status_error = std::error_code {};
-            if (!entry->is_directory(status_error) || entry->is_symlink(status_error)) {
+            // A link to a folder (a symbolic link, and on Windows a junction) is not followed.
+            if (!entry->is_directory(status_error)
+                || entry->symlink_status(status_error).type() != std::filesystem::file_type::directory) {
                 continue;
             }
             if (is_bundle(entry->path())) {
