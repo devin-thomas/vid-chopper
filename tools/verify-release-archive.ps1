@@ -98,9 +98,13 @@ foreach ($skillName in $skillNames) {
     $skillManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $skillManifests[$skillName] = $skillManifest
     if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 2 -or
-        $skillManifest.productVersion -ne $skillVersion -or $skillManifest.chapterFileSchemaVersion -ne 1 -or
-        $skillManifest.exportManifestSchemaVersion -ne 1) {
+        $skillManifest.productVersion -ne $skillVersion) {
         throw "The $skillName skill compatibility tuple does not match skill version $skillVersion."
+    }
+    # The two skills that work with ChapterFiles and manifests state the schema versions they were written for.
+    if ($skillName -ne "vidchopper" -and
+        ($skillManifest.chapterFileSchemaVersion -ne 1 -or $skillManifest.exportManifestSchemaVersion -ne 1)) {
+        throw "The $skillName skill names other ChapterFile or manifest schema versions than 1."
     }
     $skillFolder = Join-Path $packagedSkillsRoot $skillName
     $expectedSkillFiles = @($skillManifest.files.path | Sort-Object)
@@ -257,6 +261,91 @@ foreach ($segment in $manifest.segments) {
     }
 }
 
+# Safe mode on the packaged CLI: a real export that creates files, then the same request again, which must collide
+# (exit code 1) and leave every file as it was.
+$safeOutput = Join-Path $mediaRoot "safe-clips"
+$safeArguments = @($sourceVideo, $smallJson, "--non-destructive", "--json", "--output-directory", $safeOutput,
+    "--execution-id", "archive-smoke", "--preset", "ultrafast", "--crf", "51")
+$safeText = (& $cli @safeArguments 2>&1) -join "`n"
+$safeResult = $safeText | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or -not $safeResult.ok) {
+    throw "The packaged CLI safe-mode export failed: $safeText"
+}
+$safeClips = @(Get-ChildItem -LiteralPath $safeOutput -Filter "*.mp4" -File)
+if ($safeClips.Count -ne 3) {
+    throw "Expected 3 safe-mode clips, found $($safeClips.Count)."
+}
+$safeBefore = (Get-ChildItem -LiteralPath $safeOutput -File | Sort-Object Name |
+        ForEach-Object { "$($_.Name) $((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash)" }) -join "`n"
+$null = & $cli @safeArguments 2>&1
+$safeRerunExit = $LASTEXITCODE
+$safeAfter = (Get-ChildItem -LiteralPath $safeOutput -File | Sort-Object Name |
+        ForEach-Object { "$($_.Name) $((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash)" }) -join "`n"
+if ($safeRerunExit -ne 1 -or $safeBefore -ne $safeAfter) {
+    throw "A repeated safe-mode run must exit 1 and change nothing (exit code $safeRerunExit)."
+}
+
+# Register and unregister in a throwaway Claude Desktop configuration, with the real packaged server: the handshake
+# is real, and the throwaway profile keeps the user's own configuration out of it.
+# The package's own program, so discovery finds the server beside it; the isolated copy above holds no server.
+$packageCli = Join-Path $packageRoot "VidChopperCLI.exe"
+$throwawayHome = Join-Path $workspace "agent-home"
+$desktopFolder = Join-Path $throwawayHome "AppData\Roaming\Claude"
+New-Item -ItemType Directory -Force -Path $desktopFolder, (Join-Path $throwawayHome "AppData\Local") | Out-Null
+$desktopConfig = Join-Path $desktopFolder "claude_desktop_config.json"
+Set-Content -LiteralPath $desktopConfig -Value "{`n  `"globalShortcut`": `"Ctrl+Space`"`n}`n" -Encoding utf8
+$savedEnvironment = @{}
+foreach ($name in @("USERPROFILE", "APPDATA", "LOCALAPPDATA")) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
+$env:USERPROFILE = $throwawayHome
+$env:APPDATA = Join-Path $throwawayHome "AppData\Roaming"
+$env:LOCALAPPDATA = Join-Path $throwawayHome "AppData\Local"
+try {
+    $dryRun = ((& $packageCli agent register --client claude-desktop --dry-run) -join "`n") | ConvertFrom-Json
+    if ($dryRun.data.outcome -ne "would_register") { throw "agent register --dry-run did not preview the entry." }
+    $registered = ((& $packageCli agent register --client claude-desktop) -join "`n") | ConvertFrom-Json
+    if ($registered.data.outcome -ne "registered" -or -not $registered.data.verification.ok -or
+        $registered.data.verification.server -ne "vidchopper-mcp") {
+        throw "agent register did not register the verified packaged server."
+    }
+    $written = Get-Content -Raw -LiteralPath $desktopConfig | ConvertFrom-Json
+    if ($null -eq $written.mcpServers.vidchopper.command -or $written.globalShortcut -ne "Ctrl+Space") {
+        throw "The throwaway Claude Desktop configuration is not as registration should leave it."
+    }
+    $removed = ((& $packageCli agent unregister --client claude-desktop) -join "`n") | ConvertFrom-Json
+    $afterRemoval = Get-Content -Raw -LiteralPath $desktopConfig | ConvertFrom-Json
+    if ($removed.data.outcome -ne "removed" -or (@($afterRemoval.mcpServers.PSObject.Properties | ForEach-Object { $_.Name }) -contains "vidchopper") -or
+        $afterRemoval.globalShortcut -ne "Ctrl+Space") {
+        throw "agent unregister did not remove only the vidchopper entry."
+    }
+}
+finally {
+    foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name]) }
+}
+
+# The end-to-end tests against these exact packaged programs: the MCP protocol, the asynchronous runs with their
+# process containment, and the agent commands.
+$e2eTests = @()
+if (-not [string]::IsNullOrWhiteSpace($E2eTestDirectory)) {
+    $env:VIDCHOPPER_PACKAGED_MCP = $mcp
+    $env:VIDCHOPPER_PACKAGED_CLI = Join-Path $packageRoot "VidChopperCLI.exe"
+    try {
+        foreach ($testName in @("vidchopper_test_mcp_e2e", "vidchopper_test_mcp_runs_e2e", "vidchopper_test_agent_e2e")) {
+            $testExecutable = Join-Path $E2eTestDirectory "$testName.exe"
+            if (-not (Test-Path -LiteralPath $testExecutable -PathType Leaf)) {
+                throw "End-to-end test executable was not found: $testExecutable"
+            }
+            & $testExecutable
+            if ($LASTEXITCODE -ne 0) {
+                throw "$testName failed against the packaged programs (exit code $LASTEXITCODE)."
+            }
+            $e2eTests += $testName
+        }
+    }
+    finally {
+        Remove-Item Env:\VIDCHOPPER_PACKAGED_MCP, Env:\VIDCHOPPER_PACKAGED_CLI -ErrorAction SilentlyContinue
+    }
+}
+
 $readyPath = Join-Path $workspace "gui-ready.txt"
 $gui = Join-Path $packageRoot "VidChopper.exe"
 $guiProcess = Start-Process -FilePath $gui -ArgumentList @(
@@ -295,15 +384,6 @@ if ([string]::IsNullOrWhiteSpace($EvidencePath)) {
 $EvidencePath = [IO.Path]::GetFullPath($EvidencePath)
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $EvidencePath) | Out-Null
 $archiveInfo = Get-Item -LiteralPath $archive
-$inventoryText = (($skillManifest.files | ForEach-Object { "$($_.path) $($_.sha256)" }) -join "`n") + "`n"
-$inventoryBytes = [Text.Encoding]::UTF8.GetBytes($inventoryText)
-$inventoryHasher = [Security.Cryptography.SHA256]::Create()
-try {
-    $inventorySha256 = [Convert]::ToHexString($inventoryHasher.ComputeHash($inventoryBytes)).ToLowerInvariant()
-}
-finally {
-    $inventoryHasher.Dispose()
-}
 $evidence = [ordered]@{
     schemaVersion = 1
     version = $Version
@@ -311,13 +391,18 @@ $evidence = [ordered]@{
     archiveBytes = $archiveInfo.Length
     archiveSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
     cliVersion = $versionOutput
-    agentSkillBundled = $true
-    agentSkillSourceCommit = $skillManifest.sourceCommit
-    agentSkillContractVersion = $skillManifest.skillContractVersion
-    agentSkillSha256 = $skillManifest.skillSha256
-    agentSkillArchiveSha256 = $skillManifest.skillArchiveSha256
-    agentSkillManifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedSkillManifestPath).Hash.ToLowerInvariant()
-    agentSkillInventorySha256 = $inventorySha256
+    mcpVersion = $mcpVersionOutput
+    mcpToolContractVersion = $described.tool_contract_version
+    mcpTools = $describedTools.Count
+    agentSkillsBundled = $skillRecords
+    agentSkillsPackageManifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedPackageManifestPath).Hash.ToLowerInvariant()
+    agentSkillsSourceCommit = $skillPackage.sourceCommit
+    installManifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $packageRoot "vidchopper-install.json")).Hash.ToLowerInvariant()
+    installManifestVerifiedByDiscovery = $true
+    safeModeExportClips = $safeClips.Count
+    safeModeRepeatCollided = $true
+    agentRegisterUnregister = $true
+    e2eTestsAgainstPackage = $e2eTests
     bundledExamplesPlanned = 2
     chapterBuilderPlanned = 16
     chapterBuilderExported = 16
