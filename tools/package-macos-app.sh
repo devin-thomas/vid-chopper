@@ -113,7 +113,13 @@ ditto "$APP_INPUT" "$PACKAGE_APP"
 
 if command -v macdeployqt >/dev/null 2>&1 \
     && [[ ! -d "$PACKAGE_APP/Contents/Frameworks/QtCore.framework" ]]; then
-    macdeployqt "$PACKAGE_APP" -always-overwrite -no-codesign
+    # Homebrew's macdeployqt signs unless told not to; the one from the Qt installers never signs on its own and does
+    # not know the flag. The bundle is signed once, below, with --sign.
+    deploy_flags=(-always-overwrite)
+    if macdeployqt 2>&1 | grep -q -- '-no-codesign'; then
+        deploy_flags+=(-no-codesign)
+    fi
+    macdeployqt "$PACKAGE_APP" "${deploy_flags[@]}"
 fi
 
 # Some Qt distributions expose optional plugins even when the framework that
