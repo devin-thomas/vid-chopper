@@ -41,14 +41,17 @@ auto nothing_is_installed() -> void {
     const SetupView view = describe_setup(status_for(world), {});
     test_support::expect_true(
         view.server.state == ServerState::NotFound && view.server.status == "Not found", "the server is missing");
-    test_support::expect_true(contains(view.server.detail, "No VidChopper install was found"),
-        "and the discovery's own next step is shown: " + view.server.detail);
+    test_support::expect_true(
+        contains(view.server.detail, "Install VidChopper from https://github.com/devin-thomas/vid-chopper/releases")
+            && contains(view.server.detail, "choose Refresh") && !contains(view.server.detail, "--search"),
+        "and the screen says what to install and what to press: " + view.server.detail);
     test_support::expect_eq(view.clients.size(), size_t {3}, "all three clients get a row");
     for (const ClientView& row : view.clients) {
         test_support::expect_true(
             row.state == SetupClientState::ClientMissing && row.status == "Not installed", "no client is installed");
         test_support::expect_true(row.action == SetupAction::None && !row.action_enabled, "so nothing can be applied");
-        test_support::expect_true(contains(row.detail, "was not found on this computer"), "and the row says so");
+        test_support::expect_true(contains(row.detail, "Install ") && contains(row.detail, "from https://"),
+            "and the row says where to get the client: " + row.detail);
     }
     never_says_connected(view);
 }
@@ -74,8 +77,8 @@ auto ready_to_register() -> void {
     const SetupView view = describe_setup(status_for(world), {});
     test_support::expect_true(view.server.state == ServerState::Found && view.server.path == path_to_utf8(mcp),
         "the server is found at its path");
-    test_support::expect_true(
-        contains(view.server.integrity, "No vidchopper-install.json"), "with its integrity basis");
+    test_support::expect_true(view.server.status.empty() && view.server.detail.empty() && view.server.integrity.empty(),
+        "a usable install with no record says nothing more than its path and version");
     test_support::expect_eq(view.server.media_status, std::string {"Found"}, "FFmpeg is reported separately");
 
     const ClientView& desktop = row_for(view, ClientKind::ClaudeDesktop);
@@ -111,6 +114,7 @@ auto registered_and_restart_needed() -> void {
     const ClientView& plain = row_for(plain_view, ClientKind::ClaudeDesktop);
     test_support::expect_true(plain.state == SetupClientState::Registered && plain.status == "Registered",
         "an entry that was already there is Registered");
+    test_support::expect_true(!contains(plain.detail, "Preview change"), "the row does not explain the buttons");
     test_support::expect_true(contains(plain.detail, "up to Claude Desktop"),
         "and the row says that the client decides whether it loaded it");
     test_support::expect_true(
@@ -124,6 +128,16 @@ auto registered_and_restart_needed() -> void {
             && restart.status == "Registered, restart needed" && contains(restart.detail, "Quit Claude Desktop"),
         "registering in this session means a restart is needed, with the client's own instruction");
     never_says_connected(noted);
+
+    // After a removal the entry is gone, and the client still has to be restarted to notice.
+    World bare;
+    static_cast<void>(bare.install_bundle());
+    bare.add_claude_desktop();
+    write_file(bare.desktop_json(), "{}\n");
+    const SetupView removed = describe_setup(status_for(bare), notes);
+    const ClientView& gone = row_for(removed, ClientKind::ClaudeDesktop);
+    test_support::expect_true(gone.state == SetupClientState::RestartNeeded && contains(gone.detail, "Quit Claude Desktop"),
+        "a removed entry also needs a restart: " + gone.status);
 }
 
 auto conflicts() -> void {
@@ -139,8 +153,8 @@ auto conflicts() -> void {
         other_install.state == SetupClientState::ConflictOtherInstall && other_install.action == SetupAction::Remove,
         "another VidChopper install can be removed");
     test_support::expect_true(
-        contains(other_install.detail, "/old/VidChopperMCP") && contains(other_install.detail, "left as it is"),
-        "and the row names it");
+        contains(other_install.detail, "/old/VidChopperMCP") && contains(other_install.detail, "Remove the entry"),
+        "and the row names it and says what to do");
 
     const ClientView& other_server = row_for(view, ClientKind::Codex);
     test_support::expect_true(
@@ -173,7 +187,7 @@ auto server_check_results() -> void {
     auto passed = SetupNotes {};
     passed.server_check = check_installed_server(status, world.client_environment());
     const ServerView good = describe_setup(status, passed).server;
-    test_support::expect_true(good.state == ServerState::CheckPassed && good.status == "Found, server check passed"
+    test_support::expect_true(good.state == ServerState::CheckPassed && good.status == "Server check passed"
             && contains(good.detail, "identified itself as vidchopper-mcp"),
         "a server that answered passes: " + good.detail);
 
@@ -183,11 +197,12 @@ auto server_check_results() -> void {
     failed.clients[ClientKind::ClaudeDesktop] = ClientNote {.server_check_failed = true, .failure_message = "boom"};
     const SetupView view = describe_setup(status, failed);
     test_support::expect_true(
-        view.server.state == ServerState::CheckFailed && contains(view.server.detail, "did not pass the check"),
+        view.server.state == ServerState::CheckFailed && view.server.status == "Server check failed"
+            && !contains(view.server.detail, "did not pass the check"),
         "a server that did not answer is reported as failed");
     const ClientView& desktop = row_for(view, ClientKind::ClaudeDesktop);
     test_support::expect_true(desktop.state == SetupClientState::ServerCheckFailed
-            && contains(desktop.detail, "Nothing was registered") && desktop.action_enabled,
+            && desktop.detail == "Nothing was registered." && desktop.action_enabled,
         "a failed registration attempt says nothing was registered and can be retried");
 }
 
@@ -209,10 +224,9 @@ auto results_in_words() -> void {
         world.client_environment(), make_registration_request(status, ClientKind::ClaudeDesktop, false));
     const ResultView registered = describe_registration(done, ClientKind::ClaudeDesktop);
     test_support::expect_true(registered.ok && registered.changed && registered.restart_needed
-            && registered.headline == "Registered with Claude Desktop." && contains(registered.detail, "Quit Claude"),
-        "registering says what happened and what to do next");
-    test_support::expect_true(
-        contains(registered.detail, "A copy of the previous file is at"), "and where the copy is");
+            && registered.headline == "Registered with Claude Desktop." && registered.detail.empty(),
+        "registering says what happened; the restart steps belong to the client's status");
+    test_support::expect_true(!registered.backup_path.empty(), "and where the copy is");
 
     const RegistrationResult again = register_client(
         world.client_environment(), make_registration_request(status_for(world), ClientKind::ClaudeDesktop, false));
@@ -234,6 +248,9 @@ auto results_in_words() -> void {
     const ResultView failed = describe_registration(broken, ClientKind::ClaudeDesktop);
     test_support::expect_true(!failed.ok && failed.server_check_failed && !failed.changed,
         "a server that fails its check is not registered and is distinguishable");
+    test_support::expect_true(!contains(failed.detail, "--describe") && !contains(failed.detail, "`")
+            && contains(failed.detail, "Reinstall VidChopper"),
+        "the failure says what to do without command lines: " + failed.detail);
 }
 
 auto manual_text_for_each_client() -> void {

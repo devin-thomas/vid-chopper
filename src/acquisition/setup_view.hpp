@@ -108,6 +108,8 @@ struct ResultView {
     bool server_check_failed {false};
     std::string headline;
     std::string detail;
+    // Where the copy of the previous configuration file was written, when one was.
+    std::string backup_path;
     // The exact command or diff, or nothing.
     std::string preview;
 };

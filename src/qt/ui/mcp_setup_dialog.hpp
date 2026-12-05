@@ -11,6 +11,8 @@ class QTableWidget;
 
 namespace vidchopper {
 
+class FactRows;
+
 // The optional, human-facing way to connect VidChopper's MCP server to Claude Code, Claude Desktop and Codex. It
 // shows what McpSetupController reports and asks it to act; the detection, the previews and the registration are
 // the code the headless `agent` command runs. Nothing is changed until the user has previewed a change and then
@@ -43,6 +45,7 @@ private:
     auto update_buttons() -> void;
     auto show_selected_client() -> void;
     auto show_report() -> void;
+    auto clear_result() -> void;
     auto set_status(const QString& text) -> void;
 
     McpSetupController* controller_ {nullptr};
@@ -50,11 +53,17 @@ private:
     bool has_result_ {false};
 
     QLabel* server_status_ {nullptr};
+    FactRows* server_facts_ {nullptr};
     QLabel* server_detail_ {nullptr};
     QLabel* media_detail_ {nullptr};
     QTableWidget* clients_table_ {nullptr};
     QLabel* client_detail_ {nullptr};
+    FactRows* client_facts_ {nullptr};
+    // The result of the last preview or change; hidden until there is one.
+    QWidget* change_section_ {nullptr};
+    QWidget* filler_ {nullptr};
     QLabel* result_headline_ {nullptr};
+    FactRows* result_facts_ {nullptr};
     QPlainTextEdit* preview_text_ {nullptr};
     QLabel* status_line_ {nullptr};
     QPushButton* refresh_button_ {nullptr};

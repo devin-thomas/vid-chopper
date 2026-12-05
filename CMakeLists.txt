@@ -426,6 +426,7 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/main_window.hpp
         src/qt/ui/mcp_setup_dialog.cpp
         src/qt/ui/mcp_setup_dialog.hpp
+        src/qt/ui/fact_rows.hpp
         src/qt/ui/presentation_controller.cpp
         src/qt/ui/presentation_controller.hpp
         src/qt/ui/zoom_policy.cpp
@@ -623,6 +624,7 @@ if(VIDCHOPPER_BUILD_GUI)
             src/qt/services/mcp_setup_controller.hpp
             src/qt/ui/mcp_setup_dialog.cpp
             src/qt/ui/mcp_setup_dialog.hpp
+            src/qt/ui/fact_rows.hpp
         )
         target_include_directories(vidchopper_test_mcp_setup_dialog PRIVATE
             "${PROJECT_SOURCE_DIR}/src"

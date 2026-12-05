@@ -1,5 +1,6 @@
 #include "mcp_setup_test_support.hpp"
 #include "qt/dark_palette.hpp"
+#include "qt/ui/fact_rows.hpp"
 #include "qt/ui/mcp_setup_dialog.hpp"
 
 #include <QApplication>
@@ -44,6 +45,27 @@ namespace {
     return nullptr;
 }
 
+// The value shown beside a caption such as "Path"; the first visible one, or nothing.
+[[nodiscard]] auto fact_value(const McpSetupDialog& dialog, const QString& caption) -> QString {
+    for (const ElidedLabel* label : dialog.findChildren<ElidedLabel*>()) {
+        if (label->isVisible() && label->accessibleName() == caption) {
+            return label->value();
+        }
+    }
+    return {};
+}
+
+// How many visible labels say this: a sentence that is on the screen twice shows up as two.
+[[nodiscard]] auto times_said(const McpSetupDialog& dialog, const QString& text) -> int {
+    auto count = 0;
+    for (const QLabel* label : dialog.findChildren<QLabel*>()) {
+        if (label->isVisible() && label->text().contains(text)) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 [[nodiscard]] auto table_of(const McpSetupDialog& dialog) -> QTableWidget* {
     return dialog.findChild<QTableWidget*>();
 }
@@ -84,12 +106,22 @@ auto opening_changes_nothing() -> void {
     test_support::expect_eq(status_of(*dialog, 0), QString {"Not registered"}, "Claude Code is ready");
     test_support::expect_eq(status_of(*dialog, 1), QString {"Not registered"}, "Claude Desktop is ready");
     test_support::expect_eq(status_of(*dialog, 2), QString {"Not installed"}, "Codex is not installed");
-    test_support::expect_true(label_with_name(*dialog, "MCP server status")->text() == "Found", "the server is found");
+    test_support::expect_true(!label_with_name(*dialog, "MCP server status")->isVisible(),
+        "a found server has no bare status line, its path and version say so");
+    test_support::expect_true(!fact_value(*dialog, "Path").isEmpty() && fact_value(*dialog, "Version") == "1.4.0",
+        "the server is shown by its path and version");
+    test_support::expect_true(!label_with_name(*dialog, "MCP server details")->isVisible(),
+        "nothing else is said about an install that has no problem");
+    test_support::expect_true(!label_with_name(*dialog, "Operation status")->isVisible(),
+        "a finished refresh leaves no status line");
+    test_support::expect_true(!label_with_name(*dialog, "Result")->isVisible(), "no change section before a preview");
     test_support::expect_true(acq_test::snapshot(fixture.world.home) == before, "no file was written");
     test_support::expect_true(fixture.world.commands().empty(), "no client command ran");
     test_support::expect_true(!button_named(*dialog, "Register")->isEnabled(), "Register waits for a preview");
     test_support::expect_true(button_named(*dialog, "Preview change")->isEnabled(), "Preview is available");
-    test_support::expect_true(!button_named(*dialog, "Cancel operation")->isEnabled(), "nothing to cancel");
+    test_support::expect_true(!button_named(*dialog, "Cancel operation")->isVisible(), "nothing to cancel");
+    test_support::expect_true(fact_value(*dialog, "Configuration").endsWith("claude_desktop_config.json"),
+        "the configuration path is kept whole, and only drawn elided");
 }
 
 // Everything can be done from the keyboard: choose a client with the arrows, preview and register with Space.
@@ -105,6 +137,7 @@ auto keyboard_operation() -> void {
     test_support::expect_true(contains(label_with_name(*dialog, "Selected client details")->text().toStdString(),
                                   "Registering adds one entry named vidchopper"),
         "and the details follow");
+    test_support::expect_true(!label_with_name(*dialog, "Result")->isVisible(), "there is no Change section yet");
 
     press(*dialog, "Preview change");
     test_support::expect_true(wait_until_idle(dialog->controller()), "the preview ends");
@@ -136,6 +169,10 @@ auto keyboard_operation() -> void {
         "the result names what happened");
     test_support::expect_true(
         !button_named(*dialog, "Remove entry")->isEnabled(), "Remove entry needs its own preview");
+    test_support::expect_eq(times_said(*dialog, "Quit Claude Desktop"), 1, "the restart steps are said once");
+    test_support::expect_true(!label_with_name(*dialog, "Operation status")->isVisible(), "there is no \"Done.\" line");
+    test_support::expect_true(fact_value(*dialog, "Previous file").contains("claude_desktop_config.json"),
+        "the copy of the previous file is a path row");
 }
 
 // Cancel, and Escape while working, stop the operation; Escape with nothing running closes the screen.
@@ -157,6 +194,7 @@ auto cancellation() -> void {
     test_support::expect_true(wait_until_idle(dialog->controller()), "the operation ends");
     test_support::expect_true(label_with_name(*dialog, "Operation status")->text() == "Cancelled. Nothing was changed.",
         "the status line says cancelled");
+    test_support::expect_true(!button_named(*dialog, "Cancel operation")->isVisible(), "and Cancel goes away again");
     test_support::expect_true(
         !button_named(*dialog, "Register")->isEnabled(), "a cancelled preview authorizes nothing");
     test_support::expect_true(acq_test::snapshot(fixture.world.home) == before, "nothing changed on disk");

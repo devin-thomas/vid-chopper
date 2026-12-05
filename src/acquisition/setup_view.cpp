@@ -10,6 +10,44 @@ namespace vidchopper {
 namespace {
 
 constexpr auto server_check_failed_code = std::string_view {"SERVER_UNVERIFIED"};
+constexpr auto releases_url = std::string_view {"https://github.com/devin-thomas/vid-chopper/releases"};
+
+[[nodiscard]] auto install_steps(const ConfigPlatform platform) -> std::string {
+    switch (platform) {
+    case ConfigPlatform::MacOS:
+        return std::format("Install VidChopper from {} (drag VidChopper.app to Applications), then choose Refresh.",
+            releases_url);
+    case ConfigPlatform::Windows:
+        return std::format("Extract the VidChopper ZIP from {} into Downloads, Desktop or Documents, then choose "
+                           "Refresh.",
+            releases_url);
+    case ConfigPlatform::Linux:
+        return "Build VidChopper from source (docs/build-from-source.md), then choose Refresh.";
+    }
+    return {};
+}
+
+// Why no install can be used, in the screen's own terms: the headless command's wording names its --search flag.
+auto missing_server_view(const AgentSetupStatus& status, ServerView& view) -> void {
+    view.state = ServerState::NotFound;
+    if (status.discovery.candidates.empty()) {
+        view.status = "Not found";
+        view.detail = install_steps(status.platform);
+        return;
+    }
+    const InstallCandidate& first = status.discovery.candidates.front();
+    view.status = "Cannot be used";
+    if (first.problems.empty()) {
+        view.detail = "The VidChopper install has no MCP server. Install VidChopper 1.4.0 or newer, then choose "
+                      "Refresh.";
+        return;
+    }
+    view.detail = std::format("The VidChopper install at {} cannot be used: {} Reinstall VidChopper from {}, then "
+                              "choose Refresh.",
+        path_to_utf8(first.root),
+        first.problems.front(),
+        releases_url);
+}
 
 auto media_tools_view(const ToolDiscoveryResult& tools, ServerView& view) -> void {
     if (tools.ok()) {
@@ -30,25 +68,22 @@ auto media_tools_view(const ToolDiscoveryResult& tools, ServerView& view) -> voi
     media_tools_view(status.discovery.media_tools, view);
     const InstallCandidate* chosen = selected_install(status);
     if (chosen == nullptr) {
-        view.state = ServerState::NotFound;
-        view.status = "Not found";
-        view.detail = status.discovery.next_step;
+        missing_server_view(status, view);
         return view;
     }
     view.state = ServerState::Found;
-    view.status = "Found";
     view.path = path_to_utf8(status.wanted.has_value() ? path_from_utf8(status.wanted->command) : chosen->mcp.path);
     view.version = chosen->version;
-    view.integrity = chosen->integrity == IntegrityState::Verified
-        ? "The files match vidchopper-install.json."
-        : "No vidchopper-install.json was found beside it, so the server's own version and description are the only "
-          "check.";
+    // A missing install record is normal and says nothing; only files that contradict the record are reported.
+    if (chosen->integrity == IntegrityState::Failed) {
+        view.integrity = std::format("The installed files do not match the install record. Reinstall VidChopper from "
+                                     "{}, then choose Refresh.",
+            releases_url);
+    }
     if (notes.server_check.has_value()) {
         view.state = notes.server_check->ok ? ServerState::CheckPassed : ServerState::CheckFailed;
-        view.status = notes.server_check->ok ? "Found, server check passed" : "Found, server check failed";
+        view.status = notes.server_check->ok ? "Server check passed" : "Server check failed";
         view.detail = describe_server_check(*notes.server_check);
-    } else {
-        view.detail = "Use Check server to start it the way an agent would.";
     }
     return view;
 }
@@ -61,8 +96,7 @@ auto set_action(ClientView& view, const SetupAction action, const bool server_us
     view.action_label = action == SetupAction::Register ? "Register" : "Remove entry";
     view.action_enabled = action == SetupAction::Remove || server_usable;
     if (!view.action_enabled) {
-        view.action_blocked_reason = "Registering needs the VidChopper MCP server, which was not found. See the server "
-                                     "section above.";
+        view.action_blocked_reason = "Registering needs the VidChopper MCP server, which was not found.";
     }
 }
 
@@ -81,13 +115,20 @@ auto client_state_text(ClientView& view, const ClientStatus& client, const Clien
     if (!client.installed) {
         view.state = SetupClientState::ClientMissing;
         view.status = "Not installed";
-        view.detail = name + " was not found on this computer. " + client_install_hint(client.kind);
+        view.detail = client_install_hint(client.kind);
         return;
     }
     if (!client.problem.empty()) {
         view.state = SetupClientState::ConfigProblem;
         view.status = "Needs attention";
         view.detail = client.problem + " Nothing is changed until that is fixed.";
+        return;
+    }
+    if (note.restart_needed && client.relation == EntryRelation::Absent) {
+        // The entry was removed in this session.
+        view.state = SetupClientState::RestartNeeded;
+        view.status = "Entry removed, restart needed";
+        view.detail = client.restart_message;
         return;
     }
     if (client.relation == EntryRelation::Identical) {
@@ -101,8 +142,8 @@ auto client_state_text(ClientView& view, const ClientStatus& client, const Clien
     if (client.relation == EntryRelation::VidChopperOther) {
         view.state = SetupClientState::ConflictOtherInstall;
         view.status = "Registered at another path";
-        view.detail = "The vidchopper entry runs " + command_text(client) + ", not this install. It was left as it is. "
-            + "Remove entry deletes only that entry, and then this install can be registered.";
+        view.detail = "The vidchopper entry runs " + command_text(client) + ", not this install. Remove the entry to "
+            + "register this one.";
         return;
     }
     if (client.relation == EntryRelation::Foreign) {
@@ -110,19 +151,18 @@ auto client_state_text(ClientView& view, const ClientStatus& client, const Clien
         view.status = "Name already in use";
         view.detail = "A different server is registered as vidchopper (" + command_text(client)
             + "). VidChopper never replaces an entry it did not add. Remove or rename that entry in " + name
-            + ", then refresh.";
+            + ", then choose Refresh.";
         return;
     }
     if (note.server_check_failed) {
         view.state = SetupClientState::ServerCheckFailed;
         view.status = "Server check failed";
-        view.detail = note.failure_message + " Nothing was registered.";
+        view.detail = "Nothing was registered.";
         return;
     }
     view.state = SetupClientState::NotRegistered;
     view.status = "Not registered";
-    view.detail = "Registering adds one entry named vidchopper for the current user and changes nothing else. "
-                  "Preview change shows exactly what is written.";
+    view.detail = "Registering adds one entry named vidchopper for the current user and changes nothing else.";
 }
 
 } // namespace
@@ -136,7 +176,7 @@ auto client_display_name(const ClientKind kind) -> std::string {
 
 auto describe_server_check(const HandshakeResult& result) -> std::string {
     if (!result.ok) {
-        return "The server did not pass the check: " + result.error;
+        return result.error;
     }
     return std::format("The server started, identified itself as {} {} and listed {} tools.",
         result.server_name,
@@ -188,24 +228,26 @@ auto describe_registration(const RegistrationResult& result, const ClientKind cl
         view.headline = "Preview: remove the vidchopper entry from " + name + ". Nothing has been changed.";
     } else if (result.outcome == RegistrationOutcome::Registered) {
         view.headline = "Registered with " + name + ".";
+        view.detail.clear(); // The restart steps are shown once, with the client's status.
         view.changed = true;
         view.restart_needed = true;
     } else if (result.outcome == RegistrationOutcome::Removed) {
         view.headline = "Removed the vidchopper entry from " + name + ".";
+        view.detail.clear();
         view.changed = true;
         view.restart_needed = true;
     } else if (result.ok) {
         view.headline = result.message;
+    } else if (result.error_code == server_check_failed_code) {
+        view.headline = "The server failed its check, so nothing was registered.";
+        view.detail = (result.handshake.has_value() ? result.handshake->error + " " : std::string {})
+            + "Reinstall VidChopper, then register again.";
+        view.server_check_failed = true;
     } else {
         view.headline = result.message;
-        view.server_check_failed = result.error_code == server_check_failed_code;
-    }
-    if (result.restart_required && view.detail.empty()) {
-        view.detail = result.client.restart_message;
     }
     if (!result.backup_path.empty()) {
-        view.detail += (view.detail.empty() ? "" : " ") + std::string {"A copy of the previous file is at "}
-            + path_to_utf8(result.backup_path) + ".";
+        view.backup_path = path_to_utf8(result.backup_path);
     }
     return view;
 }

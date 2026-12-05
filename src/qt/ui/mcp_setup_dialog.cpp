@@ -1,15 +1,19 @@
 #include "qt/ui/mcp_setup_dialog.hpp"
 
 #include "qt/path_utils.hpp"
+#include "qt/ui/fact_rows.hpp"
 
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QClipboard>
 #include <QFontDatabase>
+#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QGridLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -17,12 +21,19 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <string>
+#include <utility>
+#include <vector>
+
 namespace vidchopper {
 
 namespace {
 
 constexpr auto name_column = 0;
 constexpr auto status_column = 1;
+// Between the screen's sections, and between a heading and what it heads.
+constexpr auto section_spacing = 14;
+constexpr auto section_inner_spacing = 4;
 
 [[nodiscard]] auto heading(const QString& text, QWidget* parent) -> QLabel* {
     auto* label = new QLabel {text, parent};
@@ -44,33 +55,17 @@ constexpr auto status_column = 1;
     return utf8_to_qstring(text);
 }
 
-[[nodiscard]] auto server_text(const ServerView& server) -> QString {
-    auto lines = QStringList {};
-    if (server.state != ServerState::NotFound) {
-        lines << QStringLiteral("Path: %1").arg(qt_text(server.path));
-        lines << QStringLiteral("Version: %1").arg(qt_text(server.version));
-        lines << qt_text(server.integrity);
-    }
-    if (!server.detail.empty()) {
-        lines << qt_text(server.detail);
-    }
-    return lines.join('\n');
+[[nodiscard]] auto section() -> QVBoxLayout* {
+    auto* layout = new QVBoxLayout {};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(section_inner_spacing);
+    return layout;
 }
 
-[[nodiscard]] auto client_text(const ClientView& client) -> QString {
-    auto lines = QStringList {qt_text(client.detail)};
-    if (!client.client_version.empty()) {
-        lines << QStringLiteral("Version: %1").arg(qt_text(client.client_version));
-    }
-    const bool present =
-        client.state != SetupClientState::ClientMissing && client.state != SetupClientState::Unsupported;
-    if (present && !client.config_path.empty()) {
-        lines << QStringLiteral("Configuration: %1").arg(qt_text(client.config_path));
-    }
-    if (!client.action_blocked_reason.empty()) {
-        lines << qt_text(client.action_blocked_reason);
-    }
-    return lines.join('\n');
+// Text that is empty is not shown at all, so it takes no room.
+auto show_text(QLabel* label, const QString& text) -> void {
+    label->setText(text);
+    label->setVisible(!text.isEmpty());
 }
 
 } // namespace
@@ -79,7 +74,7 @@ McpSetupDialog::McpSetupDialog(DiscoveryEnvironment discovery, ClientEnvironment
     : QDialog(parent)
     , controller_ {new McpSetupController {std::move(discovery), std::move(clients), this}} {
     setWindowTitle("MCP Setup");
-    resize(720, 640);
+    resize(760, 600);
     build_ui();
     connect(controller_, &McpSetupController::operation_started, this, &McpSetupDialog::operation_started);
     connect(controller_, &McpSetupController::operation_finished, this, &McpSetupDialog::operation_finished);
@@ -88,23 +83,25 @@ McpSetupDialog::McpSetupDialog(DiscoveryEnvironment discovery, ClientEnvironment
 
 auto McpSetupDialog::build_ui() -> void {
     auto* layout = new QVBoxLayout {this};
+    layout->setSpacing(section_spacing);
 
-    auto* intro = new QLabel {"Agents can register VidChopper's MCP server themselves. This screen is optional.", this};
-    intro->setWordWrap(true);
-    layout->addWidget(intro);
-
-    layout->addWidget(heading("VidChopper MCP server", this));
+    auto* server = section();
+    server->addWidget(heading("VidChopper MCP server", this));
     server_status_ = new QLabel {this};
     server_status_->setAccessibleName("MCP server status");
-    layout->addWidget(server_status_);
+    server->addWidget(server_status_);
+    server_facts_ = new FactRows {this};
+    server->addWidget(server_facts_);
     server_detail_ = text_block(this);
     server_detail_->setAccessibleName("MCP server details");
-    layout->addWidget(server_detail_);
+    server->addWidget(server_detail_);
     media_detail_ = text_block(this);
     media_detail_->setAccessibleName("FFmpeg status");
-    layout->addWidget(media_detail_);
+    server->addWidget(media_detail_);
+    layout->addLayout(server);
 
-    layout->addWidget(heading("Agent clients", this));
+    auto* clients = section();
+    clients->addWidget(heading("Agent clients", this));
     clients_table_ = new QTableWidget {0, 2, this};
     clients_table_->setHorizontalHeaderLabels({"Client", "Status"});
     clients_table_->verticalHeader()->setVisible(false);
@@ -116,24 +113,41 @@ auto McpSetupDialog::build_ui() -> void {
     clients_table_->setAccessibleName("Agent clients");
     clients_table_->setAccessibleDescription("Use the arrow keys to choose a client.");
     clients_table_->setMaximumHeight(130);
-    layout->addWidget(clients_table_);
+    clients->addWidget(clients_table_);
+    layout->addLayout(clients);
+
+    auto* selected = section();
     client_detail_ = text_block(this);
     client_detail_->setAccessibleName("Selected client details");
-    layout->addWidget(client_detail_);
+    selected->addWidget(client_detail_);
+    client_facts_ = new FactRows {this};
+    selected->addWidget(client_facts_);
+    layout->addLayout(selected);
 
-    layout->addWidget(heading("Change", this));
-    result_headline_ = text_block(this);
+    change_section_ = new QWidget {this};
+    auto* change = section();
+    change_section_->setLayout(change);
+    change->addWidget(heading("Change", change_section_));
+    result_headline_ = text_block(change_section_);
     result_headline_->setAccessibleName("Result");
-    layout->addWidget(result_headline_);
-    preview_text_ = new QPlainTextEdit {this};
+    change->addWidget(result_headline_);
+    result_facts_ = new FactRows {change_section_};
+    change->addWidget(result_facts_);
+    preview_text_ = new QPlainTextEdit {change_section_};
     preview_text_->setReadOnly(true);
     preview_text_->setLineWrapMode(QPlainTextEdit::NoWrap);
     preview_text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     preview_text_->setAccessibleName("Preview of the change");
-    layout->addWidget(preview_text_, 1);
+    change->addWidget(preview_text_, 1);
+    layout->addWidget(change_section_, 1);
+    change_section_->hide();
+    // Takes the room the Change section will use, so the other sections do not stretch while it is hidden.
+    filler_ = new QWidget {this};
+    layout->addWidget(filler_, 1);
 
     status_line_ = text_block(this);
     status_line_->setAccessibleName("Operation status");
+    status_line_->hide();
     layout->addWidget(status_line_);
 
     auto* buttons = new QHBoxLayout {};
@@ -231,9 +245,10 @@ void McpSetupDialog::operation_finished() {
 void McpSetupDialog::selection_changed() {
     show_selected_client();
     if (has_result_ && selected_client() != result_client_) {
-        result_headline_->clear();
-        preview_text_->clear();
-        has_result_ = false;
+        clear_result();
+    }
+    if (!controller_->busy()) {
+        set_status({});
     }
     update_buttons();
 }
@@ -265,9 +280,22 @@ void McpSetupDialog::copy_clicked() {
 
 auto McpSetupDialog::fill_view() -> void {
     const SetupView& view = controller_->view();
-    server_status_->setText(qt_text(view.server.status));
-    server_detail_->setText(server_text(view.server));
-    media_detail_->setText(qt_text(view.server.media_detail));
+    show_text(server_status_, qt_text(view.server.status));
+    auto facts = std::vector<std::pair<QString, QString>> {};
+    if (view.server.state != ServerState::NotFound) {
+        facts.emplace_back("Path", qt_text(view.server.path));
+        facts.emplace_back("Version", qt_text(view.server.version));
+    }
+    server_facts_->set_rows(facts);
+    auto notes = QStringList {};
+    for (const std::string* text : {&view.server.integrity, &view.server.detail}) {
+        if (!text->empty()) {
+            notes << qt_text(*text);
+        }
+    }
+    show_text(server_detail_, notes.join('
+'));
+    show_text(media_detail_, qt_text(view.server.media_detail));
 
     const auto previous = selected_client();
     const QSignalBlocker blocker {clients_table_};
@@ -307,40 +335,76 @@ auto McpSetupDialog::fill_view() -> void {
 auto McpSetupDialog::show_selected_client() -> void {
     const auto client = selected_client();
     client_detail_->clear();
+    client_detail_->hide();
+    client_facts_->set_rows({});
     if (!client.has_value()) {
         return;
     }
     for (const ClientView& row : controller_->view().clients) {
-        if (row.kind == *client) {
-            client_detail_->setText(client_text(row));
-            apply_button_->setText(row.action == SetupAction::Remove ? "Remove en&try" : "&Register");
+        if (row.kind != *client) {
+            continue;
         }
+        auto lines = QStringList {};
+        for (const std::string* text : {&row.detail, &row.action_blocked_reason}) {
+            if (!text->empty()) {
+                lines << qt_text(*text);
+            }
+        }
+        show_text(client_detail_, lines.join('
+'));
+        const bool present =
+            row.state != SetupClientState::ClientMissing && row.state != SetupClientState::Unsupported;
+        auto facts = std::vector<std::pair<QString, QString>> {};
+        if (!row.client_version.empty()) {
+            facts.emplace_back("Version", qt_text(row.client_version));
+        }
+        // A configuration problem names the file already.
+        if (present && !row.config_path.empty() && row.detail.find(row.config_path) == std::string::npos) {
+            facts.emplace_back("Configuration", qt_text(row.config_path));
+        }
+        client_facts_->set_rows(facts);
+        apply_button_->setText(row.action == SetupAction::Remove ? "Remove en&try" : "&Register");
     }
+}
+
+auto McpSetupDialog::clear_result() -> void {
+    result_headline_->clear();
+    result_facts_->set_rows({});
+    preview_text_->clear();
+    has_result_ = false;
+    change_section_->hide();
+    filler_->show();
 }
 
 auto McpSetupDialog::show_report() -> void {
     const SetupOperationReport& report = controller_->last_report();
+    // Only what the screen cannot already show is said here: a refresh or a check is its own result.
+    set_status({});
     if (report.cancelled) {
         set_status("Cancelled. Nothing was changed.");
         return;
     }
-    if (report.operation == SetupOperation::Refresh) {
-        set_status("Refreshed.");
-    } else if (report.operation == SetupOperation::CheckServer) {
-        set_status("Server checked.");
-    } else if (report.result.has_value()) {
-        const ResultView& result = *report.result;
-        result_client_ = report.client;
-        has_result_ = true;
-        result_headline_->setText(qt_text(result.headline + (result.detail.empty() ? "" : "\n" + result.detail)));
-        preview_text_->setPlainText(qt_text(result.preview));
-        const bool preview = report.operation == SetupOperation::Preview;
-        set_status(result.ok ? (preview ? "Preview ready." : "Done.") : "Not changed.");
+    if (report.operation == SetupOperation::Refresh || report.operation == SetupOperation::CheckServer
+        || !report.result.has_value()) {
+        return;
     }
+    const ResultView& result = *report.result;
+    result_client_ = report.client;
+    has_result_ = true;
+    show_text(result_headline_, qt_text(result.headline + (result.detail.empty() ? "" : "
+" + result.detail)));
+    auto facts = std::vector<std::pair<QString, QString>> {};
+    if (!result.backup_path.empty()) {
+        facts.emplace_back("Previous file", qt_text(result.backup_path));
+    }
+    result_facts_->set_rows(facts);
+    preview_text_->setPlainText(qt_text(result.preview));
+    change_section_->show();
+    filler_->hide();
 }
 
 auto McpSetupDialog::set_status(const QString& text) -> void {
-    status_line_->setText(text);
+    show_text(status_line_, text);
 }
 
 auto McpSetupDialog::update_buttons() -> void {
@@ -364,7 +428,7 @@ auto McpSetupDialog::update_buttons() -> void {
     preview_button_->setEnabled(can_preview);
     apply_button_->setEnabled(can_apply);
     copy_button_->setEnabled(can_copy);
-    cancel_button_->setEnabled(busy);
+    cancel_button_->setVisible(busy);
 }
 
 } // namespace vidchopper
