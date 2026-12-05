@@ -19,8 +19,10 @@ namespace vidchopper {
 // The three clients the SPEC qualifies, and the documentation each route follows (checked 2026-12-05):
 //   Claude Code     `claude mcp add|remove --scope user`; the user scope is stored in ~/.claude.json
 //                   (or $CLAUDE_CONFIG_DIR/.claude.json). https://code.claude.com/docs/en/mcp
-//   Codex           `codex mcp add|remove`; the file is ~/.codex/config.toml (or $CODEX_HOME/config.toml), table
-//                   [mcp_servers.<name>] with command and args. https://developers.openai.com/codex/mcp
+//   Codex           the file ~/.codex/config.toml (or $CODEX_HOME/config.toml), table [mcp_servers.<name>] with
+//                   command and args, which its documentation lists as a supported way to configure a server. The
+//                   file is edited as text, never through `codex mcp add`, which drops the user's inline comments.
+//                   https://developers.openai.com/codex/mcp
 //   Claude Desktop  claude_desktop_config.json, key "mcpServers"; no command line exists, so the file is edited.
 //                   https://modelcontextprotocol.io/docs/develop/connect-local-servers
 // Registration is a separate action from exporting: it changes one client's configuration, adds one entry named

@@ -321,8 +321,7 @@ struct ParsedArguments {
         "WRITE_FAILED",
         "VERIFY_FAILED",
         "OTHER_ENTRIES_CHANGED",
-        "CONFIG_CHANGED",
-        "BACKUP_FAILED"};
+        "CONFIG_CHANGED"};
     return broken.contains(result.error_code) ? AgentExitCode::Failed : AgentExitCode::NotDone;
 }
 

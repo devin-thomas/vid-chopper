@@ -84,20 +84,25 @@ install, and it does not prove who published the package.
 
 ## The clients
 
-Each client is changed the way its own documentation describes. VidChopper prefers the client's command line when
-one exists, edits a configuration file only where the client documents no command, and never replaces another
-entry. Documentation checked on 2026-12-05.
+Each client is changed the way its own documentation describes. VidChopper uses a client's command line when that
+is safe for the user's other settings (Claude Code), edits the configuration file as text where the client has no
+command or its command would rewrite the user's file (Claude Desktop, Codex), and never replaces another entry.
+Documentation checked on 2026-12-05.
 
 | Client | How VidChopper registers | Where the entry lives | After registering |
 | --- | --- | --- | --- |
 | Claude Code | `claude mcp add --scope user vidchopper -- <path to VidChopperMCP>` ([docs](https://code.claude.com/docs/en/mcp)) | `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`), key `mcpServers` | Claude Code reads servers when a session starts: open a new session. A same-named entry in a project's local scope or `.mcp.json` takes precedence over the user scope. `claude --bare` does not read registered servers; give it `--mcp-config` instead. |
-| Codex | `codex mcp add vidchopper -- <path>`, or a `[mcp_servers.vidchopper]` table in `config.toml` when no `codex` command is installed ([docs](https://developers.openai.com/codex/mcp)) | `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) | Start a new Codex session. The desktop app and IDE extension need Restart. |
+| Codex | Adds a `[mcp_servers.vidchopper]` table to `config.toml` as a text splice, whether or not a `codex` command is installed; Codex's documentation lists editing that file as a supported way to configure a server ([docs](https://developers.openai.com/codex/mcp)) | `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) | Start a new Codex session. The desktop app and IDE extension need Restart. |
 | Claude Desktop | Edits `claude_desktop_config.json`, key `mcpServers`; the app has no command line for this ([docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers)) | macOS `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`, Linux `~/.config/Claude/` | Quit Claude Desktop completely and open it again. |
 
-The entry is a command and no arguments, without environment variables or other settings. Codex's own command
-line drops inline comments when it rewrites `config.toml`, so VidChopper keeps a create-only copy of the file
-beside it first. Claude Code's file holds the client's credentials, so VidChopper does not copy it and relies on
-the client's own backup.
+The entry is a command and no arguments, without environment variables or other settings. Codex's own
+`codex mcp add` rewrites the whole `config.toml` and drops inline comments, so VidChopper does not run it. Claude
+Code's file holds the client's credentials, so VidChopper does not copy it and relies on the client's own backup.
+
+If `config.toml` cannot be edited safely (it is not valid TOML, or `mcp_servers.vidchopper` is written as an inline
+table or with dotted keys), VidChopper changes nothing and the error names the file. Its `next_step` then gives the
+one remaining option, `codex mcp add vidchopper -- <path>`, with the warning that Codex rewrites the file and drops
+inline comments. That command is never run on the user's behalf.
 
 ### What registration guarantees
 

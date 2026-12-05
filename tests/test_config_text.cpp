@@ -160,6 +160,14 @@ auto toml_lookup() -> void {
     const TomlServerLookup escaped =
         toml_lookup_server("[mcp_servers.vidchopper]\ncommand = \"C:\\\\x\\u00e9\\\"q\"\n", "vidchopper");
     test_support::expect_eq(escaped.command, std::string {"C:\\x\xC3\xA9\"q"}, "basic string escapes");
+    // A file that ends inside a value is not valid TOML; a table appended to it would not be a table.
+    test_support::expect_true(
+        toml_lookup_server(tricky + "x = \"\"\"open\n", "vidchopper").malformed, "open multi-line string");
+    test_support::expect_true(toml_lookup_server("a = [\n  1,\n", "vidchopper").malformed, "open array");
+    test_support::expect_true(toml_lookup_server("a = { b = 1\n", "vidchopper").malformed, "open inline table");
+    test_support::expect_true(!toml_lookup_server(text, "vidchopper").malformed, "a complete file is not malformed");
+    test_support::expect_true(
+        !toml_lookup_server("[a]\n  [b]\n[[c]]\nx = [1, 2]\n", "vidchopper").malformed, "headers are balanced");
 }
 
 auto toml_edits() -> void {

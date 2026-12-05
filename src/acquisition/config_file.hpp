@@ -43,8 +43,7 @@ struct ConfigWriteResult {
     Path backup_path;
 };
 
-// A create-only copy of a file beside it, with the same access rights. Used before a client's own command line
-// rewrites its file.
+// A create-only copy of a file beside it, with the same access rights. Taken before the file is replaced.
 struct ConfigBackup {
     bool ok {false};
     Path path;

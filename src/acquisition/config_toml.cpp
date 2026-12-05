@@ -37,7 +37,8 @@ struct TomlLine {
     bool starts_statement {false};
 };
 
-[[nodiscard]] auto split_lines(const std::string_view text) -> std::vector<TomlLine> {
+[[nodiscard]] auto split_lines(
+    const std::string_view text, bool* ended_inside_value = nullptr) -> std::vector<TomlLine> {
     auto lines = std::vector<TomlLine> {};
     auto state = StringState {StringState::None};
     auto depth = size_t {0};
@@ -98,6 +99,9 @@ struct TomlLine {
         }
         lines.push_back(line);
         begin = end;
+    }
+    if (ended_inside_value != nullptr) {
+        *ended_inside_value = state != StringState::None || depth != 0;
     }
     return lines;
 }
@@ -328,7 +332,7 @@ struct TomlScan {
 
 [[nodiscard]] auto scan_toml(const std::string_view text, const std::string_view name) -> TomlScan {
     auto scan = TomlScan {};
-    const std::vector<TomlLine> lines = split_lines(text);
+    const std::vector<TomlLine> lines = split_lines(text, &scan.lookup.malformed);
     auto table = std::vector<std::string> {};
     auto in_entry_range = false;
     auto in_entry_table = false;

@@ -201,7 +201,7 @@ auto windows_and_linux_paths() -> void {
     }
 }
 
-// ---- Codex: the client's command, or the TOML file when there is none ------------------------------------------
+// ---- Codex: the TOML file, edited as text, whether or not the `codex` command exists ---------------------------
 
 constexpr auto codex_original = "# codex settings\n"
                                 "model = \"gpt\"  # keep this\n"
@@ -210,47 +210,96 @@ constexpr auto codex_original = "# codex settings\n"
                                 "command = \"npx\"  # and this\n"
                                 "args = [\"-y\", \"docs-mcp\"]\n";
 
-auto codex_through_its_command() -> void {
+// `codex mcp add` rewrites the whole file and drops inline comments, so VidChopper never runs it, even when the
+// command is installed: the file is spliced instead.
+auto codex_with_its_command_installed_is_still_spliced() -> void {
     World world;
     world.install_mcp();
     world.add_fake_client("codex");
     write_file(world.codex_toml(), codex_original);
 
     const RegistrationResult preview = register_with(world, ClientKind::Codex, true);
-    test_support::expect_true(
-        preview.ok && preview.client.route == ClientRoute::ClientCommand, "uses the client's own command");
-    test_support::expect_eq(preview.command_line,
-        (std::vector<std::string> {
-            path_to_utf8(world.bin() / "codex"), "mcp", "add", "vidchopper", "--", path_to_utf8(world.mcp_path())}),
-        "the exact command a dry run shows");
-    test_support::expect_true(world.commands().empty(), "and a dry run does not run it");
+    test_support::expect_true(preview.ok && preview.client.route == ClientRoute::ConfigFile,
+        "the file is edited even though the client has a command");
+    test_support::expect_true(preview.command_line.empty(), "no client command is planned");
+    test_support::expect_true(contains(preview.diff, "+[mcp_servers.vidchopper]")
+            && contains(preview.diff, "+command = '" + path_to_utf8(world.mcp_path()) + "'"),
+        "the dry run shows the exact change as a diff");
+    test_support::expect_true(world.commands().empty(), "and a dry run runs nothing");
     test_support::expect_eq(read_file(world.codex_toml()), std::string {codex_original}, "unchanged");
 
     const RegistrationResult done = register_with(world, ClientKind::Codex);
     test_support::expect_true(
         done.ok && done.outcome == RegistrationOutcome::Registered, "registered: " + done.message);
-    test_support::expect_eq(world.commands().size(), size_t {1}, "one client command ran");
-    test_support::expect_eq(
-        world.commands().front(), "codex mcp add vidchopper -- " + path_to_utf8(world.mcp_path()), "the command");
-    test_support::expect_eq(read_file(done.backup_path),
-        std::string {codex_original},
-        "the command line drops inline comments, so the original is kept beside the file");
-    test_support::expect_true(contains(read_file(world.codex_toml()), "[mcp_servers.docs]")
-            && contains(read_file(world.codex_toml()), "[mcp_servers.vidchopper]"),
-        "both servers are in the file");
-    test_support::expect_eq(done.client.version, std::string {"0.171.0"}, "the version is read from the client");
+    test_support::expect_true(world.commands().empty(), "`codex mcp add` was not run");
+    const std::string after = read_file(world.codex_toml());
+    test_support::expect_true(after.starts_with(codex_original),
+        "every original byte, inline comments and the docs table included, is still there");
+    test_support::expect_eq(read_file(done.backup_path), std::string {codex_original}, "a create-only backup");
+    test_support::expect_eq(done.client.version, std::string {"0.171.0"}, "the version is still read from the client");
 
+    const auto names_before = acq_test::names_in(world.codex_toml().parent_path());
     const RegistrationResult again = register_with(world, ClientKind::Codex);
     test_support::expect_true(again.ok && again.outcome == RegistrationOutcome::Unchanged, "idempotent");
-    test_support::expect_eq(world.commands().size(), size_t {1}, "no second command");
+    test_support::expect_eq(read_file(world.codex_toml()), after, "same bytes");
+    test_support::expect_eq(acq_test::names_in(world.codex_toml().parent_path()), names_before, "no new files");
 
     const RegistrationResult removed = unregister_from(world, ClientKind::Codex);
     test_support::expect_true(removed.ok && removed.outcome == RegistrationOutcome::Removed, "removed");
-    test_support::expect_eq(
-        world.commands().back(), std::string {"codex mcp remove vidchopper"}, "through the client's command");
-    test_support::expect_true(!contains(read_file(world.codex_toml()), "vidchopper")
-            && contains(read_file(world.codex_toml()), "[mcp_servers.docs]"),
-        "docs stays");
+    test_support::expect_eq(read_file(world.codex_toml()), std::string {codex_original}, "exactly the original again");
+    test_support::expect_true(world.commands().empty(), "`codex mcp remove` was not run");
+}
+
+constexpr auto codex_with_neighbours = "# top\r\n"
+                                       "model = \"gpt\"  # keep this\r\n"
+                                       "\r\n"
+                                       "[mcp_servers.before]\r\n"
+                                       "command = \"a\"  # one\r\n"
+                                       "\r\n"
+                                       "[mcp_servers.vidchopper]\r\n"
+                                       "command = \"/old/VidChopperMCP\"\r\n"
+                                       "args = []\r\n"
+                                       "\r\n"
+                                       "[mcp_servers.after]  # two\r\n"
+                                       "command = \"b\"\r\n"
+                                       "\r\n"
+                                       "[profiles.fast]\r\n"
+                                       "model = \"mini\"\r\n";
+
+auto codex_removal_touches_only_our_table() -> void {
+    World world;
+    world.install_mcp();
+    write_file(world.codex_toml(), codex_with_neighbours);
+    // A VidChopper entry at another path is removable, and nothing around it changes.
+    const RegistrationResult removed = unregister_from(world, ClientKind::Codex);
+    test_support::expect_true(removed.ok && removed.outcome == RegistrationOutcome::Removed, "removed");
+    const std::string expected = "# top\r\n"
+                                 "model = \"gpt\"  # keep this\r\n"
+                                 "\r\n"
+                                 "[mcp_servers.before]\r\n"
+                                 "command = \"a\"  # one\r\n"
+                                 "\r\n"
+                                 "[mcp_servers.after]  # two\r\n"
+                                 "command = \"b\"\r\n"
+                                 "\r\n"
+                                 "[profiles.fast]\r\n"
+                                 "model = \"mini\"\r\n";
+    test_support::expect_eq(read_file(world.codex_toml()), expected, "unrelated tables and comments are byte for byte");
+    test_support::expect_eq(read_file(removed.backup_path), std::string {codex_with_neighbours}, "backup");
+}
+
+auto codex_appends_in_the_files_own_line_endings() -> void {
+    World world;
+    world.install_mcp();
+    const std::string original = "# crlf file\r\nmodel = \"gpt\"  # keep\r\n[tui]\r\nnotifications = true";
+    write_file(world.codex_toml(), original);
+    const RegistrationResult done = register_with(world, ClientKind::Codex);
+    test_support::expect_true(done.ok, "registered: " + done.message);
+    const std::string after = read_file(world.codex_toml());
+    test_support::expect_true(after.starts_with(original), "the original bytes are a prefix, comments included");
+    test_support::expect_eq(after.substr(original.size()),
+        "\r\n\r\n[mcp_servers.vidchopper]\r\ncommand = '" + path_to_utf8(world.mcp_path()) + "'\r\nargs = []\r\n",
+        "the new table uses the file's own CRLF line endings");
 }
 
 auto codex_through_its_file() -> void {
@@ -259,8 +308,8 @@ auto codex_through_its_file() -> void {
     write_file(world.codex_toml(), codex_original);
 
     const RegistrationResult preview = register_with(world, ClientKind::Codex, true);
-    test_support::expect_true(
-        preview.ok && preview.client.route == ClientRoute::ConfigFile, "no codex command, so the file is edited");
+    test_support::expect_true(preview.ok && preview.client.route == ClientRoute::ConfigFile,
+        "no codex command is installed, so the file is edited");
     test_support::expect_true(contains(preview.diff, "+[mcp_servers.vidchopper]")
             && contains(preview.diff, "+command = '" + path_to_utf8(world.mcp_path()) + "'"),
         "the diff");
@@ -310,17 +359,24 @@ auto codex_conflicts_and_odd_shapes() -> void {
             "not installed names the manual command");
     }
     {
+        // A file that is not valid TOML is left alone. Codex's own command is named as the last resort, with what
+        // it does to the file, and it is not run for the user.
         World world;
         world.install_mcp();
         world.add_fake_client("codex");
-        world.client_command_clobbers = false;
-        write_file(world.codex_toml(), codex_original);
-        world.client_command_fails = true;
+        const std::string broken = "# notes\nmodel = \"gpt\"\nnotes = \"\"\"never closed\n";
+        write_file(world.codex_toml(), broken);
         const RegistrationResult result = register_with(world, ClientKind::Codex);
         test_support::expect_true(
-            !result.ok && result.error_code == "CLIENT_COMMAND_FAILED", "a failing client command is reported");
+            !result.ok && result.error_code == "CONFIG_UNREADABLE" && contains(result.message, "not valid TOML"),
+            "an unparseable file is reported: " + result.message);
+        test_support::expect_true(contains(result.next_step, "codex mcp add vidchopper -- ")
+                && contains(result.next_step, "drops inline comments"),
+            "the documented fallback is named with its cost: " + result.next_step);
+        test_support::expect_eq(read_file(world.codex_toml()), broken, "and the file is as it was");
+        test_support::expect_true(world.commands().empty(), "the fallback is not run on the user's behalf");
         test_support::expect_eq(
-            read_file(world.codex_toml()), std::string {codex_original}, "and the file is as it was");
+            acq_test::names_in(world.codex_toml().parent_path()).size(), size_t {1}, "no backup either");
     }
 }
 
@@ -477,8 +533,10 @@ auto main() -> int {
     desktop_protects_other_entries();
     desktop_not_installed();
     windows_and_linux_paths();
-    codex_through_its_command();
+    codex_with_its_command_installed_is_still_spliced();
     codex_through_its_file();
+    codex_removal_touches_only_our_table();
+    codex_appends_in_the_files_own_line_endings();
     codex_conflicts_and_odd_shapes();
     claude_code_through_its_command();
     claude_code_protects_others();
