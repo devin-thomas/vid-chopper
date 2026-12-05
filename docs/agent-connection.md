@@ -29,6 +29,11 @@ repository would share.
 Exit codes: `0` done (or nothing needed), `1` not done and the JSON says what to do (bad arguments, no install, no
 client, conflict), `3` something failed while doing it (the client's command, a write, the handshake check).
 
+Only the bare word `agent` as the first argument selects this command group. A video that is named exactly `agent`
+(no extension) is therefore written with its folder or as `./agent` (`.gent` on Windows), or after `chop`:
+`VidChopperCLI chop agent chapters.json`. Any argument with a path separator or an extension, such as
+`agent.mp4` or `/videos/agent`, is a file.
+
 ## How discovery works
 
 Discovery reads and runs only `--version` and `--describe`; it never starts the desktop app. Places are looked at
