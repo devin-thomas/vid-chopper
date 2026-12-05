@@ -82,6 +82,25 @@ The CLI executable is `VidChopperCLI.exe` on Windows and `VidChopperCLI` on Unix
 CLI flag surface is defined by `src/cli/cli_arguments.cpp`; use `--help` from the built executable rather
 than assuming a future flag exists.
 
+## Verify on macOS and Linux
+
+`tools/verify.sh` is the Unix counterpart of `tools/verify.ps1`. Run it from the repository root with
+`VCPKG_ROOT` set and the pinned `clang-format` and `clang-tidy` from `tools/verification-requirements.txt`
+on `PATH` or in `.venv-tools/bin`:
+
+```sh
+tools/verify.sh --tier Quick
+tools/verify.sh --tier Full
+```
+
+Quick checks formatting, the static policy greps (including the Qt-free boundary over `src/core`,
+`src/services`, `src/cli` and `src/mcp`) and `clang-tidy` over `src/core`, then builds the `unix-core-release`
+preset and runs the `fast` tests. Full adds the `slow` ffmpeg tests and the CLI end-to-end fixtures, and runs
+the GUI build and `qt` tests when Qt 6.9 is installed (`Qt6_ROOT`); otherwise it reports those stages as
+skipped. The Release tier, the release-metadata checks and the docs lane stay in `tools/verify.ps1`. Each
+stage prints its wall time, and the script ends with a stage summary. Set `VIDCHOPPER_VERIFY_JOBS` to limit
+build parallelism and `VCPKG_DEFAULT_BINARY_CACHE` to choose the vcpkg binary cache directory.
+
 ## GUI compile and smoke evidence
 
 With Qt 6.9 installed, configure a GUI build by pointing CMake at the Qt installation that contains
