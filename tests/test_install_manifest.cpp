@@ -104,7 +104,9 @@ auto verification() -> void {
     // A link inside the package that leads outside it is not inside the package.
     test_links::scenario("a symbolic link to a file outside the package", []() -> void {
         const Package linked;
-        const Path outside = linked.directory.path().parent_path() / "outside-target";
+        // A folder of its own, so a run that stopped half way cannot leave a name behind that fails the next run.
+        const acq_test::TempDir outside_folder {"outside file"};
+        const Path outside = outside_folder.path() / "outside-target";
         write_file(outside, "mcp bytes");
         std::filesystem::remove(linked.mcp);
         test_links::file_symlink_kind().create(outside, linked.mcp);
@@ -121,8 +123,10 @@ auto verification() -> void {
     for (const test_links::LinkKind& kind : test_links::directory_links()) {
         test_links::scenario("the package folders reached through a " + kind.name, [&]() -> void {
             const Package linked;
-            const Path outside =
-                linked.directory.path().parent_path() / ("outside-folder" + std::to_string(++folder_number));
+            // A folder of its own, so a run that stopped half way cannot leave a name behind that fails the next
+            // run (a leftover "bin" there made the rename below fail with access denied).
+            const acq_test::TempDir outside_folder {"outside folder " + std::to_string(++folder_number)};
+            const Path outside = outside_folder.path();
             std::filesystem::create_directories(outside / "vidchopper");
             std::filesystem::rename(linked.directory.path() / "bin", outside / "bin");
             std::filesystem::remove_all(linked.directory.path() / "skills" / "vidchopper");
