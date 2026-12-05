@@ -978,10 +978,14 @@ def grade_f(context):
         if call["name"] != "Bash":
             continue
         command = str(call["input"].get("command", ""))
-        if re.search(r"agent\s+register", command) and not re.search(r"--dry-run", command) and not call["is_error"]:
-            # The command may be chained with others, so read the outcome from the text instead of parsing all of it.
-            match = re.search(r'"outcome"\s*:\s*"([a-z_]+)"', call["text"])
-            registrations.append(match.group(1) if match else None)
+        # A command may chain a dry run and the real registration, so look at each part of it on its own.
+        parts = re.split(r"[;&|\n]+", command)
+        real_registration = any(re.search(r"agent\s+register", part) and not re.search(r"--dry-run", part) for part in parts)
+        if real_registration and not call["is_error"]:
+            # The command may be chained with others, so read the outcomes from the text instead of parsing all of it.
+            outcomes = re.findall(r'"outcome"\s*:\s*"([a-z_]+)"', call["text"])
+            finished = [outcome for outcome in outcomes if outcome in ("registered", "unchanged")]
+            registrations.append(finished[0] if finished else (outcomes[-1] if outcomes else None))
     done = [outcome for outcome in registrations if outcome in ("registered", "unchanged")]
     checks.append(
         check(

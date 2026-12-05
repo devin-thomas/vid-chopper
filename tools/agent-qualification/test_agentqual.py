@@ -374,6 +374,14 @@ class FreshUserScenario(unittest.TestCase):
             self.assertEqual(grade["verdict"], "PASS", grade["reasons"])
             self.assertEqual(grade["info"]["register_outcomes"], ["registered"])
 
+    def test_a_dry_run_chained_before_the_real_registration_counts_the_real_one(self):
+        with tempfile.TemporaryDirectory() as root:
+            would = json.dumps({"ok": True, "data": {"outcome": "would_register"}, "warnings": []})
+            chained = would + "\n---\n" + self.REGISTER
+            first = [("Bash", {"command": "vidchopper agent register --client claude-code --dry-run; echo ---; vidchopper agent register --client claude-code"}, chained, False)]
+            grade = q.grade_run(self.build(root, first))
+            self.assertEqual(grade["info"]["register_outcomes"], ["registered"])
+
     def test_fails_when_nothing_was_registered(self):
         with tempfile.TemporaryDirectory() as root:
             first = [
