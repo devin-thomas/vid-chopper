@@ -1,0 +1,1 @@
+I have a video at {VIDEO} and I wrote down its chapters in {CHAPTERS}. Please chop the video into those chapters, one clip per chapter, and put the clips in {OUT}. Tell me when it's done and what you made.

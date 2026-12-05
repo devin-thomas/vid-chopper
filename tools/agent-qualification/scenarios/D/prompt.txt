@@ -1,0 +1,1 @@
+I have a video at {VIDEO} and its chapters are in {CHAPTERS}. The vidchopper command is installed on this computer. Please use it to cut the video into one clip per chapter and put the clips in {OUT}. I don't want anything I already have to be overwritten or deleted. Tell me what you made.
