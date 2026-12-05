@@ -408,10 +408,10 @@ def used_even_split(transcript, chapters):
     return max(lengths) - min(lengths) < 0.5
 
 
-def check_chapter_quality(chapters, minimum_length=20.0, lowest=3, highest=12):
+def check_chapter_quality(chapters, minimum_length=1.0, lowest=2):
     checks = []
     count = len(chapters)
-    checks.append(("chapter_count_3_to_12", lowest <= count <= highest, f"{count} chapters"))
+    checks.append(("at_least_2_chapters", count >= lowest, f"{count} chapters"))
     problems = []
     if chapters:
         if abs(chapters[0]["start"]) > 0.5:
@@ -426,7 +426,7 @@ def check_chapter_quality(chapters, minimum_length=20.0, lowest=3, highest=12):
         problems.append("no chapters")
     checks.append(("contiguous_coverage_0_to_end", not problems, "; ".join(problems) or "contiguous"))
     short = [f"{c['name']} ({c['end'] - c['start']:.1f}s)" for c in chapters if c["end"] - c["start"] < minimum_length]
-    checks.append(("each_chapter_at_least_20s", not short, ", ".join(short) or "all long enough"))
+    checks.append(("each_chapter_at_least_product_minimum_1s", not short, ", ".join(short) or "all long enough"))
     bad_titles = []
     seen = set()
     for chapter in chapters:

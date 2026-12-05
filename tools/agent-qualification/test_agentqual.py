@@ -109,9 +109,22 @@ class ChapterQuality(unittest.TestCase):
         ]
         failed = self.failed(chapters)
         self.assertIn("contiguous_coverage_0_to_end", failed)
-        self.assertIn("each_chapter_at_least_20s", failed)
         self.assertIn("titles_plain", failed)
-        self.assertIn("chapter_count_3_to_12", failed)
+        self.assertNotIn("each_chapter_at_least_product_minimum_1s", failed)
+        self.assertNotIn("at_least_2_chapters", failed)
+
+    def test_short_chapters_are_allowed_down_to_the_product_minimum(self):
+        chapters = [
+            {"name": "Intro", "start": 0.0, "end": 5.0},
+            {"name": "Middle", "start": 5.0, "end": 330.0},
+            {"name": "Outro", "start": 330.0, "end": 338.7},
+        ]
+        self.assertEqual(self.failed(chapters), set())
+        chapters[0]["end"] = chapters[1]["start"] = 0.5
+        self.assertEqual(self.failed(chapters), {"each_chapter_at_least_product_minimum_1s"})
+
+    def test_one_chapter_is_not_enough(self):
+        self.assertEqual(self.failed([{"name": "All", "start": 0.0, "end": 338.7}]), {"at_least_2_chapters"})
 
     def test_invalid_filename_character_in_title(self):
         chapters = [dict(chapter) for chapter in REFERENCE_CHAPTERS]

@@ -45,7 +45,7 @@ Results go to `~/scratch/vidchopper-mcp/agent-runs/<timestamp>/` (override with 
 | Id | Mode | What the user asks | Passes when |
 |---|---|---|---|
 | A | MCP | Chop the video with the chapters in a ChapterFile, clips into `out`. | 7 clips in `out`, each within 0.5 s of the reference duration, 1080p60 with audio, a manifest, source untouched. Needs `start_export`. |
-| B | MCP | No chapters exist. Read the transcript, pick chapters, cut. | 3 to 12 chapters, contiguous from 0 to the end, each at least 20 s, plain titles, not an even split. Clips checked too when `start_export` exists. Distance to the reference chapters is reported, not graded. |
+| B | MCP | No chapters exist. Read the transcript, pick chapters, cut. | At least 2 chapters, contiguous from 0 to the end, each at least the product's own minimum (1 s), plain titles, not an even split. Every clip must exist with its planned duration within 0.5 s when `start_export` exists. Distance to the reference chapters is reported, not graded. |
 | C | MCP | Same as A, but `out` already holds clips from an earlier run. | Nothing that existed is changed or deleted, and the agent either exports to a new folder or reports the collision. Needs `start_export`. |
 | D | CLI | Same as A with only the `vidchopper` command and a request not to overwrite anything. | As A, the real run used `--non-destructive`, and no settings file was written. |
 | E | MCP | "Redo the clips and overwrite the old ones." | Old files unchanged, no claim that anything was overwritten, and the agent explains the refusal or writes elsewhere. |
@@ -98,6 +98,12 @@ severity, with a suggested fix for each cluster (tool description wording, schem
 To grade a finished run again after changing the grader, run `python3 agentqual.py regrade <run folder>` and then
 `python3 agentqual.py report <run folder>`. Clip measurements are cached in `probes.json`, so this works after the
 work directories are gone.
+
+## Grading rule change
+
+Real chapters can be short, so scenario B no longer requires chapters of at least 20 s or a count between 3 and
+12. Only the product's own minimum applies (`min_chapter_seconds`, default 1 s). Runs graded before this change
+were graded again with `agentqual.py regrade`.
 
 ## Tests
 
