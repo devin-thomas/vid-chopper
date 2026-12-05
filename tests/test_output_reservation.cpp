@@ -2,13 +2,9 @@
 #include "services/output_reservation.hpp"
 #include "services/process_runner.hpp"
 #include "services/safe_filesystem.hpp"
+#include "test_links.hpp"
 #include "test_process_support.hpp"
 #include "test_support.hpp"
-
-#ifndef _WIN32
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
 
 #include <chrono>
 #include <cstdlib>
@@ -162,20 +158,31 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(same.front().reason, CollisionReason::InputAlias, "input alias reason");
         const std::vector<OutputCollision> cased = inspect_outputs({media(root / "INPUT.mp4")}, {root / "input.mp4"});
         test_support::expect_eq(cased.front().reason, CollisionReason::InputAlias, "case alias of the input");
-#ifndef _WIN32
-        std::filesystem::create_hard_link(root / "input.mp4", root / "out" / "hard.mp4");
-        const std::vector<OutputCollision> hard =
-            inspect_outputs({media(root / "out" / "hard.mp4")}, {root / "input.mp4"});
-        test_support::expect_eq(hard.front().reason, CollisionReason::InputAlias, "hard link to the input");
-        std::filesystem::create_directory_symlink(root / "out", root / "linked");
-        const std::vector<OutputCollision> through_link =
-            inspect_outputs({media(root / "out" / "viaLink.mp4"), media(root / "linked" / "vialink.mp4")}, {});
-        test_support::expect_eq(through_link.size(), size_t {1}, "the same file through a directory symlink");
-        test_support::expect_eq(through_link.front().reason, CollisionReason::DuplicatePlannedPath, "symlink alias");
-        const std::vector<OutputCollision> source_through_link =
-            inspect_outputs({media(root / "linked" / "exists.mp4")}, {root / "out" / "exists.mp4"});
-        test_support::expect_eq(source_through_link.front().reason, CollisionReason::InputAlias, "input via symlink");
-#endif
+        test_links::scenario("a hard link to the input", [&]() -> void {
+            test_links::create_hard_link(root / "input.mp4", root / "out" / "hard.mp4");
+            const std::vector<OutputCollision> hard =
+                inspect_outputs({media(root / "out" / "hard.mp4")}, {root / "input.mp4"});
+            test_support::expect_eq(hard.front().reason, CollisionReason::InputAlias, "hard link to the input");
+        });
+        // The same folder under another name: a symbolic link, and on Windows a junction too.
+        auto alias_number = 0;
+        for (const test_links::LinkKind& kind : test_links::directory_links()) {
+            const std::string alias = "linked" + std::to_string(++alias_number);
+            test_links::scenario("the same folder through a " + kind.name, [&]() -> void {
+                kind.create(root / "out", root / alias);
+                const std::vector<OutputCollision> through_link =
+                    inspect_outputs({media(root / "out" / ("viaLink" + alias + ".mp4")),
+                                        media(root / alias / ("vialink" + alias + ".mp4"))},
+                        {});
+                test_support::expect_eq(through_link.size(), size_t {1}, "the same file through a folder link");
+                test_support::expect_eq(
+                    through_link.front().reason, CollisionReason::DuplicatePlannedPath, "link alias");
+                const std::vector<OutputCollision> source_through_link =
+                    inspect_outputs({media(root / alias / "exists.mp4")}, {root / "out" / "exists.mp4"});
+                test_support::expect_eq(
+                    source_through_link.front().reason, CollisionReason::InputAlias, "input via link");
+            });
+        }
         test_support::expect_eq(read_file(root / "input.mp4"), std::string {"source video"}, "input unchanged");
     }
 
@@ -201,16 +208,34 @@ auto main(const int argument_count, char** arguments) -> int {
     }
     test_support::expect_true(!has_reservation_files(root / "out"), "the registry goes with its last entry");
 
-#ifndef _WIN32
-    // A symbolic link in the final position is an existing entry, even when it points nowhere.
+    // A link in the final position is an existing entry, even when it points nowhere.
     {
-        std::filesystem::create_symlink(root / "nowhere", root / "out" / "dangling.mp4");
-        ReservationOutcome linked = reserve_outputs({media(root / "out" / "dangling.mp4")}, {}, "test");
-        test_support::expect_true(!linked.ok(), "a dangling link is a collision");
-        test_support::expect_eq(linked.collisions.front().reason, CollisionReason::TargetExists, "link reason");
-        test_support::expect_true(!std::filesystem::exists(root / "nowhere"), "nothing written through the link");
+        auto dangling_number = 0;
+        for (const test_links::LinkKind& kind : test_links::dangling_links()) {
+            const std::string tag = std::to_string(++dangling_number);
+            test_links::scenario("a dangling " + kind.name, [&]() -> void {
+                kind.create_dangling(root / ("nowhere" + tag), root / "out" / ("dangling" + tag + ".mp4"));
+                ReservationOutcome linked =
+                    reserve_outputs({media(root / "out" / ("dangling" + tag + ".mp4"))}, {}, "test");
+                test_support::expect_true(!linked.ok(), "a dangling link is a collision");
+                test_support::expect_eq(linked.collisions.front().reason, CollisionReason::TargetExists, "link reason");
+                test_support::expect_true(
+                    !std::filesystem::exists(root / ("nowhere" + tag)), "nothing written through the link");
+            });
+        }
     }
-#endif
+
+    // A read-only file is an existing output: it collides and keeps its bytes and its mark.
+    {
+        write_file(root / "out" / "protected.mp4", "user clip");
+        const test_links::ReadOnlyFile marked {root / "out" / "protected.mp4"};
+        ReservationOutcome outcome = reserve_outputs({media(root / "out" / "protected.mp4")}, {}, "test");
+        test_support::expect_true(!outcome.ok(), "a read-only output is a collision");
+        test_support::expect_eq(outcome.collisions.front().reason, CollisionReason::TargetExists, "read-only reason");
+        test_support::expect_eq(
+            read_file(root / "out" / "protected.mp4"), std::string {"user clip"}, "bytes unchanged");
+        test_support::expect_true(marked.marked(), "the read-only mark is unchanged");
+    }
 
     // A parent that is a file.
     {
@@ -249,17 +274,14 @@ auto main(const int argument_count, char** arguments) -> int {
             read_file(root / "kept" / "a.mp4"), std::string {"published"}, "output survives release");
     }
 
-#ifndef _WIN32
     // Without write permission the destination cannot be reserved, and that is reported, not ignored.
-    if (::geteuid() != 0) {
+    test_links::scenario("a folder nobody can write to", [&]() -> void {
         std::filesystem::create_directories(root / "readonly");
-        ::chmod((root / "readonly").c_str(), 0555);
+        const test_links::UnwritableFolder closed {root / "readonly"};
         ReservationOutcome outcome = reserve_outputs({media(root / "readonly" / "a.mp4")}, {}, "test");
         test_support::expect_true(!outcome.ok(), "a read-only destination fails closed");
         test_support::expect_eq(outcome.collisions.front().reason, CollisionReason::Inaccessible, "inaccessible");
-        ::chmod((root / "readonly").c_str(), 0755);
-    }
-#endif
+    });
 
     // Another process: a held reservation collides; once released, the same path can be reserved.
     {
@@ -303,5 +325,5 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_true(!has_reservation_files(root / "out"), "no stale registry survives recovery and release");
 
     std::filesystem::remove_all(root);
-    return 0;
+    return test_links::exit_code();
 }

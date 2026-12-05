@@ -80,6 +80,11 @@ enum class EntryState : u8 {
 // Identity of the entry at `path` without following a final symbolic link (invalid when absent).
 [[nodiscard]] auto entry_identity(const Path& path) -> EntryIdentity;
 
+// Gives `to` the access rights `from` has, so a copy of a private file is as private as the file: the permission bits
+// on POSIX; on Windows the access control list, with whether it inherits, and the read-only mark. Returns an
+// explanation when the rights could not be copied (the copy then has the rights its folder gives new files).
+[[nodiscard]] auto copy_access_rights(const Path& from, const Path& to) -> std::string;
+
 // Random lowercase hexadecimal text from the operating system's entropy source, 2 characters per byte.
 [[nodiscard]] auto random_hex(size_t byte_count) -> std::string;
 

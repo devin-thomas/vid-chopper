@@ -4,6 +4,8 @@
 #include "services/tool_discovery.hpp"
 
 #include <format>
+#include <string>
+#include <utility>
 
 namespace vidchopper {
 
@@ -194,6 +196,17 @@ auto describe_server_check(const HandshakeResult& result) -> std::string {
         result.tools.size());
 }
 
+namespace {
+
+// The command line and agent messages put commands between backticks for the terminal; a window shows the
+// characters as they are, so they are left out of what the window says.
+[[nodiscard]] auto without_backticks(std::string text) -> std::string {
+    std::erase(text, '`');
+    return text;
+}
+
+} // namespace
+
 auto describe_setup(const AgentSetupStatus& status, const SetupNotes& notes) -> SetupView {
     auto view = SetupView {.server = server_view(status, notes)};
     const bool server_usable = status.wanted.has_value();
@@ -203,7 +216,8 @@ auto describe_setup(const AgentSetupStatus& status, const SetupNotes& notes) -> 
         client_state_text(row, client, found == notes.clients.end() ? ClientNote {} : found->second);
         row.client_version = client.version;
         row.config_path = path_to_utf8(client.config_path);
-        row.restart_guidance = client.restart_message;
+        row.restart_guidance = without_backticks(client.restart_message);
+        row.detail = without_backticks(std::move(row.detail));
         if (status.wanted.has_value()) {
             row.manual_configuration = manual_configuration(client.kind, *status.wanted, status.platform);
         }

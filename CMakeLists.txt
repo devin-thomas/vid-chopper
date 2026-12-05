@@ -276,7 +276,10 @@ if(VIDCHOPPER_BUILD_TESTS)
         apply_vidchopper_warnings("${target_name}")
 
         add_test(NAME "${label_name}.${target_name}" COMMAND "${target_name}")
-        set_tests_properties("${label_name}.${target_name}" PROPERTIES LABELS "${label_name}")
+        # Exit code 77 is a test that ran and skipped scenarios the system cannot set up, for example symbolic links
+        # on a Windows account without Developer Mode (tests/test_links.hpp). CTest reports it as skipped, not passed.
+        set_tests_properties("${label_name}.${target_name}"
+            PROPERTIES LABELS "${label_name}" SKIP_RETURN_CODE 77)
     endfunction()
 
     add_vidchopper_test(vidchopper_test_timecode tests/test_timecode.cpp fast)
@@ -305,6 +308,7 @@ if(VIDCHOPPER_BUILD_TESTS)
     )
     add_vidchopper_test(vidchopper_test_export_runner tests/test_export_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_manifest_writer tests/test_manifest_writer.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_links_support tests/test_links_support.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_safe_filesystem tests/test_safe_filesystem.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_output_reservation tests/test_output_reservation.cpp fast vidchopper_services)
     add_vidchopper_test(

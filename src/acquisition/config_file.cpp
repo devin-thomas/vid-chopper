@@ -35,9 +35,10 @@ auto read_config_file(const Path& path) -> ConfigFileRead {
     auto error = std::error_code {};
     const std::filesystem::file_status status = std::filesystem::status(path, error);
     if (status.type() == std::filesystem::file_type::not_found) {
-        const std::filesystem::file_status link = std::filesystem::symlink_status(path, error);
-        if (link.type() == std::filesystem::file_type::symlink) {
-            result.error = "The path is a symbolic link to a file that does not exist.";
+        // Something is there that leads nowhere: a symbolic link, or on Windows a junction.
+        auto detail = std::string {};
+        if (entry_state(path, detail) == EntryState::Present) {
+            result.error = "The path is a link to a file that does not exist.";
             return result;
         }
         result.ok = true;
@@ -64,8 +65,6 @@ auto read_config_file(const Path& path) -> ConfigFileRead {
 }
 
 auto create_config_backup(const Path& target, const std::string& original) -> ConfigBackup {
-    auto error = std::error_code {};
-    const auto permissions = std::filesystem::status(target, error).permissions();
     const auto stamp =
         std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     for (auto attempt = 0; attempt < 4; ++attempt) {
@@ -73,7 +72,7 @@ auto create_config_backup(const Path& target, const std::string& original) -> Co
         const CreateResult created = create_file_exclusive(candidate, original);
         if (created.status == CreateStatus::Created) {
             // The backup holds the same content, so it gets the same access rights.
-            std::filesystem::permissions(candidate, permissions, std::filesystem::perm_options::replace, error);
+            static_cast<void>(copy_access_rights(target, candidate));
             return ConfigBackup {.ok = true, .path = candidate};
         }
         if (created.status == CreateStatus::Failed) {
@@ -133,7 +132,7 @@ auto write_config_file(const Path& path,
         static_cast<void>(remove_owned_file(backup, backup_identity));
         return ConfigWriteResult {.error = "Could not stage the new file: " + staged.detail};
     }
-    std::filesystem::permissions(temporary, original_permissions, std::filesystem::perm_options::replace, error);
+    static_cast<void>(copy_access_rights(target, temporary));
 
     // The last check before the rename: a client that rewrote the file meanwhile wins, and nothing is lost.
     std::string latest;
@@ -146,7 +145,11 @@ auto write_config_file(const Path& path,
     std::filesystem::rename(temporary, target, error);
     if (error) {
         discard();
-        return ConfigWriteResult {.error = "Could not replace the file: " + error.message(), .backup_path = backup};
+        auto message = "Could not replace the file: " + error.message();
+        if ((original_permissions & std::filesystem::perms::owner_write) == std::filesystem::perms::none) {
+            message += " The file is marked read-only, and it was left as it was.";
+        }
+        return ConfigWriteResult {.error = std::move(message), .backup_path = backup};
     }
     return ConfigWriteResult {.status = ConfigWriteStatus::Written, .written_path = target, .backup_path = backup};
 }

@@ -3,6 +3,7 @@
 #include "services/export_engine.hpp"
 #include "services/export_planner.hpp"
 #include "services/process_runner.hpp"
+#include "test_links.hpp"
 #include "test_process_support.hpp"
 #include "test_support.hpp"
 
@@ -187,26 +188,31 @@ auto main(const int argument_count, char** arguments) -> int {
         }
     }
 
-#ifndef _WIN32
-    // ---- A destination reached through a symbolic link is resolved once; files land in the real directory.
+    // ---- A destination reached through a link (a symbolic link, and on Windows a junction) is resolved once; files
+    // land in the real directory.
     {
-        const Path run_root = root / "linked-destination";
-        std::filesystem::create_directories(run_root / "real");
-        std::filesystem::create_directory_symlink(run_root / "real", run_root / "link");
-        ResolvedExportJob job = make_job(run_root);
-        for (PlannedExportSegment& segment : job.segments) {
-            segment.output_path = run_root / "link" / segment.output_path.filename();
-            segment.command.back() = path_to_utf8(segment.output_path);
+        auto link_number = 0;
+        for (const test_links::LinkKind& kind : test_links::directory_links()) {
+            const std::string tag = std::to_string(++link_number);
+            test_links::scenario("a destination behind a " + kind.name, [&]() -> void {
+                const Path run_root = root / ("linked-destination" + tag);
+                std::filesystem::create_directories(run_root / "real");
+                kind.create(run_root / "real", run_root / "link");
+                ResolvedExportJob job = make_job(run_root);
+                for (PlannedExportSegment& segment : job.segments) {
+                    segment.output_path = run_root / "link" / segment.output_path.filename();
+                    segment.command.back() = path_to_utf8(segment.output_path);
+                }
+                job.output_directory = run_root / "link";
+                auto fake = FakeFfmpeg {};
+                const CreateOnlyExportResult result = run_create_only_export(ExportEngine {fake.executor()}, {job}, {});
+                test_support::expect_true(result.ok(), "a linked destination works");
+                test_support::expect_eq(
+                    list_names(run_root / "real").size(), size_t {5}, "clips and manifests in the real directory");
+                test_support::expect_true(only_clips_and_manifests(run_root / "real"), "nothing left behind");
+            });
         }
-        job.output_directory = run_root / "link";
-        auto fake = FakeFfmpeg {};
-        const CreateOnlyExportResult result = run_create_only_export(ExportEngine {fake.executor()}, {job}, {});
-        test_support::expect_true(result.ok(), "a symlinked destination works");
-        test_support::expect_eq(
-            list_names(run_root / "real").size(), size_t {5}, "clips and manifests in the real directory");
-        test_support::expect_true(only_clips_and_manifests(run_root / "real"), "nothing left behind");
     }
-#endif
 
     // ---- Existing artifacts are refused before any process starts, and keep their bytes.
     {
@@ -266,6 +272,27 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_eq(result.admission_collisions.front().reason, CollisionReason::InputAlias, "input alias");
         test_support::expect_eq(read_file(job.segments[0].output_path), std::string {"the source"}, "source unchanged");
     }
+
+    // ---- A second name for the Source (a hard link) is the Source: it is reported as one, never written.
+    test_links::scenario("an output that is a hard link to the source", [&]() -> void {
+        const Path run_root = root / "hard-alias";
+        ResolvedExportJob job = make_job(run_root);
+        const Path source = run_root / "source.mp4";
+        write_file(source, "the source");
+        std::filesystem::create_directories(job.segments[0].output_path.parent_path());
+        test_links::create_hard_link(source, job.segments[0].output_path);
+        job.metadata.source_path = source;
+        auto fake = FakeFfmpeg {};
+        const CreateOnlyExportResult result = run_create_only_export(ExportEngine {fake.executor()}, {job}, {});
+        test_support::expect_true(
+            !result.admitted && fake.requests.empty(), "the run is refused before any process starts");
+        test_support::expect_eq(result.admission_collisions.front().reason,
+            CollisionReason::InputAlias,
+            "reported as an alias of the input");
+        test_support::expect_eq(read_file(source), std::string {"the source"}, "the source is unchanged");
+        test_support::expect_eq(
+            read_file(job.segments[0].output_path), std::string {"the source"}, "and so is its other name");
+    });
 
     // ---- Something appears at a final path mid-run: never replaced, reported, the rest preserved.
     for (const bool stop_on_first_error : {false, true}) {
@@ -448,5 +475,5 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_eq(read_file(root / "chapters.json"), std::string {"chapter file bytes"}, "chapter file");
 
     std::filesystem::remove_all(root);
-    return 0;
+    return test_links::exit_code();
 }

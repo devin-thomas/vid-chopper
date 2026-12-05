@@ -1,4 +1,5 @@
 #include "mcp_test_support.hpp"
+#include "test_links.hpp"
 
 #include <array>
 #include <filesystem>
@@ -519,17 +520,46 @@ auto test_save_chapter_file() -> void {
     test_support::expect_eq(
         error_code_of(over_directory), std::string {"OUTPUT_COLLISION"}, "a directory at the path is a collision");
 
-#ifndef _WIN32
-    // A dangling symbolic link is not followed and not replaced.
-    const Path link = fixture.root.path() / "link.json";
-    std::filesystem::create_symlink(fixture.root.path() / "nowhere.json", link);
-    const Json over_link =
-        call_tool(*fixture.harness, "save_chapter_file", Json {{"path", path_to_utf8(link)}, {"chapters", chapters}});
-    test_support::expect_eq(
-        error_code_of(over_link), std::string {"OUTPUT_COLLISION"}, "a symbolic link at the path is a collision");
-    test_support::expect_true(
-        !std::filesystem::exists(fixture.root.path() / "nowhere.json"), "and its target is not created");
-#endif
+    // A dangling link is not followed and not replaced: a symbolic link, and on Windows a junction too.
+    auto link_number = 0;
+    for (const test_links::LinkKind& kind : test_links::dangling_links()) {
+        const std::string tag = std::to_string(++link_number);
+        test_links::scenario("a dangling " + kind.name, [&]() -> void {
+            const Path link = fixture.root.path() / ("link" + tag + ".json");
+            kind.create_dangling(fixture.root.path() / ("nowhere" + tag + ".json"), link);
+            const Json over_link = call_tool(
+                *fixture.harness, "save_chapter_file", Json {{"path", path_to_utf8(link)}, {"chapters", chapters}});
+            test_support::expect_eq(
+                error_code_of(over_link), std::string {"OUTPUT_COLLISION"}, "a link at the path is a collision");
+            test_support::expect_true(!std::filesystem::exists(fixture.root.path() / ("nowhere" + tag + ".json")),
+                "and its target is not created");
+        });
+    }
+
+    // A read-only chapter file is an existing file: it collides and is not changed.
+    {
+        const Path locked = fixture.root.path() / "locked.json";
+        write_file(locked, "user chapters");
+        const test_links::ReadOnlyFile marked {locked};
+        const Json over_locked = call_tool(
+            *fixture.harness, "save_chapter_file", Json {{"path", path_to_utf8(locked)}, {"chapters", chapters}});
+        test_support::expect_eq(
+            error_code_of(over_locked), std::string {"OUTPUT_COLLISION"}, "a read-only file is a collision");
+        test_support::expect_eq(mcp_test::read_file(locked), std::string {"user chapters"}, "and keeps its bytes");
+        test_support::expect_true(marked.marked(), "and its mark");
+    }
+
+    // A folder nobody can write to fails the save without creating anything.
+    test_links::scenario("a folder nobody can write to", [&]() -> void {
+        const Path closed = fixture.root.path() / "closed";
+        std::filesystem::create_directories(closed);
+        const test_links::UnwritableFolder guard {closed};
+        const Json into_closed = call_tool(*fixture.harness,
+            "save_chapter_file",
+            Json {{"path", path_to_utf8(closed / "chapters.json")}, {"chapters", chapters}});
+        test_support::expect_true(into_closed["isError"].get<bool>(), "the save is refused");
+        test_support::expect_true(!std::filesystem::exists(closed / "chapters.json"), "and nothing is created");
+    });
 
     // YAML round trip with characters that need quoting.
     const Path yaml_target = fixture.root.path() / "tricky.yml";
@@ -1072,5 +1102,5 @@ auto main() -> int {
     test_plan_export_batch();
     test_cancelled_call_is_stopped();
     test_handler_exception_becomes_internal_error();
-    return 0;
+    return test_links::exit_code();
 }

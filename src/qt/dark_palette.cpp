@@ -31,6 +31,10 @@ auto apply_dark_palette(QApplication& app) -> void {
         "QPushButton { background-color: #26262c; border: 1px solid #414149; padding: 6px 12px; border-radius: 6px; }"
         "QPushButton:hover { background-color: #303038; }"
         "QPushButton:pressed { background-color: #383842; }"
+        // The style sheet colours every state, so the palette's disabled colours (#6e6e76) need their own rules, or a
+        // button that does nothing looks like one that does.
+        "QWidget:disabled { color: #6e6e76; }"
+        "QPushButton:disabled { background-color: #202024; border: 1px solid #303036; }"
         "QHeaderView::section { background-color: #202026; border: 0; padding: 6px; }"
         "QMenuBar::item:selected, QMenu::item:selected { background-color: #395ca6; }"
         "QProgressBar { background-color: #202026; border: 1px solid #303038; border-radius: 4px; text-align: center; }"

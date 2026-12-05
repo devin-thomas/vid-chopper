@@ -5,12 +5,14 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QImage>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTest>
 
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -75,6 +77,18 @@ namespace {
 
 [[nodiscard]] auto status_of(const McpSetupDialog& dialog, const int row) -> QString {
     return table_of(dialog)->item(row, 1)->text();
+}
+
+// The brightest pixel of a widget as drawn: the colour of its text, for a button on a dark background.
+[[nodiscard]] auto brightest_pixel(QWidget& widget) -> int {
+    const QImage picture = widget.grab().toImage();
+    auto brightest = 0;
+    for (auto y = 0; y < picture.height(); ++y) {
+        for (auto x = 0; x < picture.width(); ++x) {
+            brightest = std::max(brightest, qGray(picture.pixel(x, y)));
+        }
+    }
+    return brightest;
 }
 
 // Presses a button the way a keyboard user does: focus it and press Space.
@@ -249,6 +263,9 @@ auto states() -> void {
         test_support::expect_true(
             !button_named(*dialog, "Preview change")->isEnabled() && !button_named(*dialog, "Register")->isEnabled(),
             "nothing is offered for another program's entry");
+        test_support::expect_true(
+            brightest_pixel(*button_named(*dialog, "Register")) < brightest_pixel(*button_named(*dialog, "Refresh")),
+            "a button that does nothing is drawn dimmer than one that works");
     }
     {
         Fixture fixture;
@@ -272,15 +289,25 @@ auto save(McpSetupDialog& dialog, const QString& name) -> void {
         dialog.grab().save(QString::fromUtf8(folder) + "/" + name + ".png"), "saved " + name.toStdString());
 }
 
+// The pictures show the screen as it looks on the machine that draws them, so the fake machine is of that platform.
+auto make_ready_here(Fixture& fixture) -> void {
+    static_cast<void>(fixture.world.install_package());
+    fixture.world.add_claude_desktop();
+    fixture.world.add_fake_client("claude");
+    write_file(fixture.world.desktop_json(), "{\n  // mine\n  \"theme\": \"dark\"\n}\n");
+}
+
 auto screenshots() -> void {
     {
         Fixture fixture;
+        fixture.world.platform = current_config_environment().platform;
         const auto dialog = open_dialog(fixture);
         save(*dialog, "1-not-installed");
     }
     {
         Fixture fixture;
-        make_ready(fixture);
+        fixture.world.platform = current_config_environment().platform;
+        make_ready_here(fixture);
         const auto dialog = open_dialog(fixture);
         dialog->select_client(ClientKind::ClaudeDesktop);
         save(*dialog, "2-ready");
@@ -293,9 +320,11 @@ auto screenshots() -> void {
     }
     {
         Fixture fixture;
-        static_cast<void>(fixture.world.install_bundle());
+        fixture.world.platform = current_config_environment().platform;
+        static_cast<void>(fixture.world.install_package());
         fixture.world.add_claude_desktop();
         fixture.world.add_fake_client("claude");
+        fixture.world.add_fake_client("codex");
         write_file(fixture.world.desktop_json(),
             "{\"mcpServers\": {\"vidchopper\": {\"command\": "
             "\"/usr/bin/other-tool\"}}}");
@@ -308,7 +337,8 @@ auto screenshots() -> void {
     }
     {
         Fixture fixture;
-        make_ready(fixture);
+        fixture.world.platform = current_config_environment().platform;
+        make_ready_here(fixture);
         const auto dialog = open_dialog(fixture);
         dialog->select_client(ClientKind::ClaudeDesktop);
         fixture.world.handshake_works = false;
@@ -319,6 +349,16 @@ auto screenshots() -> void {
             "a change that stopped at the server check marks the server");
         test_support::expect_eq(times_said(*dialog, "did not run to the end"), 1, "the reason is given once");
         save(*dialog, "7-server-check-failed");
+    }
+    {
+        Fixture fixture;
+        fixture.world.platform = current_config_environment().platform;
+        static_cast<void>(fixture.world.install_package());
+        fixture.world.add_claude_desktop();
+        write_file(fixture.world.desktop_json(), "{ broken");
+        const auto dialog = open_dialog(fixture);
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        save(*dialog, "8-needs-attention");
     }
 }
 

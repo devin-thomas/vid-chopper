@@ -77,8 +77,7 @@ auto verify_mcp_handshake(
         .standard_input_file = input_path});
     static_cast<void>(remove_owned_file(input_path, created.identity));
     if (process.state != ProcessExitState::Success) {
-        result.error = "The server did not run to the end of the session: "
-            + (process.error_message.empty() ? process_exit_state_name(process.state) : process.error_message);
+        result.error = "The server did not run to the end of the session: " + process_failure_reason(process);
         return result;
     }
 

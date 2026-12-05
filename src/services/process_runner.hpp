@@ -53,4 +53,8 @@ using ProcessExecutor = std::function<ProcessResult(const ProcessRequest&)>;
 [[nodiscard]] auto is_default_process_executor(const ProcessExecutor& executor) noexcept -> bool;
 [[nodiscard]] auto process_exit_state_name(ProcessExitState state) -> std::string;
 
+// Why a process did not succeed, in words for a person: its own message when it has one, otherwise what happened
+// ("it exited with code 7."). The state names above are for logs and files, not for people.
+[[nodiscard]] auto process_failure_reason(const ProcessResult& result) -> std::string;
+
 } // namespace vidchopper

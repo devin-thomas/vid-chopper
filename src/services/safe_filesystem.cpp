@@ -6,6 +6,7 @@
 #ifdef _WIN32
 #define NOMINMAX
 #include <Windows.h>
+#include <aclapi.h>
 #else
 #include <cerrno>
 #include <cstring>
@@ -252,10 +253,13 @@ auto create_file_exclusive(const Path& path, const std::string_view content) -> 
         nullptr)};
     if (!handle.valid()) {
         const DWORD error_code = GetLastError();
+        // An existing link to a folder (a symbolic link or a junction) answers access denied, not "exists". The
+        // entry is there, so that is what is reported.
+        auto probe_detail = std::string {};
+        const bool exists = error_code == ERROR_FILE_EXISTS || error_code == ERROR_ALREADY_EXISTS
+            || (error_code == ERROR_ACCESS_DENIED && entry_state(path, probe_detail) == EntryState::Present);
         return CreateResult {
-            .status = error_code == ERROR_FILE_EXISTS || error_code == ERROR_ALREADY_EXISTS
-                ? CreateStatus::AlreadyExists
-                : CreateStatus::Failed,
+            .status = exists ? CreateStatus::AlreadyExists : CreateStatus::Failed,
             .detail = windows_error_text(error_code),
         };
     }
@@ -295,6 +299,47 @@ auto create_directory_exclusive(const Path& path) -> CreateResult {
     return CreateResult {.status = CreateStatus::Created, .identity = entry_identity(path)};
 }
 
+auto copy_access_rights(const Path& from, const Path& to) -> std::string {
+    auto descriptor = PSECURITY_DESCRIPTOR {nullptr};
+    auto list = static_cast<PACL>(nullptr);
+    DWORD error_code = GetNamedSecurityInfoW(
+        from.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &list, nullptr, &descriptor);
+    if (error_code != ERROR_SUCCESS) {
+        return std::format(
+            "Could not read the access rights of '{}': {}", path_to_utf8(from), windows_error_text(error_code));
+    }
+    // An access list that is protected has stopped inheriting from its folder, and the copy must stop too, or it
+    // would gain whatever the folder gives. One that inherits is rebuilt from the copy's own folder, which is the same
+    // folder when the copy sits beside the file.
+    auto control = SECURITY_DESCRIPTOR_CONTROL {0};
+    auto revision = DWORD {0};
+    const bool protected_list =
+        GetSecurityDescriptorControl(descriptor, &control, &revision) != FALSE && (control & SE_DACL_PROTECTED) != 0;
+    error_code = SetNamedSecurityInfoW(const_cast<LPWSTR>(to.c_str()),
+        SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION
+            | (protected_list ? PROTECTED_DACL_SECURITY_INFORMATION : UNPROTECTED_DACL_SECURITY_INFORMATION),
+        nullptr,
+        nullptr,
+        list,
+        nullptr);
+    LocalFree(descriptor);
+    if (error_code != ERROR_SUCCESS) {
+        return std::format(
+            "Could not set the access rights of '{}': {}", path_to_utf8(to), windows_error_text(error_code));
+    }
+    const DWORD source = GetFileAttributesW(from.c_str());
+    const DWORD copy = GetFileAttributesW(to.c_str());
+    if (source != INVALID_FILE_ATTRIBUTES && copy != INVALID_FILE_ATTRIBUTES) {
+        const DWORD wanted = (copy & ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY)) | (source & FILE_ATTRIBUTE_READONLY);
+        if (wanted != copy && SetFileAttributesW(to.c_str(), wanted) == FALSE) {
+            return std::format(
+                "Could not set the attributes of '{}': {}", path_to_utf8(to), windows_error_text(GetLastError()));
+        }
+    }
+    return {};
+}
+
 auto entry_identity(const Path& path) -> EntryIdentity {
     const auto handle = FileHandle {CreateFileW(path.c_str(),
         0,
@@ -320,7 +365,19 @@ auto remove_owned_file(const Path& path, const EntryIdentity& identity) -> std::
         return std::format("Not removing '{}': it is no longer the file this run created.", path_to_utf8(path));
     }
     if (DeleteFileW(path.c_str()) == FALSE) {
-        return std::format("Could not remove '{}': {}", path_to_utf8(path), windows_error_text(GetLastError()));
+        auto error_code = GetLastError();
+        // This run created the file, and may itself have marked it read-only (a staged copy of a read-only file keeps
+        // the mark). Windows will not delete a read-only file, so the mark of this file, and only this file, is lifted.
+        const DWORD attributes = GetFileAttributesW(path.c_str());
+        if (error_code == ERROR_ACCESS_DENIED && attributes != INVALID_FILE_ATTRIBUTES
+            && (attributes & FILE_ATTRIBUTE_READONLY) != 0
+            && SetFileAttributesW(path.c_str(), attributes & ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY)) != FALSE) {
+            if (DeleteFileW(path.c_str()) != FALSE) {
+                return {};
+            }
+            error_code = GetLastError();
+        }
+        return std::format("Could not remove '{}': {}", path_to_utf8(path), windows_error_text(error_code));
     }
     return {};
 }
@@ -435,6 +492,19 @@ auto create_directory_exclusive(const Path& path) -> CreateResult {
         };
     }
     return CreateResult {.status = CreateStatus::Created, .identity = entry_identity(path)};
+}
+
+auto copy_access_rights(const Path& from, const Path& to) -> std::string {
+    auto error = std::error_code {};
+    const auto rights = std::filesystem::status(from, error).permissions();
+    if (error) {
+        return std::format("Could not read the permissions of '{}': {}", path_to_utf8(from), error.message());
+    }
+    std::filesystem::permissions(to, rights, std::filesystem::perm_options::replace, error);
+    if (error) {
+        return std::format("Could not set the permissions of '{}': {}", path_to_utf8(to), error.message());
+    }
+    return {};
 }
 
 auto entry_identity(const Path& path) -> EntryIdentity {

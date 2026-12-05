@@ -93,7 +93,7 @@ the product depends on it.
 The server runs exports in the background (`start_export`, `get_export_status`, `cancel_export`,
 `get_export_result`, `list_export_jobs`, `verify_outputs`). `--max-concurrent-exports <1 to 8>` sets how many
 exports encode at once (default 2); more wait in a queue of 16. When the server ends, by end of input or by SIGTERM,
-SIGINT or SIGHUP, it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
+SIGINT or SIGHUP (on Windows, Ctrl+C, Ctrl+Break or closing its console), it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
 that were finished. If the server is killed outright, a guardian process (macOS and Linux) or a job object
 (Windows) stops ffmpeg. Output reservations keep their state in one small registry file per destination folder and
 hold one open handle per process, so the number of clips in a batch does not change how many files the server has

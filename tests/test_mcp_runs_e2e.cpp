@@ -1,10 +1,12 @@
 // End to end for asynchronous exports: starts the real VidChopperMCP executable and the real ffmpeg, follows an
 // export with get_export_status, and proves that no ffmpeg process outlives the server however it ends: end of
-// input, a forced stop (SIGKILL, or TerminateProcess on Windows), SIGTERM on POSIX, and cancel_export. The processes
+// input, a forced stop (SIGKILL, or TerminateProcess on Windows), a termination request (SIGTERM on POSIX, Ctrl+Break
+// on Windows), and cancel_export. The processes
 // are found by a marker unique to each test's output folder.
 #include "mcp_test_support.hpp"
 #include "packaged_executables.hpp"
 #include "services/process_runner.hpp"
+#include "test_process_support.hpp"
 
 #include <array>
 #include <chrono>
@@ -55,8 +57,11 @@ struct ReadChunk {
 // A running VidChopperMCP with pipes on its standard input and output.
 class McpProcess final {
 public:
-    McpProcess(const std::vector<std::string>& arguments, const Path& error_log) {
-        start(arguments, error_log);
+    // `own_process_group` starts the server in a process group of its own on Windows, which is what lets a test send
+    // Ctrl+Break to it alone. Ctrl+C is not delivered to a group started that way, so the Ctrl+C test turns it off.
+    // POSIX has no use for it.
+    McpProcess(const std::vector<std::string>& arguments, const Path& error_log, const bool own_process_group = true) {
+        start(arguments, error_log, own_process_group);
     }
     McpProcess(const McpProcess&) = delete;
     auto operator=(const McpProcess&) -> McpProcess& = delete;
@@ -155,6 +160,40 @@ public:
         TerminateProcess(process_, 137);
     }
 
+    // The termination request of a console program. A process can only send a console event from inside the target's
+    // console, so a short-lived copy of this test program with no console of its own attaches to the server's console
+    // and sends it; see send_console_event_from_helper. Ctrl+Break goes to the server's process group alone; Ctrl+C
+    // goes to everything on the server's console, which is the server and the helper.
+    auto request_termination(const bool ctrl_c = false) const -> void {
+        const Path self = test_process_support::executable_path();
+        auto command_line = quote_argument(self.wstring())
+            + (ctrl_c ? L" --send-console-event c " : L" --send-console-event break ") + std::to_wstring(process_id_);
+        auto startup = STARTUPINFOW {};
+        startup.cb = sizeof(startup);
+        auto information = PROCESS_INFORMATION {};
+        test_support::expect_true(CreateProcessW(self.c_str(),
+                                      command_line.data(),
+                                      nullptr,
+                                      nullptr,
+                                      FALSE,
+                                      DETACHED_PROCESS,
+                                      nullptr,
+                                      nullptr,
+                                      &startup,
+                                      &information)
+                != FALSE,
+            "the console event sender starts");
+        CloseHandle(information.hThread);
+        WaitForSingleObject(information.hProcess, 20'000);
+        auto code = DWORD {1};
+        GetExitCodeProcess(information.hProcess, &code);
+        CloseHandle(information.hProcess);
+        test_support::expect_eq(code, DWORD {0}, "the console event was sent");
+    }
+
+    // What the server's handler for a console event ends the process with.
+    static constexpr auto terminated_exit_code = 1;
+
     static constexpr auto killed_exit_code = 137;
 #else
     auto close_input() -> void {
@@ -186,6 +225,14 @@ public:
         signal(SIGKILL);
     }
 
+    // The termination request of a POSIX program.
+    auto request_termination(const bool = false) const -> void {
+        signal(SIGTERM);
+    }
+
+    // What a process ended by that signal reports.
+    static constexpr auto terminated_exit_code = 128 + SIGTERM;
+
     static constexpr auto killed_exit_code = 128 + SIGKILL;
 #endif
 
@@ -196,6 +243,7 @@ private:
 
 #ifdef _WIN32
     HANDLE process_ {nullptr};
+    DWORD process_id_ {0};
     HANDLE input_ {nullptr};
     HANDLE output_ {nullptr};
 
@@ -224,7 +272,7 @@ private:
         return quoted;
     }
 
-    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+    auto start(const std::vector<std::string>& arguments, const Path& error_log, const bool own_process_group) -> void {
         auto inheritable = SECURITY_ATTRIBUTES {.nLength = sizeof(SECURITY_ATTRIBUTES), .bInheritHandle = TRUE};
         HANDLE child_input = nullptr;
         HANDLE child_output = nullptr;
@@ -249,6 +297,11 @@ private:
         for (const std::string& argument : arguments) {
             command_line += L" " + quote_argument(path_from_utf8(argument).wstring());
         }
+        if (!own_process_group) {
+            // A child inherits whether Ctrl+C is ignored from its parent, and a test run started from a script host
+            // may have it ignored. Ctrl+C is turned back on here so that the server gets it as it would from a console.
+            SetConsoleCtrlHandler(nullptr, FALSE);
+        }
         auto startup = STARTUPINFOW {};
         startup.cb = sizeof(startup);
         startup.dwFlags = STARTF_USESTDHANDLES;
@@ -261,7 +314,7 @@ private:
             nullptr,
             nullptr,
             TRUE,
-            CREATE_NO_WINDOW,
+            CREATE_NO_WINDOW | (own_process_group ? CREATE_NEW_PROCESS_GROUP : 0),
             nullptr,
             nullptr,
             &startup,
@@ -272,6 +325,7 @@ private:
         test_support::expect_true(created != FALSE, "the server starts");
         CloseHandle(information.hThread);
         process_ = information.hProcess;
+        process_id_ = information.dwProcessId;
     }
 
     auto stop_if_running() -> void {
@@ -326,7 +380,7 @@ private:
     int input_ {-1};
     int output_ {-1};
 
-    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+    auto start(const std::vector<std::string>& arguments, const Path& error_log, const bool) -> void {
         auto input = std::array<int, 2> {};
         auto output = std::array<int, 2> {};
         test_support::expect_true(::pipe(input.data()) == 0 && ::pipe(output.data()) == 0, "pipes");
@@ -641,16 +695,33 @@ auto test_end_of_input_reaps_ffmpeg(const Path& slow) -> void {
     expect_no_staging(session.output);
 }
 
-#ifndef _WIN32
-// Windows has no SIGTERM for a server without a console; its two ways to end are end of input and a forced stop.
-auto test_sigterm_reaps_ffmpeg(const Path& slow) -> void {
+// A termination request (SIGTERM, or Ctrl+Break on Windows) cancels the exports, stops and reaps ffmpeg, removes the
+// staging files and ends the server.
+auto test_termination_request_reaps_ffmpeg(const Path& slow) -> void {
     Session session;
     McpProcess server {session.server_arguments(), session.root.path() / "server.log"};
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
-    server.signal(SIGTERM);
+    server.request_termination();
     const std::optional<int> exit_code = server.wait_exit(seconds {20});
-    test_support::expect_true(exit_code.has_value() && *exit_code == 128 + SIGTERM, "SIGTERM ends the server");
+    test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
+        "a termination request ends the server");
+    test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
+    expect_no_staging(session.output);
+}
+
+#ifdef _WIN32
+// Ctrl+C, which a person at a console presses, does the same as Ctrl+Break.
+auto test_ctrl_c_reaps_ffmpeg(const Path& slow) -> void {
+    Session session;
+    McpProcess server {session.server_arguments(), session.root.path() / "server.log", false};
+    server.handshake();
+    static_cast<void>(start_slow_export(server, session, slow, session.marker));
+    server.request_termination(true);
+    const std::optional<int> exit_code = server.wait_exit(seconds {20});
+    test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
+        "Ctrl+C ends the server, exit code "
+            + (exit_code.has_value() ? std::to_string(*exit_code) : "none (still running)"));
     test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
     expect_no_staging(session.output);
 }
@@ -713,7 +784,34 @@ auto test_the_concurrency_option() -> void {
 
 } // namespace
 
-auto main() -> int {
+#ifdef _WIN32
+// Runs in a short-lived copy of this program with no console: joins the console of the server with the given process
+// id and sends Ctrl+Break to that process's group, or Ctrl+C to the console. This program ignores Ctrl+C while it does.
+auto send_console_event_from_helper(const std::string& event, const DWORD server_id) -> int {
+    if (AttachConsole(server_id) == FALSE) {
+        return 2;
+    }
+    auto sent = FALSE;
+    if (event == "c") {
+        SetConsoleCtrlHandler(nullptr, TRUE);
+        sent = GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
+    } else {
+        sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, server_id);
+    }
+    FreeConsole();
+    return sent != FALSE ? 0 : 3;
+}
+#endif
+
+auto main(const int argument_count, char** arguments) -> int {
+#ifdef _WIN32
+    if (argument_count == 4 && std::string {arguments[1]} == "--send-console-event") {
+        return send_console_event_from_helper(arguments[2], static_cast<DWORD>(std::stoul(arguments[3])));
+    }
+#else
+    static_cast<void>(argument_count);
+    static_cast<void>(arguments);
+#endif
     const TempDir media {"runs e2e media"};
     const Path short_video = media.path() / "short_video.mp4";
     const Path slow = media.path() / "slow.mp4";
@@ -723,8 +821,9 @@ auto main() -> int {
     test_an_export_is_followed_to_its_result(short_video);
     test_cancel_export_stops_ffmpeg(slow);
     test_end_of_input_reaps_ffmpeg(slow);
-#ifndef _WIN32
-    test_sigterm_reaps_ffmpeg(slow);
+    test_termination_request_reaps_ffmpeg(slow);
+#ifdef _WIN32
+    test_ctrl_c_reaps_ffmpeg(slow);
 #endif
     test_a_forced_stop_does_not_orphan_ffmpeg(slow);
     test_a_second_server_cannot_clobber_the_first(short_video);
