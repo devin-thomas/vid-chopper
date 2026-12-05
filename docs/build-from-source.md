@@ -82,6 +82,14 @@ The CLI executable is `VidChopperCLI.exe` on Windows and `VidChopperCLI` on Unix
 CLI flag surface is defined by `src/cli/cli_arguments.cpp`; use `--help` from the built executable rather
 than assuming a future flag exists.
 
+The stdio MCP server is built by the same configure with `VIDCHOPPER_BUILD_MCP=ON` (the default and the
+presets' value). It produces `VidChopperMCP` (`VidChopperMCP.exe` on Windows), which needs no Qt, no GUI and no
+runtime beyond FFmpeg and ffprobe. `VidChopperMCP --version` prints the version and `VidChopperMCP --describe`
+prints a JSON descriptor of the server and its tools; with no flag it serves the Model Context Protocol on
+stdin and stdout and writes diagnostics to stderr. `tools/mcp-inspector-smoke.sh <path to VidChopperMCP>` checks
+the built server with the official MCP Inspector CLI when Node.js is installed; it is a check only and no part of
+the product depends on it.
+
 ## Verify on macOS and Linux
 
 `tools/verify.sh` is the Unix counterpart of `tools/verify.ps1`. Run it from the repository root with
