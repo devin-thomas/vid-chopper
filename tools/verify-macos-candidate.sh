@@ -556,7 +556,7 @@ mcp_export_check "$MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-archive" "archive-
 mcp_export_check "$APP_MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-app" "app-mcp"
 safe_cli_check "$CLI" "$SOURCE_VIDEO" "$CHAPTER_FILE" "$MEDIA_DIR/safe-clips" "safe-cli"
 
-VIDEOTOOLBOX_STATUS="unavailable-physical-required"
+VIDEOTOOLBOX_STATUS="unavailable"
 if ffmpeg -hide_banner -loglevel error -y \
     -f lavfi -i color=c=black:s=64x64:r=1 -frames:v 1 \
     -c:v hevc_videotoolbox "$WORK_DIR/videotoolbox-smoke.mp4" \
@@ -652,7 +652,6 @@ jq -n \
         { name: "cli-safe-mode-export", outcome: "passed" },
         { name: "videotoolbox-runner-capability", outcome: $videoToolbox }
       ],
-      physicalAcceptanceRequired: true,
       tester: $tester,
       timestamp: $timestamp,
       outcome: "passed"

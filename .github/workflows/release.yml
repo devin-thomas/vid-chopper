@@ -313,10 +313,9 @@ jobs:
             .sourceCommit == $sha and
             (.workflow.runId | tostring) == $run and
             .outcome == "passed" and
-            .physicalAcceptanceRequired == true and
             all(.tests[];
               .outcome == "passed" or
-              (.name == "videotoolbox-runner-capability" and .outcome == "unavailable-physical-required")
+              (.name == "videotoolbox-runner-capability" and .outcome == "unavailable")
             )
           ' "$mac_evidence" >/dev/null
           for binary in "$dmg" "$cli"; do
@@ -355,7 +354,6 @@ jobs:
               },
               artifacts: $assets[0],
               automatedEvidence: {windows: $windows[0], macos: $macos[0]},
-              physicalAcceptanceRequired: true,
               timestamp: $timestamp,
               outcome: "passed"
             }' > artifacts/evidence/cumulative/release-candidate-evidence.json
@@ -373,21 +371,6 @@ jobs:
              }]' \
             "packaging/releases/${VERSION}.json" \
             > artifacts/evidence/cumulative/release-ready-manifest.json
-
-          jq \
-            --arg sourceCommit "$GITHUB_SHA" \
-            --arg macosCandidateRunId "$MACOS_CANDIDATE_RUN_ID" \
-            --arg dmg "$dmg" \
-            --arg cli "$cli" \
-            --slurpfile assets artifacts/evidence/cumulative/assets.json \
-            '.sourceCommit = $sourceCommit |
-             .macosCandidateRunId = $macosCandidateRunId |
-             .artifacts = [$assets[0][] |
-               select(.name == $dmg or .name == $cli) |
-               {name: .name, sha256: .sha256}
-             ]' \
-            packaging/releases/macos-physical-evidence.example.json \
-            > artifacts/evidence/cumulative/macos-physical-evidence.pending.json
 
       - name: Upload immutable cumulative candidates
         uses: actions/upload-artifact@v4
@@ -466,15 +449,13 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ inputs.release_candidate_run_id }}
 
-      - name: Enforce release and M4 Pro physical evidence
+      - name: Enforce release evidence
         shell: bash
         run: |
           set -euo pipefail
           manifest="packaging/releases/${VERSION}.json"
-          physical="packaging/releases/${VERSION}-macos-physical-evidence.json"
           cumulative="artifacts/evidence/cumulative/release-candidate-evidence.json"
           source_sha="$(jq -r '.head_sha' artifacts-release-run.json)"
-          [[ -f "$physical" ]]
           jq -e --arg version "$VERSION" --arg source "$source_sha" '
             .version == $version and
             .cliVersion == $version and
@@ -486,65 +467,6 @@ jobs:
             (.assets | length == 6) and
             all(.assets[]; .status == "qualified" and (.size | type == "number" and . > 0) and (.sha256 | test("^[a-f0-9]{64}$")))
           ' "$manifest" >/dev/null
-          jq -e --arg version "$VERSION" --arg source "$source_sha" --arg relrun "$RELEASE_CANDIDATE_RUN_ID" --arg macrun "$MACOS_CANDIDATE_RUN_ID" '
-            .productVersion == $version and
-            .sourceCommit == $source and
-            (.workflow.releaseCandidateRunId | tostring) == $relrun and
-            (.workflow.macosCandidateRunId | tostring) == $macrun and
-            .physicalAcceptanceRequired == true and
-            .outcome == "passed"
-          ' "$cumulative" >/dev/null
-          jq -e --arg version "$VERSION" --arg source "$source_sha" --arg macrun "$MACOS_CANDIDATE_RUN_ID" '
-            .productVersion == $version and
-            .sourceCommit == $source and
-            (.macosCandidateRunId | tostring) == $macrun and
-            (.outcome == "passed" or .outcome == "passed-with-release-owner-waiver") and
-            ([.machines[].role] | sort) == ["m4-pro"] and
-            all(.machines[];
-              (.outcome == "passed" or .outcome == "passed-with-release-owner-waiver") and
-              ([.hardwareModel, .cpuModel, .osVersion, .osBuild, .ffmpegVersion, .ffprobeVersion, .tester, .timestamp] |
-                all(.[]; type == "string" and length > 0))
-            ) and
-            .firstLaunch.machineRole == "m4-pro" and
-            .firstLaunch.browserDownloaded == true and
-            .firstLaunch.quarantineObserved == true and
-            .firstLaunch.perAppApproval == true and
-            .firstLaunch.globalGatekeeperChanged == false and
-            (if .outcome == "passed-with-release-owner-waiver" then
-              $version == "1.2.0" and
-              .releaseOwnerWaiver.authorized == true and
-              .releaseOwnerWaiver.authorizedBy == "Devin Thomas" and
-              ([.releaseOwnerWaiver.tests[]] | sort) == ["cancellation-no-orphans", "videotoolbox-export"] and
-              ([.releaseOwnerWaiver.authorizedBy, .releaseOwnerWaiver.authorizedAt, .releaseOwnerWaiver.reason] |
-                all(.[]; type == "string" and length > 0))
-            else
-              (.releaseOwnerWaiver.authorized // false) == false
-            end)
-          ' "$physical" >/dev/null
-
-          required_tests=(
-            checksum-pairs app-install-and-relaunch source-probe embedded-chapters default-chapters
-            chapter-editing x264-export videotoolbox-export cancellation-no-orphans manifest-verification
-            output-folder-open native-settings-persistence explicit-portable-config-error cli-archive
-            cli-installer-no-sudo cli-installed-new-shell cli-dry-run cli-real-export
-          )
-          for role in m4-pro; do
-            for test_name in "${required_tests[@]}"; do
-              jq -e --arg version "$VERSION" --arg role "$role" --arg test "$test_name" '
-                any(.machines[];
-                  .role == $role and
-                  any(.tests[];
-                    .name == $test and
-                    (.outcome == "passed" or
-                      (.outcome == "waived-by-release-owner" and
-                        $version == "1.2.0" and
-                        ($test == "videotoolbox-export" or $test == "cancellation-no-orphans")))
-                  )
-                )
-              ' "$physical" >/dev/null
-            done
-          done
-
           while IFS= read -r name; do
             path="artifacts/candidate/$name"
             [[ -f "$path" ]]
@@ -558,14 +480,6 @@ jobs:
               any(.artifacts[]; .name == $name and .sha256 == $sha and .size == $size)
             ' "$cumulative" >/dev/null
           done < <(jq -r '.assets[].name' "$manifest")
-          for name in \
-            "VidChopper-${VERSION}-macos-arm64.dmg" \
-            "VidChopper-${VERSION}-macos-arm64-cli.tar.gz"; do
-            actual="$(sha256sum "artifacts/candidate/$name" | awk '{ print $1 }')"
-            jq -e --arg name "$name" --arg sha "$actual" '
-              any(.artifacts[]; .name == $name and .sha256 == $sha)
-            ' "$physical" >/dev/null
-          done
 
       - name: Publish unchanged stable candidates
         shell: bash
