@@ -108,7 +108,8 @@ auto apply_needs_a_preview() -> void {
     test_support::expect_true(!contains(after_removal, "vidchopper") && contains(after_removal, "// mine")
             && contains(after_removal, "\"theme\": \"dark\""),
         "only the vidchopper entry went; the comment and the setting stayed");
-    test_support::expect_true(desktop_state(controller) == SetupClientState::NotRegistered, "and it is not registered");
+    test_support::expect_true(desktop_state(controller) == SetupClientState::RestartNeeded,
+        "and Claude Desktop has to be restarted to notice");
 }
 
 // Cancelling during the server check stops the child, writes nothing and leaves the screen as it was.

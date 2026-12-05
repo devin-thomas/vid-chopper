@@ -123,7 +123,7 @@ auto opening_changes_nothing() -> void {
     test_support::expect_true(!button_named(*dialog, "Register")->isEnabled(), "Register waits for a preview");
     test_support::expect_true(button_named(*dialog, "Preview change")->isEnabled(), "Preview is available");
     test_support::expect_true(!button_named(*dialog, "Cancel operation")->isVisible(), "nothing to cancel");
-    test_support::expect_true(fact_value(*dialog, "Configuration").endsWith("claude_desktop_config.json"),
+    test_support::expect_true(fact_value(*dialog, "Configuration").endsWith(".claude.json"),
         "the configuration path is kept whole, and only drawn elided");
 }
 
@@ -312,10 +312,12 @@ auto screenshots() -> void {
         const auto dialog = open_dialog(fixture);
         dialog->select_client(ClientKind::ClaudeDesktop);
         fixture.world.handshake_works = false;
-        press(*dialog, "Check server");
-        test_support::expect_true(wait_until_idle(dialog->controller()), "check");
         press(*dialog, "Preview change");
         test_support::expect_true(wait_until_idle(dialog->controller()), "preview");
+        // The server section says what failed and the change section says what to do: nothing is said twice.
+        test_support::expect_true(label_with_name(*dialog, "MCP server status")->text() == "Server check failed",
+            "a change that stopped at the server check marks the server");
+        test_support::expect_eq(times_said(*dialog, "did not run to the end"), 1, "the reason is given once");
         save(*dialog, "7-server-check-failed");
     }
 }

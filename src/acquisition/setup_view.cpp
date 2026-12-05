@@ -250,8 +250,8 @@ auto describe_registration(const RegistrationResult& result, const ClientKind cl
         view.headline = result.message;
     } else if (result.error_code == server_check_failed_code) {
         view.headline = "The server failed its check, so nothing was registered.";
-        view.detail = (result.handshake.has_value() ? result.handshake->error + " " : std::string {})
-            + "Reinstall VidChopper, then register again.";
+        view.detail = "Reinstall VidChopper, then register again.";
+        view.server_error = result.handshake.has_value() ? result.handshake->error : std::string {};
         view.server_check_failed = true;
     } else {
         view.headline = result.message;

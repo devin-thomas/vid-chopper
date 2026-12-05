@@ -114,6 +114,8 @@ struct ResultView {
     bool server_check_failed {false};
     std::string headline;
     std::string detail;
+    // Why the server failed its check, when that is what stopped the change.
+    std::string server_error;
     // Where the copy of the previous configuration file was written, when one
     // was.
     std::string backup_path;

@@ -257,6 +257,7 @@ auto results_in_words() -> void {
     const ResultView failed = describe_registration(broken, ClientKind::ClaudeDesktop);
     test_support::expect_true(!failed.ok && failed.server_check_failed && !failed.changed,
         "a server that fails its check is not registered and is distinguishable");
+    test_support::expect_true(!failed.server_error.empty(), "the reason is kept for the server section");
     test_support::expect_true(!contains(failed.detail, "--describe") && !contains(failed.detail, "`")
             && contains(failed.detail, "Reinstall VidChopper"),
         "the failure says what to do without command lines: " + failed.detail);

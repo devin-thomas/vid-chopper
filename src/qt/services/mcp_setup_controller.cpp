@@ -207,6 +207,10 @@ auto McpSetupController::complete(const std::shared_ptr<TaskState>& task, Outcom
     if (report.server_check.has_value()) {
         notes_.server_check = report.server_check;
     }
+    if (report.result.has_value() && report.result->server_check_failed) {
+        // A change that stopped at the server check is also a failed server check: the server section says why.
+        notes_.server_check = HandshakeResult {.ok = false, .error = report.result->server_error};
+    }
     if (report.result.has_value() && report.operation == SetupOperation::Preview && report.result->ok
         && !report.result->changed) {
         previewed_[report.client] = task->action;

@@ -112,7 +112,7 @@ auto McpSetupDialog::build_ui() -> void {
     clients_table_->setFocusPolicy(Qt::StrongFocus);
     clients_table_->setAccessibleName("Agent clients");
     clients_table_->setAccessibleDescription("Use the arrow keys to choose a client.");
-    clients_table_->setMaximumHeight(130);
+    clients_table_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     clients->addWidget(clients_table_);
     layout->addLayout(clients);
 
@@ -163,6 +163,8 @@ auto McpSetupDialog::build_ui() -> void {
     check_button_ = add_button("Check &server");
     preview_button_ = add_button("&Preview change");
     apply_button_ = add_button("&Register");
+    // The button says Register or Remove entry; it keeps room for the longer one.
+    apply_button_->setMinimumWidth(QPushButton {"Remove en&try"}.sizeHint().width());
     copy_button_ = add_button("Copy &configuration");
     buttons->addStretch(1);
     cancel_button_ = add_button("Cancel &operation");
@@ -311,6 +313,9 @@ auto McpSetupDialog::fill_view() -> void {
         clients_table_->setItem(row, status_column, status);
     }
     clients_table_->resizeColumnToContents(name_column);
+    // Tall enough for every row, so the table never scrolls: a client is never hidden below the fold.
+    clients_table_->setFixedHeight(clients_table_->horizontalHeader()->height()
+        + clients_table_->rowHeight(0) * clients_table_->rowCount() + 2 * clients_table_->frameWidth());
 
     // Keep the chosen client; otherwise start on the first one that something can be done for.
     auto row = -1;
@@ -351,8 +356,7 @@ auto McpSetupDialog::show_selected_client() -> void {
             }
         }
         show_text(client_detail_, lines.join('\n'));
-        const bool present =
-            row.state != SetupClientState::ClientMissing && row.state != SetupClientState::Unsupported;
+        const bool present = row.state != SetupClientState::ClientMissing && row.state != SetupClientState::Unsupported;
         auto facts = std::vector<std::pair<QString, QString>> {};
         if (!row.client_version.empty()) {
             facts.emplace_back("Version", qt_text(row.client_version));
