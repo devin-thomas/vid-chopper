@@ -8,6 +8,7 @@
 #include <Windows.h>
 #else
 #include <cerrno>
+#include <csignal>
 #include <cstring>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -16,6 +17,7 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -116,6 +118,11 @@ auto close_owner_lock(const Path&, const OwnerHandle handle) -> void {
     return Liveness::Unknown;
 }
 
+// Windows deletes the liveness file when the owner's last handle closes, including when the owner dies, so a crash
+// leaves nothing to sweep.
+auto sweep_abandoned_owner_locks(const Path&) -> void {
+}
+
 #else
 
 using OwnerHandle = int;
@@ -169,6 +176,48 @@ auto close_owner_lock(const Path& path, const OwnerHandle descriptor) -> void {
     }
     static_cast<void>(::close(descriptor));
     return result;
+}
+
+// Whether a process with this id exists. EPERM means it exists and belongs to another user.
+[[nodiscard]] auto process_exists(const long long process_id) -> bool {
+    return ::kill(static_cast<pid_t>(process_id), 0) == 0 || errno != ESRCH;
+}
+
+// The process id in a liveness file name, "vidchopper-owner-<process id>-<random>.lock"; 0 for any other name.
+[[nodiscard]] auto owner_lock_process_id(const std::string_view name) -> long long {
+    constexpr auto prefix = std::string_view {"vidchopper-owner-"};
+    constexpr auto suffix = std::string_view {".lock"};
+    if (!name.starts_with(prefix) || !name.ends_with(suffix)) {
+        return 0;
+    }
+    const std::string_view rest = name.substr(prefix.size());
+    auto process_id = 0LL;
+    const auto parsed = std::from_chars(rest.data(), rest.data() + rest.size(), process_id);
+    if (parsed.ec != std::errc {} || parsed.ptr == rest.data() || parsed.ptr == rest.data() + rest.size()
+        || *parsed.ptr != '-') {
+        return 0;
+    }
+    return process_id;
+}
+
+// A process killed without a chance to clean up (SIGKILL, a crash, power loss) leaves its liveness file in the
+// temporary directory, and nothing reads that file again unless another run reserves in a folder the dead process
+// had reserved in. Removes every such file in `directory`. A file is touched only when its process id names no
+// running process, which also rules out a file a live process has created but not yet locked, and when no process
+// holds its lock (probe_owner removes the file of a lock nobody holds).
+auto sweep_abandoned_owner_locks(const Path& directory) -> void {
+    auto error = std::error_code {};
+    auto entries = std::filesystem::directory_iterator {
+        directory, std::filesystem::directory_options::skip_permission_denied, error};
+    const auto end = std::filesystem::directory_iterator {};
+    while (!error && entries != end) {
+        const Path path = entries->path();
+        const long long process_id = owner_lock_process_id(path.filename().string());
+        if (process_id > 0 && !process_exists(process_id)) {
+            static_cast<void>(probe_owner(path));
+        }
+        entries.increment(error);
+    }
 }
 
 #endif
@@ -714,6 +763,7 @@ auto OwnerLease::acquire(std::string& detail) -> OwnerLease {
             detail = std::format("No temporary directory for the reservation lock: {}", error.message());
             return {};
         }
+        sweep_abandoned_owner_locks(directory);
         // The process id and a random part: unique per process lifetime, so a recycled process id never
         // inherits a dead process's entries.
         const auto token = std::format("{}-{}", current_process_id(), random_hex(8));

@@ -29,6 +29,16 @@ constexpr auto child_error = 21;
     return PlannedArtifact {.path = path, .kind = ArtifactKind::Media, .job_index = job, .chapter_index = u16 {0}};
 }
 
+[[nodiscard]] auto count_owner_locks(const Path& directory) -> size_t {
+    auto count = size_t {0};
+    for (const std::string& name : list_names(directory)) {
+        if (name.starts_with("vidchopper-owner-")) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 [[nodiscard]] auto has_reservation_files(const Path& directory) -> bool {
     for (const std::string& name : list_names(directory)) {
         if (name.starts_with(".vidchopper-reserve-")) {
@@ -92,6 +102,13 @@ auto main(const int argument_count, char** arguments) -> int {
     const Path root = std::filesystem::temp_directory_path() / "vidchopper-output-reservation";
     std::filesystem::remove_all(root);
     std::filesystem::create_directories(root / "out");
+#ifndef _WIN32
+    // The liveness files of this process and of its children go in a folder the test owns and removes, so a child
+    // that dies without cleaning up cannot leave one in the real temporary folder.
+    const Path owner_locks = root / "owner-locks";
+    std::filesystem::create_directories(owner_locks);
+    ::setenv("TMPDIR", owner_locks.c_str(), 1);
+#endif
 
     // A reservation covers its paths, and releasing leaves no lock files behind.
     {
@@ -323,6 +340,25 @@ auto main(const int argument_count, char** arguments) -> int {
         test_support::expect_true(recovered.ok(), "an abandoned reservation is recovered");
     }
     test_support::expect_true(!has_reservation_files(root / "out"), "no stale registry survives recovery and release");
+
+#ifndef _WIN32
+    // Windows removes a dead process's liveness file itself. On POSIX a process killed without cleanup leaves the
+    // file in the temporary folder, and the next process that takes a lock removes it, even when it reserves in
+    // a folder the dead process never used.
+    {
+        const Path ready = root / "sweep-ready";
+        const ProcessResult crashed =
+            run_child({"--reserve-crash", path_to_utf8(ready), path_to_utf8(root / "sweep-a" / "dead.mp4")});
+        test_support::expect_true(crashed.state == ProcessExitState::Success, "the child exited");
+        test_support::expect_eq(count_owner_locks(owner_locks), size_t {1}, "the dead process left its liveness file");
+        {
+            ReservationOutcome other = reserve_outputs({media(root / "sweep-b" / "alive.mp4")}, {}, "parent");
+            test_support::expect_true(other.ok(), "an unrelated folder is reserved");
+            test_support::expect_eq(count_owner_locks(owner_locks), size_t {1}, "only this process's file is left");
+        }
+        test_support::expect_eq(count_owner_locks(owner_locks), size_t {0}, "releasing leaves no liveness file");
+    }
+#endif
 
     std::filesystem::remove_all(root);
     return test_links::exit_code();

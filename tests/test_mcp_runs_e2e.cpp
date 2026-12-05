@@ -11,6 +11,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -811,6 +812,13 @@ auto main(const int argument_count, char** arguments) -> int {
 #else
     static_cast<void>(argument_count);
     static_cast<void>(arguments);
+#endif
+#ifndef _WIN32
+    // The servers' liveness files go in a folder this test owns and removes. test_a_forced_stop_does_not_orphan_ffmpeg
+    // kills a server with SIGKILL, which leaves its liveness file behind; in the real temporary folder that file
+    // would stay after every run.
+    const TempDir server_temp {"runs e2e server temp"};
+    ::setenv("TMPDIR", server_temp.path().c_str(), 1);
 #endif
     const TempDir media {"runs e2e media"};
     const Path short_video = media.path() / "short_video.mp4";
