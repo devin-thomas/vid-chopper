@@ -22,8 +22,10 @@ auto make_package(const Path& executables,
         return;
     }
     const Path root = manifest_package_root(manifest_path);
-    const auto relative = [&root](
-                              const Path& file) -> std::string { return path_to_utf8(file.lexically_relative(root)); };
+    // Manifest paths use '/' on every platform.
+    const auto relative = [&root](const Path& file) -> std::string {
+        return path_to_utf8(file.lexically_relative(root).generic_string());
+    };
     const auto manifest = InstallManifest {.version = version,
         .os = current_os_name(),
         .architecture = current_architecture_name(),

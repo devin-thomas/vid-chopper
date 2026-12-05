@@ -162,7 +162,8 @@ auto main() -> int {
     test_support::expect_eq(read_file(source_path), source_bytes, "the source is untouched");
     test_support::expect_eq(read_file(chapters_path), chapters_bytes, "the ChapterFile is untouched");
     for (const auto& entry : std::filesystem::directory_iterator(clips)) {
-        test_support::expect_true(entry.path().filename().string().front() != '.', "no staging or lock file remains");
+        test_support::expect_true(
+            path_to_utf8(entry.path().filename()).front() != '.', "no staging or lock file remains");
     }
 
     // The same request again: a collision on every clip, nothing changes, exit 1.

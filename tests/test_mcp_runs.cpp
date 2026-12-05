@@ -937,11 +937,12 @@ auto test_names_are_checked_against_the_platform_limit() -> void {
     // A multi-byte title is measured in the platform's own unit.
     auto cjk = std::string {};
     for (auto index = 0; index < 100; ++index) {
-        cjk += "æº";
+        cjk += "源"; // U+6E90: three bytes in UTF-8, one UTF-16 unit.
     }
     const Json bytes = plan_with(one_chapter(cjk));
 #ifdef _WIN32
-    test_support::expect_true(!bytes["isError"].get<bool>(), "100 CJK characters are 100 UTF-16 units on Windows");
+    test_support::expect_true(
+        !bytes["isError"].get<bool>(), "100 CJK characters are 100 UTF-16 units on Windows: " + bytes.dump());
 #else
     test_support::expect_eq(
         error_code_of(bytes), std::string {"OUTPUT_PATH_TOO_LONG"}, "100 CJK characters are 300 bytes, over NAME_MAX");

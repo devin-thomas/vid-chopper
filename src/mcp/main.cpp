@@ -1,5 +1,6 @@
 #include "acquisition/agent_command.hpp"
 #include "core/path_utils.hpp"
+#include "core/process_arguments.hpp"
 #include "mcp/app.hpp"
 #include "mcp/inspection_tools.hpp"
 #include "mcp/log.hpp"
@@ -118,15 +119,16 @@ struct Options {
 } // namespace
 
 auto main(int argc, char* argv[]) -> int {
+    const std::vector<std::string> process_arguments = utf8_process_arguments(argc, argv);
     auto arguments = std::vector<std::string> {};
-    arguments.reserve(static_cast<size_t>(argc > 1 ? argc - 1 : 0));
-    for (int index = 1; index < argc; ++index) {
-        arguments.emplace_back(argv[index]);
+    if (process_arguments.size() > 1) {
+        arguments.assign(process_arguments.begin() + 1, process_arguments.end());
     }
+    const Path program = process_arguments.empty() ? Path {} : path_from_utf8(process_arguments.front());
 
     // `VidChopperMCP agent ...` discovers the installation and registers it with agent clients; it starts no server.
     if (is_agent_command(arguments)) {
-        const Path executable = argc > 0 ? path_from_utf8(argv[0]) : Path {};
+        const Path executable = program;
         return static_cast<int>(run_agent_command(arguments,
             AgentCommandContext {.discovery = current_discovery_environment(executable),
                 .clients = current_client_environment(),
@@ -156,7 +158,7 @@ auto main(int argc, char* argv[]) -> int {
 
     const auto limits = ServerLimits {};
     auto context = std::make_shared<ToolContext>();
-    context->executable_path = argc > 0 ? path_from_utf8(argv[0]) : Path {};
+    context->executable_path = program;
     context->config_options = options.config;
     context->product_version = version;
     context->limits = ReportedLimits {

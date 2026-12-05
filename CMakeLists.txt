@@ -51,6 +51,8 @@ add_library(vidchopper_core
     src/core/encoder_model.hpp
     src/core/enum_utils.hpp
     src/core/models.hpp
+    src/core/process_arguments.cpp
+    src/core/process_arguments.hpp
     src/core/ready_marker.cpp
     src/core/ready_marker.hpp
     src/core/string_utils.cpp
@@ -61,6 +63,10 @@ add_library(vidchopper_core
 )
 
 target_include_directories(vidchopper_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
+if(WIN32)
+    # CommandLineToArgvW reads the wide command line for utf8_process_arguments.
+    target_link_libraries(vidchopper_core PUBLIC shell32)
+endif()
 apply_vidchopper_display_version(vidchopper_core)
 target_compile_features(vidchopper_core PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_core)

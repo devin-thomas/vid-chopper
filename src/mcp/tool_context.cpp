@@ -207,7 +207,13 @@ auto home_relative_suggestion(
     while (!rest.empty() && (rest.front() == '/' || rest.front() == '\\')) {
         rest.remove_prefix(1);
     }
-    return path_to_utf8(rest.empty() ? *home : *home / path_from_utf8(rest));
+    // One component at a time, so a '/' typed after "~" becomes the platform's separator instead of staying beside the
+    // backslashes of a Windows home directory.
+    Path resolved = *home;
+    for (const Path& part : path_from_utf8(rest)) {
+        resolved /= part;
+    }
+    return path_to_utf8(resolved);
 }
 
 auto parse_local_path(const Json& value) -> std::optional<Path> {

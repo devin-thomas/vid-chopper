@@ -57,7 +57,7 @@ auto desktop_creates_and_merges() -> void {
     test_support::expect_true(
         acq_test::names_in(world.desktop_json().parent_path()).size() == 1, "and leaves no file behind");
     test_support::expect_true(contains(preview.diff, "+    \"vidchopper\": {")
-            && contains(preview.diff, "+      \"command\": \"" + path_to_utf8(world.mcp_path()) + "\""),
+            && contains(preview.diff, "+      \"command\": " + Json(path_to_utf8(world.mcp_path())).dump()),
         "the diff shows the exact addition");
     test_support::expect_true(contains(preview.diff, "+    },\n+    \"vidchopper\": {\n"),
         "and the comma that the previous entry needs: " + preview.diff);

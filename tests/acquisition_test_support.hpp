@@ -148,8 +148,9 @@ struct World {
         return lines;
     }
 
+    // The fake machine's platform names its programs, wherever the test runs.
     auto add_fake_client(const std::string& stem) const -> void {
-        make_executable(bin() / path_from_utf8(exe(stem)));
+        make_executable(bin() / path_from_utf8(platform == ConfigPlatform::Windows ? stem + ".exe" : stem));
     }
 
     [[nodiscard]] auto claude_json() const -> Path {
@@ -219,7 +220,11 @@ struct World {
 
 private:
     [[nodiscard]] auto run(const ProcessRequest& request) const -> ProcessResult {
-        const std::string name = path_to_utf8(request.executable.filename());
+        auto name = path_to_utf8(request.executable.filename());
+        // The fake machine is a Mac. When the test runs on Windows a program name may still carry ".exe".
+        if (name.ends_with(".exe")) {
+            name.resize(name.size() - 4);
+        }
         auto line = name;
         for (const std::string& argument : request.arguments) {
             line += " " + argument;
@@ -238,20 +243,20 @@ private:
                 .state = ProcessExitState::NonzeroExit, .exit_code = 1, .standard_error = std::move(err)};
         };
         const auto& args = request.arguments;
-        if (name == exe("ffmpeg") || name == exe("ffprobe")) {
+        if (name == "ffmpeg" || name == "ffprobe") {
             return success({}, name.substr(0, name.find('.')) + " version 7.1.2");
         }
-        if (name == exe("VidChopperMCP") || name == exe("vidchopper-mcp")) {
+        if (name == "VidChopperMCP" || name == "vidchopper-mcp") {
             return run_mcp(request, args);
         }
-        if (name == exe("VidChopperCLI") || name == exe("vidchopper")) {
+        if (name == "VidChopperCLI" || name == "vidchopper") {
             return args == std::vector<std::string> {"--version"} ? success("VidChopperCLI " + version + "\n")
                                                                   : failure("unsupported");
         }
-        if (name == exe("claude")) {
+        if (name == "claude") {
             return run_claude(args, success, failure);
         }
-        if (name == exe("codex")) {
+        if (name == "codex") {
             return run_codex(args, success, failure);
         }
         if (name == "plutil") {

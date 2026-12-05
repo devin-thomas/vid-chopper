@@ -24,6 +24,9 @@ class TemporaryRoot final {
 public:
     explicit TemporaryRoot(Path path)
         : path_ {std::move(path)} {
+        // A run that failed earlier leaves its outputs behind; a create-only export must not meet them.
+        auto error = std::error_code {};
+        std::filesystem::remove_all(path_, error);
     }
     TemporaryRoot(const TemporaryRoot&) = delete;
     auto operator=(const TemporaryRoot&) -> TemporaryRoot& = delete;
@@ -224,7 +227,27 @@ auto main() -> int {
         return options;
     };
     const CreateOnlyExportResult safe = run_create_only_export(ExportEngine {}, safe_plan.jobs, safe_options());
-    test_support::expect_true(safe.ok(), "real create-only export should succeed");
+    auto safe_detail = std::string {};
+    safe_detail += " admitted=" + std::to_string(safe.admitted) + " run_ok=" + std::to_string(safe.run.ok())
+        + " manifests_ok=" + std::to_string(safe.manifests.ok())
+        + " late=" + std::to_string(safe.late_collisions.size());
+    for (const auto& collision : safe.admission_collisions) {
+        safe_detail += " collision: " + path_to_utf8(collision.artifact.path) + " " + collision.detail;
+    }
+    for (const std::string& error : safe.manifests.errors) {
+        safe_detail += " manifest: " + error;
+    }
+    for (const std::string& error : safe.admission_errors) {
+        safe_detail += " admission: " + error;
+    }
+    for (const auto& job : safe.run.jobs) {
+        safe_detail += " job: " + job.error_message;
+        for (const auto& segment : job.segments) {
+            safe_detail += " segment: " + segment.verification_error + " " + segment.publication_error + " "
+                + segment.process.standard_error;
+        }
+    }
+    test_support::expect_true(safe.ok(), "real create-only export should succeed:" + safe_detail);
     test_support::expect_eq(safe.published_media_paths.size(), chapters.size(), "every clip should be published");
     auto safe_clip_bytes = std::vector<std::string> {};
     for (const Path& clip : safe.published_media_paths) {
@@ -234,7 +257,8 @@ auto main() -> int {
     }
     auto safe_names = size_t {0};
     for (const auto& entry : std::filesystem::directory_iterator(safe_directory)) {
-        test_support::expect_true(entry.path().filename().string().front() != '.', "no staging or lock file remains");
+        test_support::expect_true(
+            path_to_utf8(entry.path().filename()).front() != '.', "no staging or lock file remains");
         ++safe_names;
     }
     test_support::expect_eq(safe_names, chapters.size() + 2, "clips plus a JSON and CSV manifest per Job");

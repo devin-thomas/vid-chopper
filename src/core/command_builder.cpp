@@ -175,7 +175,8 @@ auto output_path_for(const VideoMetadata& metadata,
     file_name = replace_all_copy(file_name, "%index%", index_text);
     file_name = sanitize_file_component(file_name);
 
-    return output_directory / (file_name + output_extension_for(metadata, settings));
+    // The name is UTF-8 text; a narrow string would be read in the Windows code page and garble non-ASCII titles.
+    return output_directory / path_from_utf8(file_name + output_extension_for(metadata, settings));
 }
 
 auto build_ffmpeg_command(const VideoMetadata& metadata,

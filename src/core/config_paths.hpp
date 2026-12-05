@@ -3,6 +3,7 @@
 #include "core/types.hpp"
 
 #include <cstdlib>
+#include <cstring>
 #include <cwchar>
 #include <filesystem>
 #include <optional>
@@ -101,15 +102,10 @@ struct ConfigResolutionResult {
 
 [[nodiscard]] inline auto environment_path(const char* name) -> std::optional<Path> {
 #ifdef _WIN32
-    char* value = nullptr;
-    size_t value_size = 0;
-    if (_dupenv_s(&value, &value_size, name) != 0 || value == nullptr || *value == '\0') {
-        std::free(value);
-        return std::nullopt;
-    }
-    auto result = std::optional<Path> {Path {std::string {value}}};
-    std::free(value);
-    return result;
+    // The wide environment keeps every character of a user name, folder or PATH entry; the narrow one holds only what
+    // the Windows code page can represent. Variable names are ASCII.
+    const auto wide_name = std::wstring {name, name + std::strlen(name)};
+    return windows_environment_path(wide_name.c_str());
 #else
     const char* const value = std::getenv(name);
     if (value == nullptr || *value == '\0') {

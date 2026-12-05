@@ -22,11 +22,13 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <random>
 #include <string_view>
 #include <system_error>
+#include <thread>
 
 namespace vidchopper {
 
@@ -213,12 +215,26 @@ auto publish_no_replace(const Path& staged, const Path& target) -> PublishResult
     }
     // MoveFileExW: without MOVEFILE_REPLACE_EXISTING an existing destination makes the call fail, and without
     // MOVEFILE_COPY_ALLOWED a move across volumes fails instead of degrading to copy and delete.
-    if (MoveFileExW(staged.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH) != FALSE) {
-        result.status = PublishStatus::Published;
-        result.staged_name_removed = true;
-        return result;
+    //
+    // While another process is renaming its file onto the same name, Windows can answer with a sharing violation or
+    // access denied instead of "already exists". That rename finishes within moments, after which the same call gets
+    // "already exists", so those two answers are retried briefly. A sharing violation that does not clear (for
+    // example a scanner holding the staged file) stays a failure.
+    constexpr auto transient_retries = 100;
+    constexpr auto transient_wait = std::chrono::milliseconds {5};
+    auto error_code = DWORD {0};
+    for (auto attempt = 0; attempt <= transient_retries; ++attempt) {
+        if (MoveFileExW(staged.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH) != FALSE) {
+            result.status = PublishStatus::Published;
+            result.staged_name_removed = true;
+            return result;
+        }
+        error_code = GetLastError();
+        if (error_code != ERROR_SHARING_VIOLATION && error_code != ERROR_ACCESS_DENIED) {
+            break;
+        }
+        std::this_thread::sleep_for(transient_wait);
     }
-    const DWORD error_code = GetLastError();
     result.detail = windows_error_text(error_code);
     if (error_code == ERROR_ALREADY_EXISTS || error_code == ERROR_FILE_EXISTS) {
         result.status = PublishStatus::TargetExists;

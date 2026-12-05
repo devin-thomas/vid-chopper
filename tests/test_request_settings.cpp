@@ -90,9 +90,12 @@ auto main() -> int {
     test_support::expect_true(stored.loaded.loaded_cli_settings, "an existing settings file is read");
     test_support::expect_eq(stored.loaded.export_settings.x264_crf, u8 {25}, "stored crf");
     test_support::expect_true(stored.loaded.export_settings.stop_on_first_error, "stored stop-on-first-error");
-    auto reread = std::ifstream {settings_file};
-    auto stored_after = std::string {std::istreambuf_iterator<char> {reread}, std::istreambuf_iterator<char> {}};
-    test_support::expect_eq(stored_after, stored_before, "reading settings must not rewrite the file");
+    {
+        // Closed before the folder is removed: Windows cannot delete a file that is still open.
+        auto reread = std::ifstream {settings_file};
+        auto stored_after = std::string {std::istreambuf_iterator<char> {reread}, std::istreambuf_iterator<char> {}};
+        test_support::expect_eq(stored_after, stored_before, "reading settings must not rewrite the file");
+    }
 
     const auto conflicting = SettingsResolutionRequest {
         .executable_path = root / "bin" / "VidChopperCLI",

@@ -89,8 +89,9 @@ auto ready_to_register() -> void {
     test_support::expect_true(
         desktop.action == SetupAction::Register && desktop.action_enabled && desktop.action_label == "Register",
         "and can be registered");
+    // The configuration is JSON, so a Windows path appears with its backslashes escaped.
     test_support::expect_true(contains(desktop.manual_configuration, "\"mcpServers\"")
-            && contains(desktop.manual_configuration, path_to_utf8(mcp)),
+            && contains(desktop.manual_configuration, acq_test::Json(path_to_utf8(mcp)).dump()),
         "the copyable text is the entry registration writes");
     const ClientView& code = row_for(view, ClientKind::ClaudeCode);
     test_support::expect_true(

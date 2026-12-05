@@ -1,6 +1,7 @@
 // End to end: starts the real VidChopperMCP executable, drives it over stdin and stdout against a clip made with
 // the real ffmpeg, and checks what it sends back and what it leaves on disk.
 #include "mcp_test_support.hpp"
+#include "packaged_executables.hpp"
 #include "services/process_runner.hpp"
 
 #include <chrono>
@@ -58,12 +59,17 @@ struct RunResult {
     }
     write_file(input, text);
 
-    auto command = quoted(path_from_utf8(VIDCHOPPER_MCP_EXECUTABLE)) + " " + arguments + " < " + quoted(input) + " > "
-        + quoted(output) + " 2> " + quoted(errors);
+    auto command = quoted(test_support::executable_under_test(VIDCHOPPER_MCP_EXECUTABLE, "VIDCHOPPER_PACKAGED_MCP"))
+        + " " + arguments + " < " + quoted(input) + " > " + quoted(output) + " 2> " + quoted(errors);
 #ifdef _WIN32
     command = "\"" + command + "\"";
 #endif
+#ifdef _WIN32
+    // The folder names hold non-ASCII characters; the narrow std::system would read them in the Windows code page.
+    const int status = _wsystem(path_from_utf8(command).wstring().c_str());
+#else
     const int status = std::system(command.c_str());
+#endif
 
     auto result = RunResult {};
 #ifdef _WIN32
@@ -101,7 +107,8 @@ struct RunResult {
 }
 
 auto make_clips(const Path& directory) -> std::pair<Path, Path> {
-    const Path plain = directory / "source clips" / "\xE6\xBA\x90 sample \xF0\x9F\x8E\xAC.mp4";
+    // A narrow literal would be read in the Windows code page, so the UTF-8 name goes through path_from_utf8.
+    const Path plain = directory / "source clips" / path_from_utf8("\xE6\xBA\x90 sample \xF0\x9F\x8E\xAC.mp4");
     std::filesystem::create_directories(plain.parent_path());
     const auto run = [](std::vector<std::string> arguments) -> void {
         const ProcessResult process = run_process(ProcessRequest {

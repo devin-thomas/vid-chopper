@@ -2,6 +2,7 @@
 // home folder. Discovery, the real stdio handshake and the Claude Desktop configuration edit are all real; only
 // the home folder and the client's configuration folder are fake.
 #include "acquisition_test_support.hpp"
+#include "packaged_executables.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -30,9 +31,10 @@ namespace {
 
 auto set_home(const Path& home, const Path& roaming) -> void {
 #ifdef _WIN32
-    _putenv_s("USERPROFILE", path_to_utf8(home).c_str());
-    _putenv_s("APPDATA", path_to_utf8(roaming).c_str());
-    _putenv_s("LOCALAPPDATA", path_to_utf8(home / "AppData" / "Local").c_str());
+    // The wide variants keep the non-ASCII characters of the throwaway folder names.
+    _wputenv_s(L"USERPROFILE", home.c_str());
+    _wputenv_s(L"APPDATA", roaming.c_str());
+    _wputenv_s(L"LOCALAPPDATA", (home / "AppData" / "Local").c_str());
 #else
     setenv("HOME", path_to_utf8(home).c_str(), 1);
     static_cast<void>(roaming);
@@ -59,21 +61,26 @@ struct Output {
 
 [[nodiscard]] auto run(const Path& executable, std::vector<std::string> arguments) -> Output {
     auto output = Output {};
+    auto described = std::string {};
+    for (const std::string& argument : arguments) {
+        described += " " + argument;
+    }
     output.process = run_process(ProcessRequest {.executable = executable,
         .arguments = std::move(arguments),
         .timeout = std::chrono::seconds {60},
         .stdout_limit_bytes = 4 * 1024 * 1024});
     output.json = Json::parse(output.process.standard_output, nullptr, false);
     test_support::expect_true(!output.json.is_discarded(),
-        "standard output is one JSON document: " + output.process.standard_output + output.process.standard_error);
+        "standard output is one JSON document: " + output.process.standard_output + output.process.standard_error + " ("
+            + path_to_utf8(executable) + described + ", exit code " + std::to_string(output.process.exit_code) + ")");
     return output;
 }
 
 } // namespace
 
 auto main() -> int {
-    const Path mcp = path_from_utf8(VIDCHOPPER_MCP_EXECUTABLE);
-    const Path cli = path_from_utf8(VIDCHOPPER_CLI_EXECUTABLE);
+    const Path mcp = test_support::executable_under_test(VIDCHOPPER_MCP_EXECUTABLE, "VIDCHOPPER_PACKAGED_MCP");
+    const Path cli = test_support::executable_under_test(VIDCHOPPER_CLI_EXECUTABLE, "VIDCHOPPER_PACKAGED_CLI");
     acq_test::TempDir directory {"e2e"};
     const Path home = directory.path() / "home";
     const Path roaming = home / "AppData" / "Roaming";
@@ -149,7 +156,14 @@ auto main() -> int {
     std::filesystem::create_directories(package);
     std::filesystem::copy_file(mcp, package / mcp.filename());
     std::filesystem::copy_file(cli, package / cli.filename());
-#ifndef _WIN32
+#ifdef _WIN32
+    // The executables load their runtime libraries from their own folder, as the release package ships them.
+    for (const auto& entry : std::filesystem::directory_iterator {cli.parent_path()}) {
+        if (entry.path().extension() == ".dll") {
+            std::filesystem::copy_file(entry.path(), package / entry.path().filename());
+        }
+    }
+#else
     std::filesystem::permissions(
         package / mcp.filename(), std::filesystem::perms::owner_all, std::filesystem::perm_options::add);
     std::filesystem::permissions(

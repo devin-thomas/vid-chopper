@@ -41,7 +41,8 @@ struct Fixture {
         write_file(videos / "plain.mp4", "fake plain bytes");
         write_file(videos / "chaptered.mp4", "fake chaptered bytes");
         write_file(videos / "short.mp4", "fake short bytes");
-        write_file(videos / "\xE6\xBA\x90 sample \xF0\x9F\x8E\xAC.mp4", "fake unicode bytes");
+        // A narrow literal would be read in the Windows code page, so the UTF-8 name goes through path_from_utf8.
+        write_file(videos / path_from_utf8("\xE6\xBA\x90 sample \xF0\x9F\x8E\xAC.mp4"), "fake unicode bytes");
         ffprobe.add("event.mp4", FakeMedia {});
         ffprobe.add("plain.mp4", FakeMedia {});
         ffprobe.add(

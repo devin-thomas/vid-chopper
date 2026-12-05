@@ -1,7 +1,9 @@
 // End to end for asynchronous exports: starts the real VidChopperMCP executable and the real ffmpeg, follows an
 // export with get_export_status, and proves that no ffmpeg process outlives the server however it ends: end of
-// input, SIGTERM, SIGKILL, and cancel_export. The processes are found by a marker unique to each test's output folder.
+// input, a forced stop (SIGKILL, or TerminateProcess on Windows), SIGTERM on POSIX, and cancel_export. The processes
+// are found by a marker unique to each test's output folder.
 #include "mcp_test_support.hpp"
+#include "packaged_executables.hpp"
 #include "services/process_runner.hpp"
 
 #include <array>
@@ -13,7 +15,10 @@
 #include <thread>
 #include <vector>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <Windows.h>
+#include <process.h>
+#else
 #include <csignal>
 #include <fcntl.h>
 #include <poll.h>
@@ -31,88 +36,43 @@ using namespace vidchopper::mcp;
 using mcp_test::TempDir;
 using mcp_test::write_file;
 
-#ifdef _WIN32
-
-auto main() -> int {
-    // The interactive session needs a pipe-driven child; Windows is qualified by the release run.
-    return 0;
-}
-
-#else
-
 namespace {
 
 using std::chrono::milliseconds;
 using std::chrono::seconds;
 
+enum class ReadStatus {
+    Data,
+    Timeout,
+    Closed
+};
+
+struct ReadChunk {
+    ReadStatus status {ReadStatus::Timeout};
+    std::string data;
+};
+
 // A running VidChopperMCP with pipes on its standard input and output.
 class McpProcess final {
 public:
     McpProcess(const std::vector<std::string>& arguments, const Path& error_log) {
-        auto input = std::array<int, 2> {};
-        auto output = std::array<int, 2> {};
-        test_support::expect_true(::pipe(input.data()) == 0 && ::pipe(output.data()) == 0, "pipes");
-        pid_ = ::fork();
-        test_support::expect_true(pid_ >= 0, "fork");
-        if (pid_ == 0) {
-            ::dup2(input[0], STDIN_FILENO);
-            ::dup2(output[1], STDOUT_FILENO);
-            const int log = ::open(error_log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (log >= 0) {
-                ::dup2(log, STDERR_FILENO);
-            }
-            for (const int descriptor : {input[0], input[1], output[0], output[1]}) {
-                ::close(descriptor);
-            }
-            auto argv = std::vector<std::string> {VIDCHOPPER_MCP_EXECUTABLE};
-            argv.insert(argv.end(), arguments.begin(), arguments.end());
-            auto pointers = std::vector<char*> {};
-            for (std::string& argument : argv) {
-                pointers.push_back(argument.data());
-            }
-            pointers.push_back(nullptr);
-            ::execv(pointers[0], pointers.data());
-            _exit(127);
-        }
-        ::close(input[0]);
-        ::close(output[1]);
-        input_ = input[1];
-        output_ = output[0];
-        ::fcntl(input_, F_SETFD, FD_CLOEXEC);
-        ::fcntl(output_, F_SETFD, FD_CLOEXEC);
+        start(arguments, error_log);
     }
     McpProcess(const McpProcess&) = delete;
     auto operator=(const McpProcess&) -> McpProcess& = delete;
     ~McpProcess() {
         close_input();
-        if (pid_ > 0 && !exited_) {
-            ::kill(pid_, SIGKILL);
-            int status = 0;
-            ::waitpid(pid_, &status, 0);
-        }
-        if (output_ >= 0) {
-            ::close(output_);
-        }
-    }
-
-    [[nodiscard]] auto pid() const -> pid_t {
-        return pid_;
+        stop_if_running();
+        close_output();
     }
 
     auto send(const std::string& line) -> void {
         const std::string text = line + "\n";
         auto done = size_t {0};
         while (done < text.size()) {
-            const ssize_t count = ::write(input_, text.data() + done, text.size() - done);
+            const long long count = write_some(text.data() + done, text.size() - done);
             test_support::expect_true(count > 0, "the server accepts input");
             done += static_cast<size_t>(count);
-        }
-    }
-
-    auto close_input() -> void {
-        if (input_ >= 0) {
-            ::close(input_);
-            input_ = -1;
         }
     }
 
@@ -133,16 +93,11 @@ public:
             if (remaining.count() <= 0) {
                 return std::nullopt;
             }
-            auto descriptor = pollfd {.fd = output_, .events = POLLIN};
-            if (::poll(&descriptor, 1, static_cast<int>(remaining.count())) <= 0) {
-                continue;
-            }
-            auto chunk = std::array<char, 8192> {};
-            const ssize_t count = ::read(output_, chunk.data(), chunk.size());
-            if (count <= 0) {
+            const ReadChunk chunk = read_some(remaining);
+            if (chunk.status == ReadStatus::Closed) {
                 return std::nullopt;
             }
-            buffer_.append(chunk.data(), static_cast<size_t>(count));
+            buffer_ += chunk.data;
         }
     }
 
@@ -176,6 +131,39 @@ public:
         return reply["result"]["structuredContent"];
     }
 
+#ifdef _WIN32
+    auto close_input() -> void {
+        if (input_ != nullptr) {
+            CloseHandle(input_);
+            input_ = nullptr;
+        }
+    }
+
+    // The exit code, or nothing when the server is still running.
+    [[nodiscard]] auto wait_exit(const milliseconds timeout) -> std::optional<int> {
+        if (WaitForSingleObject(process_, static_cast<DWORD>(timeout.count())) != WAIT_OBJECT_0) {
+            return std::nullopt;
+        }
+        auto code = DWORD {0};
+        GetExitCodeProcess(process_, &code);
+        exited_ = true;
+        return static_cast<int>(code);
+    }
+
+    // The forced stop: no signal handler runs and nothing is cleaned up by the server itself.
+    auto kill_hard() const -> void {
+        TerminateProcess(process_, 137);
+    }
+
+    static constexpr auto killed_exit_code = 137;
+#else
+    auto close_input() -> void {
+        if (input_ >= 0) {
+            ::close(input_);
+            input_ = -1;
+        }
+    }
+
     // The exit code, 128 plus the signal for a signal, or nothing when the server is still running.
     [[nodiscard]] auto wait_exit(const milliseconds timeout) -> std::optional<int> {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
@@ -194,13 +182,216 @@ public:
         ::kill(pid_, number);
     }
 
+    auto kill_hard() const -> void {
+        signal(SIGKILL);
+    }
+
+    static constexpr auto killed_exit_code = 128 + SIGKILL;
+#endif
+
 private:
+    std::string buffer_;
+    int next_id_ {1};
+    bool exited_ {false};
+
+#ifdef _WIN32
+    HANDLE process_ {nullptr};
+    HANDLE input_ {nullptr};
+    HANDLE output_ {nullptr};
+
+    // One argument of a command line, quoted the way CommandLineToArgvW and the C runtime read it back.
+    [[nodiscard]] static auto quote_argument(const std::wstring& argument) -> std::wstring {
+        if (!argument.empty() && argument.find_first_of(L" \t\"") == std::wstring::npos) {
+            return argument;
+        }
+        auto quoted = std::wstring {L"\""};
+        auto backslashes = size_t {0};
+        for (const wchar_t character : argument) {
+            if (character == L'\\') {
+                ++backslashes;
+                continue;
+            }
+            if (character == L'"') {
+                quoted.append(backslashes * 2 + 1, L'\\');
+            } else {
+                quoted.append(backslashes, L'\\');
+            }
+            backslashes = 0;
+            quoted.push_back(character);
+        }
+        quoted.append(backslashes * 2, L'\\');
+        quoted.push_back(L'"');
+        return quoted;
+    }
+
+    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+        auto inheritable = SECURITY_ATTRIBUTES {.nLength = sizeof(SECURITY_ATTRIBUTES), .bInheritHandle = TRUE};
+        HANDLE child_input = nullptr;
+        HANDLE child_output = nullptr;
+        test_support::expect_true(CreatePipe(&child_input, &input_, &inheritable, 0) != FALSE
+                && CreatePipe(&output_, &child_output, &inheritable, 0) != FALSE,
+            "pipes");
+        // The parent's ends must not leak into the child.
+        SetHandleInformation(input_, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(output_, HANDLE_FLAG_INHERIT, 0);
+        HANDLE log = CreateFileW(error_log.c_str(),
+            GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &inheritable,
+            CREATE_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL,
+            nullptr);
+        test_support::expect_true(log != INVALID_HANDLE_VALUE, "the server log opens");
+
+        const Path executable =
+            test_support::executable_under_test(VIDCHOPPER_MCP_EXECUTABLE, "VIDCHOPPER_PACKAGED_MCP");
+        auto command_line = quote_argument(executable.wstring());
+        for (const std::string& argument : arguments) {
+            command_line += L" " + quote_argument(path_from_utf8(argument).wstring());
+        }
+        auto startup = STARTUPINFOW {};
+        startup.cb = sizeof(startup);
+        startup.dwFlags = STARTF_USESTDHANDLES;
+        startup.hStdInput = child_input;
+        startup.hStdOutput = child_output;
+        startup.hStdError = log;
+        auto information = PROCESS_INFORMATION {};
+        const BOOL created = CreateProcessW(executable.c_str(),
+            command_line.data(),
+            nullptr,
+            nullptr,
+            TRUE,
+            CREATE_NO_WINDOW,
+            nullptr,
+            nullptr,
+            &startup,
+            &information);
+        CloseHandle(child_input);
+        CloseHandle(child_output);
+        CloseHandle(log);
+        test_support::expect_true(created != FALSE, "the server starts");
+        CloseHandle(information.hThread);
+        process_ = information.hProcess;
+    }
+
+    auto stop_if_running() -> void {
+        if (process_ != nullptr) {
+            if (!exited_) {
+                TerminateProcess(process_, 1);
+                WaitForSingleObject(process_, 10'000);
+            }
+            CloseHandle(process_);
+            process_ = nullptr;
+        }
+    }
+
+    auto close_output() -> void {
+        if (output_ != nullptr) {
+            CloseHandle(output_);
+            output_ = nullptr;
+        }
+    }
+
+    [[nodiscard]] auto write_some(const char* data, const size_t size) -> long long {
+        auto written = DWORD {0};
+        return WriteFile(input_, data, static_cast<DWORD>(size), &written, nullptr) != FALSE
+            ? static_cast<long long>(written)
+            : -1;
+    }
+
+    [[nodiscard]] auto read_some(const milliseconds timeout) -> ReadChunk {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        for (;;) {
+            auto available = DWORD {0};
+            if (PeekNamedPipe(output_, nullptr, 0, nullptr, &available, nullptr) == FALSE) {
+                return ReadChunk {ReadStatus::Closed, {}};
+            }
+            if (available > 0) {
+                auto chunk = std::array<char, 8192> {};
+                auto count = DWORD {0};
+                if (ReadFile(output_, chunk.data(), static_cast<DWORD>(chunk.size()), &count, nullptr) == FALSE
+                    || count == 0) {
+                    return ReadChunk {ReadStatus::Closed, {}};
+                }
+                return ReadChunk {ReadStatus::Data, std::string {chunk.data(), count}};
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                return ReadChunk {ReadStatus::Timeout, {}};
+            }
+            std::this_thread::sleep_for(milliseconds {10});
+        }
+    }
+#else
     pid_t pid_ {-1};
     int input_ {-1};
     int output_ {-1};
-    bool exited_ {false};
-    int next_id_ {1};
-    std::string buffer_;
+
+    auto start(const std::vector<std::string>& arguments, const Path& error_log) -> void {
+        auto input = std::array<int, 2> {};
+        auto output = std::array<int, 2> {};
+        test_support::expect_true(::pipe(input.data()) == 0 && ::pipe(output.data()) == 0, "pipes");
+        pid_ = ::fork();
+        test_support::expect_true(pid_ >= 0, "fork");
+        if (pid_ == 0) {
+            ::dup2(input[0], STDIN_FILENO);
+            ::dup2(output[1], STDOUT_FILENO);
+            const int log = ::open(error_log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (log >= 0) {
+                ::dup2(log, STDERR_FILENO);
+            }
+            for (const int descriptor : {input[0], input[1], output[0], output[1]}) {
+                ::close(descriptor);
+            }
+            auto argv = std::vector<std::string> {path_to_utf8(
+                test_support::executable_under_test(VIDCHOPPER_MCP_EXECUTABLE, "VIDCHOPPER_PACKAGED_MCP"))};
+            argv.insert(argv.end(), arguments.begin(), arguments.end());
+            auto pointers = std::vector<char*> {};
+            for (std::string& argument : argv) {
+                pointers.push_back(argument.data());
+            }
+            pointers.push_back(nullptr);
+            ::execv(pointers[0], pointers.data());
+            _exit(127);
+        }
+        ::close(input[0]);
+        ::close(output[1]);
+        input_ = input[1];
+        output_ = output[0];
+        ::fcntl(input_, F_SETFD, FD_CLOEXEC);
+        ::fcntl(output_, F_SETFD, FD_CLOEXEC);
+    }
+
+    auto stop_if_running() -> void {
+        if (pid_ > 0 && !exited_) {
+            ::kill(pid_, SIGKILL);
+            int status = 0;
+            ::waitpid(pid_, &status, 0);
+        }
+    }
+
+    auto close_output() -> void {
+        if (output_ >= 0) {
+            ::close(output_);
+        }
+    }
+
+    [[nodiscard]] auto write_some(const char* data, const size_t size) -> long long {
+        return static_cast<long long>(::write(input_, data, size));
+    }
+
+    [[nodiscard]] auto read_some(const milliseconds timeout) -> ReadChunk {
+        auto descriptor = pollfd {.fd = output_, .events = POLLIN};
+        if (::poll(&descriptor, 1, static_cast<int>(timeout.count())) <= 0) {
+            return ReadChunk {ReadStatus::Timeout, {}};
+        }
+        auto chunk = std::array<char, 8192> {};
+        const ssize_t count = ::read(output_, chunk.data(), chunk.size());
+        if (count <= 0) {
+            return ReadChunk {ReadStatus::Closed, {}};
+        }
+        return ReadChunk {ReadStatus::Data, std::string {chunk.data(), static_cast<size_t>(count)}};
+    }
+#endif
 };
 
 auto run_ffmpeg(std::vector<std::string> arguments) -> void {
@@ -238,6 +429,34 @@ auto make_video(const Path& target, const std::string& size, const int seconds_l
         path_to_utf8(target)});
 }
 
+#ifdef _WIN32
+// How many ffmpeg processes carry this marker in their command line (the encode of one test's output folder). Windows
+// has no pgrep, so a short PowerShell script asks the process table. It looks only at ffmpeg.exe, so the PowerShell
+// process that carries the marker in its own command line is not counted.
+[[nodiscard]] auto count_processes(const std::string& marker) -> int {
+    static const Path script = []() -> Path {
+        const Path path = std::filesystem::temp_directory_path() / "vidchopper-count-ffmpeg.ps1";
+        write_file(path,
+            "param([string]$Marker)\n"
+            "@(Get-CimInstance Win32_Process -Filter \"Name='ffmpeg.exe'\" | "
+            "Where-Object { $_.CommandLine -like \"*$Marker*\" }).Count\n");
+        return path;
+    }();
+    const ProcessResult result = run_process(ProcessRequest {.executable = path_from_utf8("powershell.exe"),
+        .arguments =
+            {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path_to_utf8(script), marker},
+        .timeout = std::chrono::seconds {60},
+        .stdout_limit_bytes = 4096});
+    if (result.state != ProcessExitState::Success) {
+        return -1;
+    }
+    return std::atoi(result.standard_output.c_str());
+}
+
+[[nodiscard]] auto current_process_id() -> int {
+    return _getpid();
+}
+#else
 // How many processes carry this marker in their command line (the encode of one test's output folder).
 [[nodiscard]] auto count_processes(const std::string& marker) -> int {
     auto* const pipe = ::popen(("pgrep -f -- '" + marker + "' 2>/dev/null").c_str(), "r");
@@ -252,6 +471,11 @@ auto make_video(const Path& target, const std::string& size, const int seconds_l
     ::pclose(pipe);
     return count;
 }
+
+[[nodiscard]] auto current_process_id() -> int {
+    return ::getpid();
+}
+#endif
 
 [[nodiscard]] auto wait_for_count(const std::string& marker, const bool present, const milliseconds timeout) -> bool {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
@@ -274,7 +498,7 @@ struct Session {
 
     Session() {
         settings = root.path() / "config" / "VidChopperCLI.ini";
-        marker = "vcmcp-e2e-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
+        marker = "vcmcp-e2e-" + std::to_string(current_process_id()) + "-" + std::to_string(++counter);
         output = root.path() / marker / "out";
     }
 
@@ -320,9 +544,15 @@ auto test_an_export_is_followed_to_its_result(const Path& video) -> void {
     server.handshake();
 
     const Json capabilities = server.tool("get_capabilities", Json::object());
+#ifdef _WIN32
+    test_support::expect_eq(capabilities["data"]["runs"]["child_containment"]["method"].get<std::string>(),
+        std::string {"job_object"},
+        "ffmpeg is contained by a Job Object");
+#else
     test_support::expect_eq(capabilities["data"]["runs"]["child_containment"]["method"].get<std::string>(),
         std::string {"guardian_process"},
         "ffmpeg is contained by a guardian");
+#endif
     test_support::expect_true(capabilities["data"]["runs"]["child_containment"]["covers_forced_exit"].get<bool>(),
         "even when the server is killed");
     test_support::expect_eq(
@@ -388,7 +618,7 @@ auto test_cancel_export_stops_ffmpeg(const Path& slow) -> void {
                     .get<std::string>();
     }
     test_support::expect_eq(state, std::string {"cancelled"}, "the run ends as cancelled");
-    test_support::expect_true(wait_for_count(session.marker, false, seconds {5}), "and no ffmpeg is left");
+    test_support::expect_true(wait_for_count(session.marker, false, seconds {15}), "and no ffmpeg is left");
     expect_no_staging(session.output);
     const Json result = server.tool("get_export_result", Json {{"run_id", run_id}});
     test_support::expect_eq(
@@ -411,6 +641,8 @@ auto test_end_of_input_reaps_ffmpeg(const Path& slow) -> void {
     expect_no_staging(session.output);
 }
 
+#ifndef _WIN32
+// Windows has no SIGTERM for a server without a console; its two ways to end are end of input and a forced stop.
 auto test_sigterm_reaps_ffmpeg(const Path& slow) -> void {
     Session session;
     McpProcess server {session.server_arguments(), session.root.path() / "server.log"};
@@ -422,18 +654,19 @@ auto test_sigterm_reaps_ffmpeg(const Path& slow) -> void {
     test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
     expect_no_staging(session.output);
 }
+#endif
 
-auto test_sigkill_does_not_orphan_ffmpeg(const Path& slow) -> void {
+auto test_a_forced_stop_does_not_orphan_ffmpeg(const Path& slow) -> void {
     Session session;
     McpProcess server {session.server_arguments(), session.root.path() / "server.log"};
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
-    server.signal(SIGKILL);
+    server.kill_hard();
     const std::optional<int> exit_code = server.wait_exit(seconds {10});
     test_support::expect_true(
-        exit_code.has_value() && *exit_code == 128 + SIGKILL, "the server was killed without cleanup");
+        exit_code.has_value() && *exit_code == McpProcess::killed_exit_code, "the server was killed without cleanup");
     const bool gone = wait_for_count(session.marker, false, seconds {15});
-    test_support::expect_true(gone, "the guardian stopped ffmpeg after the server was killed");
+    test_support::expect_true(gone, "the containment stopped ffmpeg after the server was killed");
 }
 
 auto test_a_second_server_cannot_clobber_the_first(const Path& video) -> void {
@@ -482,19 +715,19 @@ auto test_the_concurrency_option() -> void {
 
 auto main() -> int {
     const TempDir media {"runs e2e media"};
-    const Path small = media.path() / "small.mp4";
+    const Path short_video = media.path() / "short_video.mp4";
     const Path slow = media.path() / "slow.mp4";
-    make_video(small, "160x90", 6);
+    make_video(short_video, "160x90", 6);
     make_video(slow, "1280x720", 60);
 
-    test_an_export_is_followed_to_its_result(small);
+    test_an_export_is_followed_to_its_result(short_video);
     test_cancel_export_stops_ffmpeg(slow);
     test_end_of_input_reaps_ffmpeg(slow);
+#ifndef _WIN32
     test_sigterm_reaps_ffmpeg(slow);
-    test_sigkill_does_not_orphan_ffmpeg(slow);
-    test_a_second_server_cannot_clobber_the_first(small);
+#endif
+    test_a_forced_stop_does_not_orphan_ffmpeg(slow);
+    test_a_second_server_cannot_clobber_the_first(short_video);
     test_the_concurrency_option();
     return 0;
 }
-
-#endif

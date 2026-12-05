@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/path_utils.hpp"
 #include "core/types.hpp"
 #include "test_support.hpp"
 
@@ -80,7 +81,7 @@ inline auto write_file(const Path& path, const std::string& content) -> void {
     auto names = std::vector<std::string> {};
     auto error = std::error_code {};
     for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
-        names.push_back(entry.path().filename().string());
+        names.push_back(vidchopper::path_to_utf8(entry.path().filename()));
     }
     std::sort(names.begin(), names.end());
     return names;
