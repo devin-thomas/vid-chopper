@@ -125,7 +125,20 @@ MOUNTED_APP="$MOUNT_DIR/VidChopper.app"
 MOUNTED_CLI_DIR="$MOUNT_DIR/VidChopperCLI"
 for required_path in \
     "$MOUNTED_APP/Contents/MacOS/VidChopper" \
+    "$MOUNTED_APP/Contents/MacOS/VidChopperCLI" \
+    "$MOUNTED_APP/Contents/MacOS/VidChopperMCP" \
+    "$MOUNTED_APP/Contents/Resources/vidchopper-install.json" \
+    "$MOUNTED_APP/Contents/Resources/skills/manifest.json" \
+    "$MOUNTED_APP/Contents/Resources/skills/vidchopper/SKILL.md" \
+    "$MOUNTED_APP/Contents/Resources/skills/vidchopper-cli/SKILL.md" \
+    "$MOUNTED_APP/Contents/Resources/skills/vidchopper-mcp/SKILL.md" \
     "$MOUNTED_CLI_DIR/VidChopperCLI" \
+    "$MOUNTED_CLI_DIR/VidChopperMCP" \
+    "$MOUNTED_CLI_DIR/vidchopper-install.json" \
+    "$MOUNTED_CLI_DIR/skills/manifest.json" \
+    "$MOUNTED_CLI_DIR/skills/vidchopper/SKILL.md" \
+    "$MOUNTED_CLI_DIR/skills/vidchopper-cli/SKILL.md" \
+    "$MOUNTED_CLI_DIR/skills/vidchopper-mcp/SKILL.md" \
     "$MOUNTED_CLI_DIR/Install CLI.command" \
     "$MOUNT_DIR/Applications" \
     "$MOUNT_DIR/LICENSE" \
@@ -139,7 +152,17 @@ for required_path in \
 done
 
 codesign --verify --deep --strict "$MOUNTED_APP"
-codesign --verify --strict "$MOUNTED_CLI_DIR/VidChopperCLI"
+for signed in \
+    "$MOUNTED_APP/Contents/MacOS/VidChopperCLI" \
+    "$MOUNTED_APP/Contents/MacOS/VidChopperMCP" \
+    "$MOUNTED_CLI_DIR/VidChopperCLI" \
+    "$MOUNTED_CLI_DIR/VidChopperMCP"; do
+    codesign --verify --strict "$signed"
+    if [[ "$(lipo -archs "$signed")" != "arm64" ]]; then
+        echo "Packaged executable is not arm64-only: $signed" >&2
+        exit 1
+    fi
+done
 
 if [[ "$(lipo -archs "$MOUNTED_APP/Contents/MacOS/VidChopper")" != "arm64" ]]; then
     echo "Packaged GUI is not arm64-only." >&2
@@ -215,6 +238,19 @@ audit_macho_dependencies "$EXTRACT_DIR/VidChopperCLI" "$WORK_DIR/archive-cli-dep
 CLI_VERSION_OUTPUT="$($CLI --version)"
 if [[ "$CLI_VERSION_OUTPUT" != "VidChopperCLI $VERSION" ]]; then
     echo "Packaged CLI version mismatch: $CLI_VERSION_OUTPUT" >&2
+    exit 1
+fi
+MCP="$EXTRACT_DIR/VidChopperCLI/VidChopperMCP"
+APP_CLI="$COPIED_APP/Contents/MacOS/VidChopperCLI"
+APP_MCP="$COPIED_APP/Contents/MacOS/VidChopperMCP"
+for mcp_executable in "$MCP" "$APP_MCP"; do
+    if [[ "$("$mcp_executable" --version)" != "VidChopperMCP $VERSION" ]]; then
+        echo "Packaged MCP server version mismatch: $mcp_executable" >&2
+        exit 1
+    fi
+done
+if [[ "$("$APP_CLI" --version)" != "VidChopperCLI $VERSION" ]]; then
+    echo "The CLI inside the app bundle has the wrong version." >&2
     exit 1
 fi
 PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$COPIED_APP/Contents/Info.plist")"
@@ -311,6 +347,200 @@ fi
 ACTUAL_DURATION="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$OUTPUT_PATH")"
 awk -v actual="$ACTUAL_DURATION" 'BEGIN { difference = actual - 2.0; if (difference < 0) difference = -difference; exit difference > 1.0 }'
 
+# ---- MCP server, agent skills and install manifest -------------------------------------------------------------------
+
+# Every file of the three skills matches skills/manifest.json, and that manifest matches the repository's release
+# artifact when this script runs from a checkout.
+verify_skills() {
+    local skills_dir="$1"
+    local label="$2"
+    local count=0
+    while IFS=$'\t' read -r relative expected; do
+        if [[ ! -f "$skills_dir/$relative" ]]; then
+            echo "$label skills: $relative is missing." >&2
+            exit 1
+        fi
+        if [[ "$(shasum -a 256 "$skills_dir/$relative" | awk '{ print $1 }')" != "$expected" ]]; then
+            echo "$label skills: $relative does not match skills/manifest.json." >&2
+            exit 1
+        fi
+        count=$((count + 1))
+    done < <(jq -r '.files[] | [.path, .sha256] | @tsv' "$skills_dir/manifest.json")
+    local on_disk
+    on_disk="$(cd "$skills_dir" && find . -type f ! -name manifest.json | wc -l | tr -d ' ')"
+    if [[ "$on_disk" != "$count" ]]; then
+        echo "$label skills: $on_disk files on disk but $count in skills/manifest.json." >&2
+        exit 1
+    fi
+    jq -e --arg version "$VERSION" '.productVersion == $version and (.skills | length == 3)' \
+        "$skills_dir/manifest.json" >/dev/null
+    local canonical
+    canonical="$(dirname "${BASH_SOURCE[0]}")/../packaging/releases/agent-skills/v$VERSION/manifest.json"
+    if [[ -f "$canonical" ]] && ! cmp -s "$canonical" "$skills_dir/manifest.json"; then
+        echo "$label skills/manifest.json differs from the repository's release artifact." >&2
+        exit 1
+    fi
+}
+
+# The install manifest lists the executables with the hashes of the shipped bytes, and discovery verifies the
+# package against it.
+verify_install_manifest() {
+    local cli="$1"
+    local package_root="$2"
+    local manifest="$3"
+    local search="$4"
+    local label="$5"
+    jq -e --arg version "$VERSION" '
+        .manifest_version == 1 and .product == "VidChopper" and .version == $version and
+        .platform.os == "macos" and .platform.architecture == "arm64" and
+        .components.mcp.transport == "stdio" and (.skills | length == 3)
+    ' "$manifest" >/dev/null
+    for component in cli mcp; do
+        local relative expected
+        relative="$(jq -r ".components.$component.path" "$manifest")"
+        expected="$(jq -r ".components.$component.sha256" "$manifest")"
+        if [[ "$(shasum -a 256 "$package_root/$relative" | awk '{ print $1 }')" != "$expected" ]]; then
+            echo "$label: vidchopper-install.json does not match $relative." >&2
+            exit 1
+        fi
+    done
+    local status
+    status="$(HOME="$TEST_HOME" "$cli" agent status --search "$search")"
+    if ! jq -e '.ok == true and .data.installation.found == true and .data.installation.selected.integrity == "verified"
+        and .data.installation.selected.usable == true' <<<"$status" >/dev/null; then
+        echo "$label: discovery did not verify the package against vidchopper-install.json." >&2
+        printf '%s\n' "$status" >&2
+        exit 1
+    fi
+}
+
+# Registers the server in a throwaway Claude Desktop configuration and removes it again. The real server starts and
+# answers the handshake, and nothing outside the throwaway home changes.
+verify_agent_registration() {
+    local cli="$1"
+    local label="$2"
+    local desktop_dir="$TEST_HOME/Library/Application Support/Claude"
+    local desktop_config="$desktop_dir/claude_desktop_config.json"
+    mkdir -p "$desktop_dir"
+    printf '{\n  "globalShortcut": "Ctrl+Space"\n}\n' > "$desktop_config"
+    local preview registered removed
+    preview="$(HOME="$TEST_HOME" "$cli" agent register --client claude-desktop --dry-run)"
+    jq -e '.data.outcome == "would_register"' <<<"$preview" >/dev/null
+    registered="$(HOME="$TEST_HOME" "$cli" agent register --client claude-desktop)"
+    jq -e '.data.outcome == "registered" and .data.verification.ok == true and .data.verification.server == "vidchopper-mcp"' \
+        <<<"$registered" >/dev/null
+    jq -e '.mcpServers.vidchopper.command != null and .globalShortcut == "Ctrl+Space"' "$desktop_config" >/dev/null
+    removed="$(HOME="$TEST_HOME" "$cli" agent unregister --client claude-desktop)"
+    jq -e '.data.outcome == "removed"' <<<"$removed" >/dev/null
+    jq -e '(.mcpServers | has("vidchopper") | not) and .globalShortcut == "Ctrl+Space"' "$desktop_config" >/dev/null
+    echo "$label: agent register and unregister passed."
+}
+
+# Drives the real server over stdio the way a client does: initialize, start an export, follow it to the end, read
+# its result and verify the clips. A FIFO keeps the server's input open while responses are read.
+mcp_export_check() {
+    local mcp="$1"
+    local source="$2"
+    local output_directory="$3"
+    local label="$4"
+    local work="$WORK_DIR/mcp-$label"
+    mkdir -p "$work"
+    mkfifo "$work/in"
+    "$mcp" --config "$work/VidChopperCLI.ini" --log-level error < "$work/in" > "$work/out" 2> "$work/err" &
+    local server_pid=$!
+    exec 3> "$work/in"
+    mcp_send() { printf '%s\n' "$1" >&3; }
+    mcp_response() {
+        local tries=0
+        local line=""
+        while :; do
+            line="$(jq -c --argjson id "$1" 'select(.id == $id)' "$work/out" 2>/dev/null | head -n 1)"
+            if [[ -n "$line" ]]; then
+                printf '%s\n' "$line"
+                return 0
+            fi
+            tries=$((tries + 1))
+            if ((tries > 900)); then
+                echo "$label: no MCP response to request $1." >&2
+                cat "$work/err" >&2 || true
+                exit 1
+            fi
+            sleep 0.2
+        done
+    }
+    mcp_send '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"candidate-smoke","version":"1"}}}'
+    mcp_response 1 | jq -e '.result.serverInfo.name == "vidchopper-mcp"' >/dev/null
+    mcp_send '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    local request response run_id
+    request="$(jq -nc --arg source "$source" --arg out "$output_directory" '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"start_export",arguments:{jobs:[{source:$source,chapter_source:{kind:"inline",chapters:[{name:"First",start:0,end:1000},{name:"Second",start:1000,end:2500}]},output_directory:$out}]}}}')"
+    mcp_send "$request"
+    response="$(mcp_response 2)"
+    jq -e '.result.structuredContent.ok == true' <<<"$response" >/dev/null
+    run_id="$(jq -r '.result.structuredContent.data.run_id' <<<"$response")"
+    mcp_send "$(jq -nc --arg run "$run_id" '{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"get_export_status",arguments:{run_id:$run,wait_seconds:60}}}')"
+    mcp_response 3 | jq -e '.result.structuredContent.data.terminal == true and .result.structuredContent.data.state == "succeeded"' >/dev/null
+    mcp_send "$(jq -nc --arg run "$run_id" '{jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"get_export_result",arguments:{run_id:$run}}}')"
+    response="$(mcp_response 4)"
+    jq -e '(.result.structuredContent.data.segments | length == 2) and all(.result.structuredContent.data.segments[]; .verification.passed == true)' \
+        <<<"$response" >/dev/null
+    while IFS= read -r clip; do
+        if [[ ! -f "$clip" ]]; then
+            echo "$label: the MCP export did not publish $clip." >&2
+            exit 1
+        fi
+    done < <(jq -r '.result.structuredContent.data.segments[].output_path' <<<"$response")
+    mcp_send "$(jq -nc --arg run "$run_id" '{jsonrpc:"2.0",id:5,method:"tools/call",params:{name:"verify_outputs",arguments:{run_id:$run}}}')"
+    mcp_response 5 | jq -e '.result.structuredContent.data.all_passed == true' >/dev/null
+    exec 3>&-
+    local waited=0
+    while kill -0 "$server_pid" 2>/dev/null; do
+        waited=$((waited + 1))
+        if ((waited > 150)); then
+            echo "$label: the MCP server did not end at end of input." >&2
+            kill "$server_pid" 2>/dev/null || true
+            exit 1
+        fi
+        sleep 0.2
+    done
+    wait "$server_pid"
+    echo "$label: MCP export of 2 clips passed."
+}
+
+# Safe mode: an export that creates files, then the same request again, which must collide and change nothing.
+safe_cli_check() {
+    local cli="$1"
+    local source="$2"
+    local chapters="$3"
+    local output_directory="$4"
+    local label="$5"
+    local result
+    result="$(HOME="$TEST_HOME" "$cli" "$source" "$chapters" --non-destructive --json --output-directory "$output_directory" \
+        --preset ultrafast --crf 40 --execution-id "$label")"
+    jq -e '.ok == true' <<<"$result" >/dev/null
+    local before after status=0
+    before="$(find "$output_directory" -type f -exec shasum -a 256 {} + | sort)"
+    HOME="$TEST_HOME" "$cli" "$source" "$chapters" --non-destructive --json --output-directory "$output_directory" \
+        --preset ultrafast --crf 40 --execution-id "$label" > "$WORK_DIR/safe-rerun-$label.json" || status=$?
+    after="$(find "$output_directory" -type f -exec shasum -a 256 {} + | sort)"
+    if [[ "$status" -ne 1 || "$before" != "$after" ]]; then
+        echo "$label: a repeated safe-mode run must exit 1 and change nothing (exit $status)." >&2
+        exit 1
+    fi
+    echo "$label: safe-mode export, then a collision with no change."
+}
+
+verify_skills "$COPIED_APP/Contents/Resources/skills" "app"
+verify_skills "$EXTRACT_DIR/VidChopperCLI/skills" "cli archive"
+verify_install_manifest "$APP_CLI" "$COPIED_APP/Contents" "$COPIED_APP/Contents/Resources/vidchopper-install.json" \
+    "$COPIED_APP" "app"
+verify_install_manifest "$CLI" "$EXTRACT_DIR/VidChopperCLI" "$EXTRACT_DIR/VidChopperCLI/vidchopper-install.json" \
+    "$EXTRACT_DIR/VidChopperCLI" "cli archive"
+verify_agent_registration "$CLI" "cli archive"
+verify_agent_registration "$APP_CLI" "app"
+mcp_export_check "$MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-archive" "archive-mcp"
+mcp_export_check "$APP_MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-app" "app-mcp"
+safe_cli_check "$CLI" "$SOURCE_VIDEO" "$CHAPTER_FILE" "$MEDIA_DIR/safe-clips" "safe-cli"
+
 VIDEOTOOLBOX_STATUS="unavailable-physical-required"
 if ffmpeg -hide_banner -loglevel error -y \
     -f lavfi -i color=c=black:s=64x64:r=1 -frames:v 1 \
@@ -398,6 +628,13 @@ jq -n \
         { name: "cli-dry-run", outcome: "passed" },
         { name: "cli-x264-export", outcome: "passed" },
         { name: "manifest-and-duration", outcome: "passed" },
+        { name: "bundle-contents-and-signatures", outcome: "passed" },
+        { name: "mcp-version", outcome: "passed" },
+        { name: "skills-match-manifest", outcome: "passed" },
+        { name: "install-manifest-verified", outcome: "passed" },
+        { name: "agent-register-unregister", outcome: "passed" },
+        { name: "mcp-export", outcome: "passed" },
+        { name: "cli-safe-mode-export", outcome: "passed" },
         { name: "videotoolbox-runner-capability", outcome: $videoToolbox }
       ],
       physicalAcceptanceRequired: true,

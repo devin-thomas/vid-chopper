@@ -3,17 +3,20 @@ VidChopper for Windows 10/11 x64
 
 This portable zip contains the compiled VidChopper desktop app, the required Qt runtime files, and the Microsoft Visual C++ runtime files needed to launch it on a 64-bit Windows machine.
 
-The archive includes both `VidChopper.exe` and `VidChopperCLI.exe`. The CLI supports chapter planning, dry runs, exports, progress reporting, and JSON/CSV manifests.
+The archive includes `VidChopper.exe`, `VidChopperCLI.exe` and `VidChopperMCP.exe`. The CLI supports chapter planning, dry runs, exports, progress reporting, and JSON/CSV manifests. `--non-destructive` runs an export that never overwrites, replaces or skips anything that exists.
 Run `VidChopperCLI.exe --version` to confirm the packaged release version.
 
-Agent skill
------------
-New archives assembled from this source include the first-party offline skill at
-`.agents\skills\vidchopper-cli\` plus `.agents\skills\vidchopper-cli.manifest.json`.
-The skill keeps media local, requires a dry-run, and asks before writing or overwriting clips.
+MCP server and agent skills
+---------------------------
+`VidChopperMCP.exe` is a local stdio MCP server for agents. It opens no network port and never overwrites or deletes a file.
+`vidchopper-install.json` lists the executables and the skill folders with their SHA-256 hashes, and an agent checks it before it runs anything.
 
-The 1.1.0 archive includes the skill and its adjacent manifest so the released CLI workflow remains
-available offline. The historical v0.3.0-beta archive predates this addition and does not contain it.
+To connect an agent, open VidChopper, choose Advanced, then MCP Setup, or tell the agent "Connect to VidChopper". An agent can also run
+`VidChopperCLI.exe agent status` and `VidChopperCLI.exe agent register --client <claude-code|claude-desktop|codex>` itself.
+
+The `skills` folder holds the three VidChopper skills (`vidchopper`, `vidchopper-cli` and `vidchopper-mcp`) with `skills\manifest.json`.
+Copy the three folders into the skills folder your agent reads; `skills\README.md` lists the folders for Claude Code and Codex.
+The skills keep media local and never upload a video, a ChapterFile or a path.
 
 Quick start
 -----------

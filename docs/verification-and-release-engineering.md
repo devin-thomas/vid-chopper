@@ -150,11 +150,24 @@ document-rendering infrastructure for this guide. Presentation work for the publ
 
 ### Package and archive
 
-`tools/package-windows.ps1` assembles `VidChopper-<version>-windows-x64.zip` from already-built GUI and CLI
-inputs, deploys the Qt runtime, includes notices/license and the matching agent skill, rejects a version
-mismatch, and does not bundle ffmpeg/ffprobe. `tools/verify-release-archive.ps1` expands that exact ZIP in an
-isolated workspace, verifies inventory and CLI/skill versions, performs the ChapterBuilder dry-run/export,
-probes rendered outputs, and writes bounded JSON evidence including the archive SHA-256.
+`tools/package-windows.ps1` assembles `VidChopper-<version>-windows-x64.zip` from already-built GUI, CLI and
+MCP inputs, deploys the Qt runtime, includes notices/license, the three agent skills under `skills` (from the
+immutable `packaging/releases/agent-skills/v<version>` artifacts, checked against their manifest) and
+`vidchopper-install.json`, rejects a version mismatch, and does not bundle ffmpeg/ffprobe. The install manifest is
+generated last by `VidChopperCLI agent manifest`, so it records the hashes of the shipped bytes, and the script
+checks that `agent status` verifies the folder against it.
+`tools/verify-release-archive.ps1` expands that exact ZIP in an isolated workspace, verifies inventory, the
+skill files against their manifests, the install manifest, the CLI and MCP versions and tool list, performs the
+ChapterBuilder dry-run/export and a safe-mode export, probes rendered outputs, and writes bounded JSON evidence
+including the archive SHA-256. Its optional `-E2eTestDirectory` runs the MCP and agent end-to-end tests with
+`VIDCHOPPER_PACKAGED_MCP` and `VIDCHOPPER_PACKAGED_CLI` pointing at the extracted executables, so the exact
+packaged bytes are the programs under test.
+
+On macOS, `tools/package-macos-app.sh` places `VidChopperCLI` and `VidChopperMCP` in `Contents/MacOS` and the
+skills and `vidchopper-install.json` in `Contents/Resources`; `tools/package-macos-cli.sh` puts both executables,
+the skills and the manifest in the standalone archive. The app's manifest lists the CLI and MCP server but not the
+GUI executable, because the manifest sits inside the bundle's code-signature seal.
+`tools/verify-macos-candidate.sh` checks the same contents on the exact DMG and archive.
 
 ## GitHub CI Parity
 

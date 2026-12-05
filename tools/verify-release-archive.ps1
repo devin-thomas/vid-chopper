@@ -1,16 +1,19 @@
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$ArchivePath,
-    [string]$EvidencePath = ""
+    [string]$EvidencePath = "",
+    # A folder holding the built end-to-end test executables. When given, the MCP and agent tests run against the
+    # extracted package's own VidChopperMCP.exe and VidChopperCLI.exe instead of the build tree's copies.
+    [string]$E2eTestDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-# The packaged CLI uses the stable agent skill contract even when the application
-# candidate has advanced to a newer release version.
-$skillVersion = "1.0.0"
+# The package carries the three agent skills of the release that last changed them.
+$skillVersion = "1.4.0"
+$skillNames = @("vidchopper", "vidchopper-cli", "vidchopper-mcp")
 $archive = [IO.Path]::GetFullPath($ArchivePath)
 if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
     throw "Release archive was not found: $archive"
@@ -31,6 +34,8 @@ Expand-Archive -LiteralPath $archive -DestinationPath $packageRoot
 $requiredFiles = @(
     "VidChopper.exe",
     "VidChopperCLI.exe",
+    "VidChopperMCP.exe",
+    "vidchopper-install.json",
     "yaml-cpp.dll",
     "Qt6Core.dll",
     "Qt6Gui.dll",
@@ -39,8 +44,11 @@ $requiredFiles = @(
     "README.txt",
     "THIRD_PARTY_NOTICES.txt",
     "LICENSE",
-    ".agents\skills\vidchopper-cli\SKILL.md",
-    ".agents\skills\vidchopper-cli.manifest.json"
+    "skills\README.md",
+    "skills\manifest.json",
+    "skills\vidchopper\SKILL.md",
+    "skills\vidchopper-cli\SKILL.md",
+    "skills\vidchopper-mcp\SKILL.md"
 )
 foreach ($requiredFile in $requiredFiles) {
     $requiredPath = Join-Path $packageRoot $requiredFile
@@ -72,54 +80,107 @@ if ($LASTEXITCODE -ne 0 -or $versionOutput -ne "VidChopperCLI $Version") {
 if ($LASTEXITCODE -ne 0) {
     throw "Repository agent skill validation failed."
 }
-$packagedSkillRoot = Join-Path $packageRoot ".agents\skills\vidchopper-cli"
-$packagedSkillManifestPath = Join-Path $packageRoot ".agents\skills\vidchopper-cli.manifest.json"
-$canonicalSkillManifestPath = Join-Path $repoRoot "packaging\releases\agent-skills\v$skillVersion\manifest.json"
-$packagedManifestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedSkillManifestPath).Hash
-$canonicalManifestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalSkillManifestPath).Hash
-if ($packagedManifestHash -ne $canonicalManifestHash) {
-    throw "Packaged agent skill manifest does not match the canonical release manifest."
+
+# The three skills: every packaged file matches its manifest and the canonical source.
+$skillArtifactRoot = Join-Path $repoRoot "packaging\releases\agent-skills\v$skillVersion"
+$packagedSkillsRoot = Join-Path $packageRoot "skills"
+$packagedPackageManifestPath = Join-Path $packagedSkillsRoot "manifest.json"
+$canonicalPackageManifestPath = Join-Path $skillArtifactRoot "manifest.json"
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $packagedPackageManifestPath).Hash -ne
+    (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalPackageManifestPath).Hash) {
+    throw "The packaged skills manifest does not match the canonical release manifest."
 }
-$skillManifest = Get-Content -Raw -LiteralPath $packagedSkillManifestPath | ConvertFrom-Json
-if ($skillManifest.skillContractVersion -ne 1 -or $skillManifest.cliVersion -ne $skillVersion -or
-    $skillManifest.chapterFileSchemaVersion -ne 1 -or $skillManifest.exportManifestSchemaVersion -ne 1) {
-    throw "Packaged agent skill compatibility tuple does not match skill version $skillVersion."
-}
-$expectedSkillFiles = @($skillManifest.files.path | Sort-Object)
-$packagedSkillFiles = @(Get-ChildItem -LiteralPath $packagedSkillRoot -Recurse -File | ForEach-Object {
-        [IO.Path]::GetRelativePath($packagedSkillRoot, $_.FullName).Replace("\", "/")
-    } | Sort-Object)
-if ((ConvertTo-Json $expectedSkillFiles -Compress) -ne (ConvertTo-Json $packagedSkillFiles -Compress)) {
-    throw "Packaged agent skill inventory does not match its manifest."
-}
-foreach ($file in $skillManifest.files) {
-    $relative = [string]$file.path
-    if ($relative.StartsWith("/", [StringComparison]::Ordinal) -or $relative.Contains("\") -or
-        $relative.Split("/").Contains("..")) {
-        throw "Packaged agent skill manifest contains an unsafe path: $relative"
+$skillPackage = Get-Content -Raw -LiteralPath $packagedPackageManifestPath | ConvertFrom-Json
+$skillRecords = @()
+$skillManifests = @{}
+foreach ($skillName in $skillNames) {
+    $manifestPath = Join-Path $skillArtifactRoot "$skillName\manifest.json"
+    $skillManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+    $skillManifests[$skillName] = $skillManifest
+    if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 2 -or
+        $skillManifest.productVersion -ne $skillVersion -or $skillManifest.chapterFileSchemaVersion -ne 1 -or
+        $skillManifest.exportManifestSchemaVersion -ne 1) {
+        throw "The $skillName skill compatibility tuple does not match skill version $skillVersion."
     }
-    $packagedPath = Join-Path $packagedSkillRoot $relative.Replace("/", [IO.Path]::DirectorySeparatorChar)
-    $canonicalPath = Join-Path $repoRoot ".agents\skills\vidchopper-cli\$($relative.Replace('/', '\'))"
-    $packagedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedPath).Hash.ToLowerInvariant()
-    $canonicalHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalPath).Hash.ToLowerInvariant()
-    if ($packagedHash -ne $file.sha256 -or $canonicalHash -ne $file.sha256) {
-        throw "Packaged agent skill file digest drifted: $relative"
+    $skillFolder = Join-Path $packagedSkillsRoot $skillName
+    $expectedSkillFiles = @($skillManifest.files.path | Sort-Object)
+    $packagedSkillFiles = @(Get-ChildItem -LiteralPath $skillFolder -Recurse -File | ForEach-Object {
+            [IO.Path]::GetRelativePath($skillFolder, $_.FullName).Replace("\", "/")
+        } | Sort-Object)
+    if ((ConvertTo-Json $expectedSkillFiles -Compress) -ne (ConvertTo-Json $packagedSkillFiles -Compress)) {
+        throw "The packaged $skillName inventory does not match its manifest."
     }
-}
-$packagedSkillPath = Join-Path $packagedSkillRoot "SKILL.md"
-$packagedSchemaPath = Join-Path $packagedSkillRoot "assets\chapter-config.schema.json"
-if ((Get-FileHash -Algorithm SHA256 -LiteralPath $packagedSkillPath).Hash.ToLowerInvariant() -ne
-        $skillManifest.skillSha256 -or
-    (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedSchemaPath).Hash.ToLowerInvariant() -ne
-        $skillManifest.chapterFileSchemaSha256) {
-    throw "Packaged agent skill entry or schema digest drifted."
+    foreach ($file in $skillManifest.files) {
+        $relative = [string]$file.path
+        if ($relative.StartsWith("/", [StringComparison]::Ordinal) -or $relative.Contains("\") -or
+            $relative.Split("/").Contains("..")) {
+            throw "The $skillName manifest contains an unsafe path: $relative"
+        }
+        $packagedPath = Join-Path $skillFolder $relative.Replace("/", [IO.Path]::DirectorySeparatorChar)
+        $canonicalPath = Join-Path $repoRoot ".agents\skills\$skillName\$($relative.Replace('/', '\'))"
+        $packagedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagedPath).Hash.ToLowerInvariant()
+        $canonicalHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalPath).Hash.ToLowerInvariant()
+        if ($packagedHash -ne $file.sha256 -or $canonicalHash -ne $file.sha256) {
+            throw "A packaged $skillName file digest drifted: $relative"
+        }
+    }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $skillFolder "SKILL.md")).Hash.ToLowerInvariant() -ne
+        $skillManifest.skillSha256) {
+        throw "The packaged $skillName entry digest drifted."
+    }
+    $skillRecords += [ordered]@{
+        name = $skillName
+        skillSha256 = $skillManifest.skillSha256
+        skillArchiveSha256 = $skillManifest.skillArchiveSha256
+        manifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifestPath).Hash.ToLowerInvariant()
+    }
 }
 
 $packagedHelpFlags = @([regex]::Matches($helpOutput, '--[a-z0-9-]+') |
     ForEach-Object { $_.Value } | Sort-Object -Unique)
-$manifestFlags = @($skillManifest.cliFlags | Sort-Object)
+$manifestFlags = @($skillManifests["vidchopper-cli"].cliFlags | Sort-Object)
 if ((ConvertTo-Json $packagedHelpFlags -Compress) -ne (ConvertTo-Json $manifestFlags -Compress)) {
-    throw "Packaged CLI help flags drifted from the agent skill manifest."
+    throw "Packaged CLI help flags drifted from the vidchopper-cli skill manifest."
+}
+
+# The MCP server: its own version and tool list agree with the skill and with the install manifest.
+$mcp = Join-Path $packageRoot "VidChopperMCP.exe"
+$mcpVersionOutput = ((& $mcp --version) -join "`n").Trim()
+if ($LASTEXITCODE -ne 0 -or $mcpVersionOutput -ne "VidChopperMCP $Version") {
+    throw "Packaged MCP server version mismatch: $mcpVersionOutput"
+}
+$described = ((& $mcp --describe) -join "`n") | ConvertFrom-Json
+$describedTools = @($described.tools | ForEach-Object { $_.name } | Sort-Object)
+$skillTools = @($skillManifests["vidchopper-mcp"].tools | Sort-Object)
+if ($described.name -ne "vidchopper-mcp" -or $described.tool_contract_version -ne
+        $skillManifests["vidchopper-mcp"].toolContractVersion -or
+    (ConvertTo-Json $describedTools -Compress) -ne (ConvertTo-Json $skillTools -Compress)) {
+    throw "The packaged MCP server does not match the vidchopper-mcp skill manifest."
+}
+
+# The install manifest: every hash is that of the shipped file, and discovery verifies the folder against it.
+$installManifest = Get-Content -Raw -LiteralPath (Join-Path $packageRoot "vidchopper-install.json") | ConvertFrom-Json
+if ($installManifest.version -ne $Version -or $installManifest.product -ne "VidChopper" -or
+    $installManifest.platform.os -ne "windows" -or $installManifest.platform.architecture -ne "x86_64") {
+    throw "vidchopper-install.json does not describe VidChopper $Version for Windows x86_64."
+}
+foreach ($pair in @(@("gui", "VidChopper.exe"), @("cli", "VidChopperCLI.exe"), @("mcp", "VidChopperMCP.exe"))) {
+    $component = $installManifest.components.($pair[0])
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $packageRoot $pair[1])).Hash.ToLowerInvariant()
+    if ($component.path -ne $pair[1] -or $component.sha256 -ne $actual) {
+        throw "vidchopper-install.json does not match $($pair[1])."
+    }
+}
+if ((ConvertTo-Json @($installManifest.skills | Sort-Object) -Compress) -ne
+    (ConvertTo-Json @($skillNames | ForEach-Object { "skills/$_" } | Sort-Object) -Compress)) {
+    throw "vidchopper-install.json does not list the three skills."
+}
+$status = ((& $cli agent status --search $packageRoot) -join "`n") | ConvertFrom-Json
+$selected = $status.data.installation.selected
+if (-not $status.ok -or -not $status.data.installation.found -or $selected.integrity -ne "verified" -or
+    -not $selected.usable -or $selected.version -ne $Version -or
+    [IO.Path]::GetFullPath($selected.root).TrimEnd("\") -ne [IO.Path]::GetFullPath($packageRoot).TrimEnd("\")) {
+    throw "Discovery did not verify the extracted package against vidchopper-install.json."
 }
 
 foreach ($toolName in @("ffmpeg", "ffprobe")) {
@@ -135,18 +196,18 @@ if ($LASTEXITCODE -ne 0) {
     throw "Failed to create the deterministic release smoke source."
 }
 
-$smallJson = Join-Path $packagedSkillRoot "assets\chapter-config.example.json"
+$smallJson = Join-Path $packagedSkillsRoot "vidchopper-cli\assets\chapter-config.example.json"
 $smallJsonOutput = (& $cli $sourceVideo $smallJson --dry-run 2>&1) -join "`n"
 if ($LASTEXITCODE -ne 0 -or $smallJsonOutput -notmatch "Planned chapters: 3") {
     throw "Packaged CLI did not plan the bundled JSON skill example."
 }
-$smallYaml = Join-Path $packagedSkillRoot "assets\chapter-config.example.yaml"
+$smallYaml = Join-Path $packagedSkillsRoot "vidchopper-cli\assets\chapter-config.example.yaml"
 $smallYamlOutput = (& $cli chop $sourceVideo $smallYaml --dry-run 2>&1) -join "`n"
 if ($LASTEXITCODE -ne 0 -or $smallYamlOutput -notmatch "Planned chapters: 3") {
     throw "Packaged CLI did not plan the bundled YAML skill example."
 }
 
-$fixture = Join-Path $packagedSkillRoot "assets\chapterbuilder-tns-2xko-36.json"
+$fixture = Join-Path $packagedSkillsRoot "vidchopper-cli\assets\chapterbuilder-tns-2xko-36.json"
 $dryRunOutput = (& $cli $sourceVideo $fixture --dry-run 2>&1) -join "`n"
 if ($LASTEXITCODE -ne 0 -or $dryRunOutput -notmatch "Planned chapters: 16") {
     throw "Packaged CLI did not plan all 16 ChapterBuilder chapters."

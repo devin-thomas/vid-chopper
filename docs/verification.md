@@ -60,9 +60,10 @@ Pull requests use path filtering so docs-only changes skip the C++ lanes. Workfl
 
 The manual `Release` workflow builds the Windows ZIP, uploads it as a one-day candidate artifact,
 then downloads and extracts that exact archive in a second fresh `windows-2022` job. The clean job
-checks the GUI ready marker, the isolated Qt-free CLI, help/version/direct/chop modes, every bundled
+checks the GUI ready marker, the isolated Qt-free CLI, the MCP server's version and tool list, help/version/direct/chop modes, every bundled
 skill example, all 16 chapters from the ChapterBuilder fixture, generated clips, manifest fields, and
-independent clip durations. It also requires the packaged `.agents/skills/vidchopper-cli/` inventory
-and adjacent manifest to match the canonical source, version tuple, and SHA-256 metadata. Publication
+independent clip durations. It also requires the packaged `skills/` inventory (the three skills and the
+package manifest) and `vidchopper-install.json` to match the canonical source, version tuple, and SHA-256 metadata,
+and runs a safe-mode export that must report a collision, not a replacement, when it is repeated. Publication
 is conditional on that job succeeding; both remote ZIP and checksum assets are downloaded again, the
 checksum file is byte-compared with the proven candidate, and the remote ZIP digest is recomputed.

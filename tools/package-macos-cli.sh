@@ -6,6 +6,8 @@ USER_HOME="${HOME:?HOME must be set}"
 VERSION="1.4.0"
 ARCHITECTURE="arm64"
 CLI_BINARY="${VIDCHOPPER_CLI:-$ROOT_DIR/build/macos-gui-release/VidChopperCLI}"
+MCP_BINARY="${VIDCHOPPER_MCP:-$ROOT_DIR/build/macos-gui-release/VidChopperMCP}"
+SKILLS_DIR="$ROOT_DIR/packaging/releases/agent-skills/v$VERSION"
 OUTPUT_DIR="${VIDCHOPPER_OUTPUT_DIR:-$ROOT_DIR/dist/macos}"
 INSTALL_DIR="${VIDCHOPPER_CLI_INSTALL_DIR:-$USER_HOME/.local/bin}"
 DO_BUILD=0
@@ -15,13 +17,15 @@ usage() {
     cat <<'USAGE'
 Usage: tools/package-macos-cli.sh [options]
 
-Package the locally built arm64 VidChopperCLI without ffmpeg or ffprobe.
+Package the locally built arm64 VidChopperCLI and VidChopperMCP, the three agent
+skills and vidchopper-install.json, without ffmpeg or ffprobe.
 
 Options:
   --build             Build the macOS GUI + CLI preset first.
-  --install           Install a copy as ~/.local/bin/vidchopper.
+  --install           Install copies as ~/.local/bin/vidchopper and ~/.local/bin/vidchopper-mcp.
   --output-dir PATH   Write the archive and checksum under PATH.
   --cli PATH          Use PATH as the CLI executable.
+  --mcp PATH          Use PATH as the MCP server executable.
   --help              Show this help.
 USAGE
 }
@@ -34,16 +38,16 @@ while (($# > 0)); do
         --install)
             DO_INSTALL=1
             ;;
-        --output-dir|--cli)
+        --output-dir|--cli|--mcp)
             if (($# < 2)); then
                 echo "$1 requires a path" >&2
                 exit 2
             fi
-            if [[ "$1" == "--output-dir" ]]; then
-                OUTPUT_DIR="$2"
-            else
-                CLI_BINARY="$2"
-            fi
+            case "$1" in
+                --output-dir) OUTPUT_DIR="$2" ;;
+                --cli) CLI_BINARY="$2" ;;
+                --mcp) MCP_BINARY="$2" ;;
+            esac
             shift
             ;;
         --help|-h)
@@ -68,6 +72,11 @@ if [[ ! -x "$CLI_BINARY" ]]; then
     echo "Build it with script/build_and_run.sh or pass --cli PATH." >&2
     exit 1
 fi
+if [[ ! -x "$MCP_BINARY" ]]; then
+    echo "MCP executable not found or not executable: $MCP_BINARY" >&2
+    echo "Build it with the macos-gui-release preset or pass --mcp PATH." >&2
+    exit 1
+fi
 if [[ "$(uname -m)" != "$ARCHITECTURE" ]]; then
     echo "The local CLI package requires an arm64 Apple Silicon host." >&2
     exit 1
@@ -76,18 +85,26 @@ if ! command -v codesign >/dev/null 2>&1; then
     echo "Missing required command: codesign" >&2
     exit 1
 fi
-if ! file "$CLI_BINARY" | grep -Eq 'arm64'; then
-    echo "CLI executable is not arm64: $CLI_BINARY" >&2
-    exit 1
-fi
-if otool -L "$CLI_BINARY" | grep -Eqi 'ffmpeg|ffprobe'; then
-    echo "CLI unexpectedly links to ffmpeg or ffprobe; those tools must remain external." >&2
-    exit 1
-fi
+for executable in "$CLI_BINARY" "$MCP_BINARY"; do
+    if ! file "$executable" | grep -Eq 'arm64'; then
+        echo "Executable is not arm64: $executable" >&2
+        exit 1
+    fi
+    if otool -L "$executable" | grep -Eqi 'ffmpeg|ffprobe'; then
+        echo "$executable unexpectedly links to ffmpeg or ffprobe; those tools must remain external." >&2
+        exit 1
+    fi
+done
 
 CLI_VERSION_OUTPUT="$($CLI_BINARY --version)"
 if [[ "$CLI_VERSION_OUTPUT" != *"$VERSION"* ]]; then
     echo "CLI did not report version $VERSION: $CLI_VERSION_OUTPUT" >&2
+    exit 1
+fi
+
+MCP_VERSION_OUTPUT="$($MCP_BINARY --version)"
+if [[ "$MCP_VERSION_OUTPUT" != *"$VERSION"* ]]; then
+    echo "MCP server did not report version $VERSION: $MCP_VERSION_OUTPUT" >&2
     exit 1
 fi
 
@@ -99,11 +116,23 @@ ditto "$CLI_BINARY" "$PACKAGE_DIR/VidChopperCLI"
 chmod +x "$PACKAGE_DIR/VidChopperCLI"
 codesign --force --sign - "$PACKAGE_DIR/VidChopperCLI"
 codesign --verify --strict "$PACKAGE_DIR/VidChopperCLI"
+ditto "$MCP_BINARY" "$PACKAGE_DIR/VidChopperMCP"
+chmod +x "$PACKAGE_DIR/VidChopperMCP"
+codesign --force --sign - "$PACKAGE_DIR/VidChopperMCP"
+codesign --verify --strict "$PACKAGE_DIR/VidChopperMCP"
 cp "$ROOT_DIR/LICENSE" "$PACKAGE_DIR/LICENSE"
 cp "$ROOT_DIR/packaging/macos/cli/THIRD_PARTY_NOTICES.txt" "$PACKAGE_DIR/THIRD_PARTY_NOTICES.txt"
 cp "$ROOT_DIR/packaging/macos/cli/Install CLI.command" "$PACKAGE_DIR/Install CLI.command"
 chmod +x "$PACKAGE_DIR/Install CLI.command"
 printf '%s\n' "$CLI_VERSION_OUTPUT" > "$PACKAGE_DIR/VERSION.txt"
+
+# The three agent skills and the install manifest. The manifest is written last, after the executables are final,
+# so its SHA-256 values are those of the shipped bytes.
+"$ROOT_DIR/tools/package-agent-skills.sh" "$SKILLS_DIR" "$PACKAGE_DIR/skills"
+"$PACKAGE_DIR/VidChopperCLI" agent manifest --root "$PACKAGE_DIR" \
+    --cli VidChopperCLI --mcp VidChopperMCP \
+    --skill skills/vidchopper --skill skills/vidchopper-cli --skill skills/vidchopper-mcp \
+    > "$PACKAGE_DIR/vidchopper-install.json"
 
 ARCHIVE_PATH="$OUTPUT_DIR/VidChopper-$VERSION-macos-$ARCHITECTURE-cli.tar.gz"
 CHECKSUM_PATH="$ARCHIVE_PATH.sha256"
@@ -120,15 +149,17 @@ printf '%s *%s\n' "$archive_hash" "$(basename "$ARCHIVE_PATH")" > "$CHECKSUM_PAT
 if ((DO_INSTALL == 1)); then
     mkdir -p "$INSTALL_DIR"
     install_stage="$(mktemp -d "$INSTALL_DIR/.vidchopper-install.XXXXXX")"
-    ditto "$PACKAGE_DIR/VidChopperCLI" "$install_stage/vidchopper"
-    chmod +x "$install_stage/vidchopper"
-    installed_binary="$INSTALL_DIR/vidchopper"
-    if [[ -e "$installed_binary" || -L "$installed_binary" ]]; then
-        mv "$installed_binary" "$installed_binary.previous.$(date +%Y%m%d-%H%M%S)"
-    fi
-    mv "$install_stage/vidchopper" "$installed_binary"
+    for pair in VidChopperCLI:vidchopper VidChopperMCP:vidchopper-mcp; do
+        ditto "$PACKAGE_DIR/${pair%%:*}" "$install_stage/${pair#*:}"
+        chmod +x "$install_stage/${pair#*:}"
+        installed_binary="$INSTALL_DIR/${pair#*:}"
+        if [[ -e "$installed_binary" || -L "$installed_binary" ]]; then
+            mv "$installed_binary" "$installed_binary.previous.$(date +%Y%m%d-%H%M%S)"
+        fi
+        mv "$install_stage/${pair#*:}" "$installed_binary"
+        echo "Installed ${pair%%:*} at $installed_binary"
+    done
     rmdir "$install_stage"
-    echo "Installed CLI at $installed_binary"
 fi
 
 echo "Created $ARCHIVE_PATH"
