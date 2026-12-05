@@ -99,9 +99,8 @@ constexpr auto manifest_size_limit = u64 {1024 * 1024};
         .timeout = environment.probe_timeout,
         .stdout_limit_bytes = 4096});
     if (!result.ok()) {
-        problem = std::format("{} --version did not run: {}",
-            path_to_utf8(executable.filename()),
-            result.error_message.empty() ? process_exit_state_name(result.state) : result.error_message);
+        problem = std::format(
+            "{} --version did not run: {}", path_to_utf8(executable.filename()), process_failure_reason(result));
         return {};
     }
     const std::string line = trimmed(result.standard_output.substr(0, result.standard_output.find('\n')));

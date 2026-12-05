@@ -161,7 +161,20 @@ struct World {
         return home / ".codex" / "config.toml";
     }
 
+    // Windows %APPDATA% and %LOCALAPPDATA% of the fake machine; they are only given to the code under test when the
+    // fake machine is a Windows one.
+    [[nodiscard]] auto roaming_app_data() const -> Path {
+        return home / "AppData" / "Roaming";
+    }
+
+    [[nodiscard]] auto local_app_data() const -> Path {
+        return home / "AppData" / "Local";
+    }
+
     [[nodiscard]] auto desktop_json() const -> Path {
+        if (platform == ConfigPlatform::Windows) {
+            return roaming_app_data() / "Claude" / "claude_desktop_config.json";
+        }
         return home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json";
     }
 
@@ -182,6 +195,19 @@ struct World {
         return app / "VidChopperMCP";
     }
 
+    // The standard install of the fake machine's platform, as install discovery finds it without being told where it
+    // is: the app bundle on a Mac, the extracted ZIP folder under %LOCALAPPDATA%\Programs on Windows.
+    auto install_package() const -> Path {
+        if (platform != ConfigPlatform::Windows) {
+            return install_bundle();
+        }
+        const Path folder = local_app_data() / "Programs" / "VidChopper";
+        make_executable(folder / "VidChopperCLI.exe", "cli bytes");
+        make_executable(folder / "VidChopperMCP.exe", "mcp bytes");
+        make_executable(folder / "VidChopper.exe", "gui bytes");
+        return folder / "VidChopperMCP.exe";
+    }
+
     // Claude Desktop counts as installed once it has created its configuration folder.
     auto add_claude_desktop() const -> void {
         std::filesystem::create_directories(desktop_json().parent_path());
@@ -195,6 +221,10 @@ struct World {
         auto environment = ClientEnvironment {};
         environment.platform = platform;
         environment.home = home;
+        if (platform == ConfigPlatform::Windows) {
+            environment.roaming_app_data = roaming_app_data();
+            environment.local_app_data = local_app_data();
+        }
         environment.path_directories = {bin()};
         environment.application_directories = {home / "Applications"};
         environment.executor = executor();
@@ -206,6 +236,9 @@ struct World {
         auto environment = DiscoveryEnvironment {};
         environment.platform = platform;
         environment.home = home;
+        if (platform == ConfigPlatform::Windows) {
+            environment.local_app_data = local_app_data();
+        }
         environment.path_directories = {bin()};
         environment.application_directories = {home / "Applications"};
         environment.media_tool_path = path_to_utf8(bin());

@@ -399,6 +399,27 @@ auto process_exit_state_name(const ProcessExitState state) -> std::string {
     return "unknown";
 }
 
+auto process_failure_reason(const ProcessResult& result) -> std::string {
+    if (!result.error_message.empty()) {
+        return result.error_message;
+    }
+    switch (result.state) {
+    case ProcessExitState::Success:
+        return "it succeeded.";
+    case ProcessExitState::FailedStart:
+        return "it could not be started.";
+    case ProcessExitState::TimedOut:
+        return "it did not finish in time.";
+    case ProcessExitState::Crashed:
+        return "it stopped unexpectedly.";
+    case ProcessExitState::NonzeroExit:
+        return std::format("it exited with code {}.", result.exit_code);
+    case ProcessExitState::Cancelled:
+        return "it was cancelled.";
+    }
+    return "it did not finish.";
+}
+
 auto run_process(const ProcessRequest& request) -> ProcessResult {
     if (request.stop_token.stop_requested()) {
         return ProcessResult {

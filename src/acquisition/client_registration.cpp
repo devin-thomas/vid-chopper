@@ -362,7 +362,7 @@ struct FileView {
     if (file.exists) {
         const JsonMemberLookup lookup = json_lookup_member(file.text, {"mcpServers"}, server_entry_name);
         if (!lookup.valid) {
-            status.problem = path_to_utf8(*config) + " is not valid JSON: " + lookup.error;
+            status.problem = path_to_utf8(*config) + " is not valid JSON: " + lookup.error + ".";
             return status;
         }
         if (lookup.parent_not_object) {

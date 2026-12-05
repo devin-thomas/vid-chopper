@@ -53,6 +53,8 @@ auto nothing_is_installed() -> void {
         test_support::expect_true(row.action == SetupAction::None && !row.action_enabled, "so nothing can be applied");
         test_support::expect_true(contains(row.detail, "Install ") && contains(row.detail, "https://"),
             "and the row says where to get the client: " + row.detail);
+        test_support::expect_true(row.detail.find('`') == std::string::npos,
+            "in words for a window, without the terminal's backticks: " + row.detail);
     }
     never_says_connected(view);
 }

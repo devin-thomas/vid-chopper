@@ -484,7 +484,7 @@ auto json_insert_member(const std::string_view text,
     const nlohmann::ordered_json& value) -> TextEditResult {
     const JsonDocument document = read_document(text, parent_path);
     if (!document.valid) {
-        return TextEditResult {.error = "The file is not valid JSON: " + document.error};
+        return TextEditResult {.error = "The file is not valid JSON: " + document.error + "."};
     }
     if (document.not_object) {
         return TextEditResult {.error = "A name on the path to the servers exists but is not an object."};
@@ -576,7 +576,7 @@ auto json_remove_member(const std::string_view text,
     const std::string_view key) -> TextEditResult {
     const JsonDocument document = read_document(text, parent_path);
     if (!document.valid) {
-        return TextEditResult {.error = "The file is not valid JSON: " + document.error};
+        return TextEditResult {.error = "The file is not valid JSON: " + document.error + "."};
     }
     if (document.empty || document.not_object || document.reached < parent_path.size()) {
         return TextEditResult {.error = "The member does not exist."};

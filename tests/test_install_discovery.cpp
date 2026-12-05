@@ -173,7 +173,7 @@ auto follows_aliases() -> void {
     // A PATH folder that is itself a link to the install folder (a symbolic link, and on Windows a junction).
     auto folder_number = 0;
     for (const test_links::LinkKind& kind : test_links::directory_links()) {
-        test_links::scenario("a PATH folder that is a " + kind.name, [&]() -> void {
+        test_links::scenario("a PATH folder reached through a " + kind.name, [&]() -> void {
             const World world;
             const Path app = world.home / "Applications" / "VidChopper.app";
             make_bundle(app, true);

@@ -336,6 +336,13 @@ auto main(const int argument_count, char** arguments) -> int {
     const ProcessResult nonzero = run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}});
     test_support::expect_eq(nonzero.state, ProcessExitState::NonzeroExit, "ordinary failure should be nonzero exit");
     test_support::expect_eq(nonzero.exit_code, i32 {7}, "nonzero exit code should be preserved");
+    test_support::expect_eq(process_failure_reason(nonzero),
+        std::string {"it exited with code 7."},
+        "a person is told what happened, not the state name");
+    test_support::expect_eq(process_failure_reason(ProcessResult {
+                                .state = ProcessExitState::TimedOut, .error_message = "Process exceeded its timeout."}),
+        std::string {"Process exceeded its timeout."},
+        "a message the process runner wrote is kept");
 
     const ProcessResult bounded = run_process(ProcessRequest {
         .executable = self,
