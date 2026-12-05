@@ -15,12 +15,14 @@
 #endif
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -412,6 +414,29 @@ auto main(const int argument_count, char** arguments) -> int {
     cancellation_thread.join();
     test_support::expect_eq(
         cancelled.state, ProcessExitState::Cancelled, "a requested stop should terminate the child as cancelled");
+
+    // Several threads starting children at once must all succeed. On macOS the child and the parent both create the
+    // child's process group; before that race was tolerated roughly one start in a thousand failed with EPERM.
+    auto failures = std::atomic<int> {0};
+    auto first_failure = std::string {};
+    auto failure_mutex = std::mutex {};
+    auto starters = std::vector<std::thread> {};
+    for (auto thread_index = 0; thread_index < 8; ++thread_index) {
+        starters.emplace_back([&failures, &first_failure, &failure_mutex, &self]() {
+            for (auto start = 0; start < 150; ++start) {
+                const ProcessResult started = run_process(ProcessRequest {.executable = self, .arguments = {"--emit"}});
+                if (started.state == ProcessExitState::FailedStart) {
+                    ++failures;
+                    const std::lock_guard<std::mutex> lock {failure_mutex};
+                    first_failure = started.error_message;
+                }
+            }
+        });
+    }
+    for (std::thread& starter : starters) {
+        starter.join();
+    }
+    test_support::expect_eq(failures.load(), 0, "concurrent child starts should never fail to start: " + first_failure);
 
     static_cast<void>(std::filesystem::remove_all(copied_directory));
     return 0;

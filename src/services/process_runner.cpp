@@ -8,6 +8,7 @@
 #include <csignal>
 #include <fcntl.h>
 #include <poll.h>
+#include <sched.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -572,8 +573,17 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         };
     }
     if (child == 0) {
-        if (::setpgid(0, 0) != 0) {
-            report_child_start_error(startup_error_write.get(), ChildStartOperation::ProcessGroup, errno);
+        // The parent makes the same call for this child. When both run at once on macOS either can fail with a
+        // transient EPERM, roughly one start in a thousand under load, so the child retries; it needs only to end up
+        // the leader of its own group.
+        for (auto attempt = 0; ::setpgid(0, 0) != 0; ++attempt) {
+            if (::getpgrp() == ::getpid()) {
+                break;
+            }
+            if (errno != EPERM || attempt >= 10000) {
+                report_child_start_error(startup_error_write.get(), ChildStartOperation::ProcessGroup, errno);
+            }
+            ::sched_yield();
         }
         if (::dup2(stdout_write.get(), STDOUT_FILENO) < 0) {
             report_child_start_error(startup_error_write.get(), ChildStartOperation::StandardOutput, errno);
