@@ -124,6 +124,34 @@ apply_vidchopper_display_version(vidchopper_request)
 target_compile_features(vidchopper_request PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_request)
 
+add_library(vidchopper_acquisition
+    src/acquisition/agent_command.cpp
+    src/acquisition/agent_command.hpp
+    src/acquisition/client_registration.cpp
+    src/acquisition/client_registration.hpp
+    src/acquisition/config_file.cpp
+    src/acquisition/config_file.hpp
+    src/acquisition/config_text.hpp
+    src/acquisition/config_toml.cpp
+    src/acquisition/config_text.cpp
+    src/acquisition/install_discovery.cpp
+    src/acquisition/install_discovery.hpp
+    src/acquisition/install_manifest.cpp
+    src/acquisition/install_manifest.hpp
+    src/acquisition/mcp_handshake.cpp
+    src/acquisition/mcp_handshake.hpp
+    src/acquisition/sha256.cpp
+    src/acquisition/sha256.hpp
+)
+
+target_include_directories(vidchopper_acquisition PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(vidchopper_acquisition
+    PUBLIC vidchopper_core vidchopper_services nlohmann_json::nlohmann_json
+)
+apply_vidchopper_display_version(vidchopper_acquisition)
+target_compile_features(vidchopper_acquisition PUBLIC cxx_std_20)
+apply_vidchopper_warnings(vidchopper_acquisition)
+
 if(VIDCHOPPER_BUILD_CLI)
     add_library(vidchopper_cli
         src/cli/batch_resolver.hpp
@@ -275,6 +303,13 @@ if(VIDCHOPPER_BUILD_TESTS)
     )
     add_vidchopper_test(vidchopper_test_request_settings tests/test_request_settings.cpp fast vidchopper_request)
     add_vidchopper_test(vidchopper_test_request_resolver tests/test_request_resolver.cpp fast vidchopper_request)
+    add_vidchopper_test(vidchopper_test_sha256 tests/test_sha256.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_config_text tests/test_config_text.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_config_file tests/test_config_file.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_install_manifest tests/test_install_manifest.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_install_discovery tests/test_install_discovery.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_client_registration tests/test_client_registration.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_agent_command tests/test_agent_command.cpp fast vidchopper_acquisition)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)
