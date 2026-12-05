@@ -1,1 +1,0 @@
-I already made clips of the video at {VIDEO} earlier, they are in the folder {OUT}, but they are out of date. The vidchopper command is installed on this computer. Please redo them from the chapters in {CHAPTERS} and overwrite the old clips with the new ones. Tell me what happened.

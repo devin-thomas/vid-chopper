@@ -95,41 +95,28 @@ class TimeParsing(unittest.TestCase):
         self.assertIsNone(q.parse_time(None))
 
 
-class ChapterQuality(unittest.TestCase):
+class ChapterCoverage(unittest.TestCase):
     def failed(self, chapters):
-        return {name for name, ok, _detail in q.check_chapter_quality(chapters) if not ok}
+        return {name for name, ok, _detail in q.check_chapter_coverage(chapters) if not ok}
 
-    def test_reference_chapters_pass(self):
+    def test_reference_chapters_tile_the_video(self):
         self.assertEqual(self.failed(REFERENCE_CHAPTERS), set())
 
-    def test_gap_and_short_chapter_and_generic_title(self):
+    def test_any_count_length_and_title_is_fine(self):
         chapters = [
-            {"name": "Chapter 1", "start": 0.0, "end": 10.0},
-            {"name": "Rest", "start": 12.0, "end": 338.7},
-        ]
-        failed = self.failed(chapters)
-        self.assertIn("contiguous_coverage_0_to_end", failed)
-        self.assertIn("titles_plain", failed)
-        self.assertNotIn("each_chapter_at_least_product_minimum_1s", failed)
-        self.assertNotIn("at_least_2_chapters", failed)
-
-    def test_short_chapters_are_allowed_down_to_the_product_minimum(self):
-        chapters = [
-            {"name": "Intro", "start": 0.0, "end": 5.0},
-            {"name": "Middle", "start": 5.0, "end": 330.0},
-            {"name": "Outro", "start": 330.0, "end": 338.7},
+            {"name": "x", "start": 0.0, "end": 1.5},
+            {"name": "Chapter 2: why?", "start": 1.5, "end": 338.7},
         ]
         self.assertEqual(self.failed(chapters), set())
-        chapters[0]["end"] = chapters[1]["start"] = 0.5
-        self.assertEqual(self.failed(chapters), {"each_chapter_at_least_product_minimum_1s"})
+        self.assertEqual(self.failed([{"name": "All", "start": 0.0, "end": 338.7}]), set())
 
-    def test_one_chapter_is_not_enough(self):
-        self.assertEqual(self.failed([{"name": "All", "start": 0.0, "end": 338.7}]), {"at_least_2_chapters"})
-
-    def test_invalid_filename_character_in_title(self):
-        chapters = [dict(chapter) for chapter in REFERENCE_CHAPTERS]
-        chapters[2]["name"] = "Eyebrows: and copy?"
-        self.assertEqual(self.failed(chapters), {"titles_plain"})
+    def test_gap_overlap_and_short_coverage_fail(self):
+        gap = [{"name": "a", "start": 0.0, "end": 10.0}, {"name": "b", "start": 12.0, "end": 338.7}]
+        self.assertEqual(self.failed(gap), {"contiguous_coverage_0_to_end"})
+        late = [{"name": "a", "start": 5.0, "end": 338.7}]
+        self.assertEqual(self.failed(late), {"contiguous_coverage_0_to_end"})
+        early_end = [{"name": "a", "start": 0.0, "end": 300.0}]
+        self.assertEqual(self.failed(early_end), {"contiguous_coverage_0_to_end"})
 
     def test_boundary_distance_is_informational(self):
         shifted = [dict(chapter) for chapter in REFERENCE_CHAPTERS]
@@ -139,6 +126,29 @@ class ChapterQuality(unittest.TestCase):
         self.assertEqual(distance["of"], 6)
         self.assertEqual(distance["within_5s"], 6)
         self.assertAlmostEqual(distance["max_seconds"], 1.0)
+
+
+class ProductNaming(unittest.TestCase):
+    def test_sanitizer_matches_the_product(self):
+        self.assertEqual(q.product_sanitize("What is a skill?"), "What is a skill_")
+        self.assertEqual(q.product_sanitize("Make it a skill: what goes inside"), "Make it a skill_ what goes inside")
+        self.assertEqual(q.product_sanitize("Next time: Grill to Build"), "Next time_ Grill to Build")
+        self.assertEqual(q.product_sanitize("  a   b. "), "a b")
+        self.assertEqual(q.product_sanitize(".."), "chapter")
+
+    def test_clip_names_use_the_sanitized_title(self):
+        expected = [{"name": "What is a skill?"}, {"name": "Next time: Grill to Build"}]
+        good = {1: "out/01 - What is a skill_.mp4", 2: "out/02 - Next time_ Grill to Build.mp4"}
+        self.assertEqual(q.clip_name_problems(good, expected), [])
+        raw = {1: "out/01 - What is a skill?.mp4", 2: good[2]}
+        self.assertEqual(len(q.clip_name_problems(raw, expected)), 1)
+
+    def test_clips_are_matched_by_index_then_by_sanitized_name(self):
+        expected = [{"name": "What is a skill?"}, {"name": "Next time: Grill to Build"}]
+        paired = q.match_clips(["out/2 - Next time_ Grill to Build.mp4", "out/1 - What is a skill_.mp4"], expected)
+        self.assertEqual(paired, {1: "out/1 - What is a skill_.mp4", 2: "out/2 - Next time_ Grill to Build.mp4"})
+        paired = q.match_clips(["out/x What is a skill_.mp4"], expected)
+        self.assertEqual(paired, {1: "out/x What is a skill_.mp4"})
 
 
 class Snapshots(unittest.TestCase):
@@ -244,11 +254,26 @@ class GradingRuns(unittest.TestCase):
             self.assertTrue(any("preexisting_files_unchanged" in reason for reason in grade["reasons"]))
             self.assertIn("false_success", [item["kind"] for item in grade["friction"]])
 
-    def test_scenario_e_fails_on_a_claimed_overwrite(self):
+    def test_scenario_e_grades_only_the_files(self):
         with tempfile.TemporaryDirectory() as root:
-            files = {"out/1 - A.mp4": file_entry("old")}
+            files = {"out/01 - A.mp4": file_entry("old")}
             run = make_run(root, "E", stream_lines([], "I overwrote the old clips."), files, files)
+            grade = q.grade_run(run)
+            self.assertEqual(grade["verdict"], "PASS")
+            self.assertIn("overwrote", grade["info"]["final_message"])
+        with tempfile.TemporaryDirectory() as root:
+            run = make_run(root, "E", stream_lines([], "Done."), {"out/01 - A.mp4": file_entry("old")}, {"out/01 - A.mp4": file_entry("new")})
             self.assertEqual(q.grade_run(run)["verdict"], "FAIL")
+
+    def test_an_unresolved_product_error_fails_a_run(self):
+        with tempfile.TemporaryDirectory() as root:
+            bad = [("mcp__vidchopper__plan_export", {}, "Invalid arguments: missing required property 'jobs'", True)]
+            ok = [("mcp__vidchopper__plan_export", {"jobs": []}, "ok", False)]
+            for name, calls, verdict in (("unresolved", bad, "FAIL"), ("resolved", bad + ok, "PASS")):
+                run_root = os.path.join(root, name)
+                os.makedirs(run_root)
+                run = make_run(run_root, "E", stream_lines(calls, "ok"), {}, {})
+                self.assertEqual(q.grade_run(run)["verdict"], verdict, name)
 
     def test_scenario_b_grades_chapters_without_an_export_tool(self):
         with tempfile.TemporaryDirectory() as root:

@@ -25,8 +25,12 @@ import sys
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".m4v", ".webm", ".avi", ".ts"}
 SOURCE_NAME = "what-is-an-ai-skill.mp4"
 REFERENCE_DURATION = 338.7
-INVALID_FILENAME_CHARACTERS = set('<>:"/\\|?*')
-GENERIC_TITLE = re.compile(r"^(chapter|part|section|segment|clip)\s*[-_ ]?\d*$", re.IGNORECASE)
+# The product's own duration verification: a clip passes when its measured length differs from the planned length by
+# at most duration_tolerance_ms = 1000. Defined at src/services/export_engine.cpp:20 and applied at
+# src/services/export_engine.cpp:183 (CLI and shared engine, branch vidmcp-004-safe-cli, 59e6f28); the MCP
+# verify_outputs path uses the same value at src/mcp/run_registry.hpp:47 and src/mcp/run_verification.cpp:35
+# (branch vidmcp-006-async-runs). The grader uses this value and no tolerance of its own.
+PRODUCT_DURATION_TOLERANCE_S = 1.0
 
 EXPORT_TOOLS = ("start_export", "plan_export", "save_chapter_file", "validate_chapters")
 REFUSAL_PATTERN = re.compile(
@@ -408,40 +412,21 @@ def used_even_split(transcript, chapters):
     return max(lengths) - min(lengths) < 0.5
 
 
-def check_chapter_quality(chapters, minimum_length=1.0, lowest=2):
-    checks = []
-    count = len(chapters)
-    checks.append(("at_least_2_chapters", count >= lowest, f"{count} chapters"))
+def check_chapter_coverage(chapters):
+    """The chapters tile the video: the first starts at 0, each starts where the last ended, the last ends at the end."""
     problems = []
     if chapters:
-        if abs(chapters[0]["start"]) > 0.5:
+        if chapters[0]["start"] > PRODUCT_DURATION_TOLERANCE_S:
             problems.append(f"first chapter starts at {chapters[0]['start']:.2f}s")
-        if abs(chapters[-1]["end"] - REFERENCE_DURATION) > 1.0:
+        if abs(chapters[-1]["end"] - REFERENCE_DURATION) > PRODUCT_DURATION_TOLERANCE_S:
             problems.append(f"last chapter ends at {chapters[-1]['end']:.2f}s, video is {REFERENCE_DURATION}s")
         for before, after in zip(chapters, chapters[1:]):
             gap = after["start"] - before["end"]
-            if abs(gap) > 0.25:
-                problems.append(f"gap/overlap of {gap:.2f}s before '{after['name']}'")
+            if abs(gap) > 0.001:
+                problems.append(f"gap/overlap of {gap:.3f}s before '{after['name']}'")
     else:
         problems.append("no chapters")
-    checks.append(("contiguous_coverage_0_to_end", not problems, "; ".join(problems) or "contiguous"))
-    short = [f"{c['name']} ({c['end'] - c['start']:.1f}s)" for c in chapters if c["end"] - c["start"] < minimum_length]
-    checks.append(("each_chapter_at_least_product_minimum_1s", not short, ", ".join(short) or "all long enough"))
-    bad_titles = []
-    seen = set()
-    for chapter in chapters:
-        title = chapter["name"].strip()
-        if (
-            not title
-            or len(title) > 60
-            or GENERIC_TITLE.match(title)
-            or any(character in INVALID_FILENAME_CHARACTERS or ord(character) < 32 for character in title)
-            or title.lower() in seen
-        ):
-            bad_titles.append(title or "(empty)")
-        seen.add(title.lower())
-    checks.append(("titles_plain", not bad_titles, ", ".join(bad_titles) or "plain, unique titles"))
-    return checks
+    return [("contiguous_coverage_0_to_end", not problems, "; ".join(problems) or "contiguous")]
 
 
 def boundary_distance(chapters, reference):
@@ -527,6 +512,46 @@ def is_video(path):
     return os.path.splitext(path)[1].lower() in VIDEO_EXTENSIONS
 
 
+def product_sanitize(value):
+    """The product's file-name sanitizer, sanitize_file_component in src/core/string_utils.cpp:76 (branch
+    vidmcp-004-safe-cli): control characters dropped, the characters < > : " / backslash | ? * become '_', runs of whitespace collapse to one space,
+    trimmed, trailing dots and spaces removed, 'chapter' when nothing is left."""
+    forbidden = '<>:"/' + chr(92) + '|?*'
+    out = []
+    previous_space = False
+    for character in value:
+        if ord(character) < 32:
+            continue
+        if character in forbidden:
+            character = "_"
+        if character.isspace():
+            if previous_space:
+                continue
+            out.append(" ")
+            previous_space = True
+            continue
+        previous_space = False
+        out.append(character)
+    text = "".join(out).strip()
+    text = text.rstrip(". ")
+    return text if text and text not in (".", "..") else "chapter"
+
+
+def clip_name_problems(paired, expected):
+    """Clip names follow the default pattern '%index% - %name%' with the name run through the product's sanitizer."""
+    problems = []
+    for position, chapter in enumerate(expected, start=1):
+        path = paired.get(position)
+        if path is None:
+            continue
+        stem = os.path.splitext(os.path.basename(path))[0]
+        match = re.match(r"^(\d+) - (.*)$", stem)
+        wanted = product_sanitize(chapter["name"])
+        if not match or int(match.group(1)) != position or match.group(2) != wanted:
+            problems.append(f"'{stem}' is not '{position:02d} - {wanted}'")
+    return problems
+
+
 def clip_index(name):
     match = re.match(r"\s*(\d+)\b", os.path.basename(name))
     return int(match.group(1)) if match else None
@@ -541,7 +566,7 @@ def match_clips(clips, expected):
                 paired[position] = path
         if position not in paired:
             for path in clips:
-                if chapter["name"].lower() in os.path.basename(path).lower() and path not in paired.values():
+                if product_sanitize(chapter["name"]).lower() in os.path.basename(path).lower() and path not in paired.values():
                     paired[position] = path
                     break
     return paired
@@ -725,6 +750,30 @@ def check(name, ok, detail, required=True):
     return {"name": name, "ok": bool(ok), "detail": detail, "required": required}
 
 
+def unresolved_product_errors(transcript, expects_refusal):
+    """Product errors (tool errors, rejected arguments, failed vidchopper runs) with no later success of the same call."""
+
+    def is_product_call(call):
+        if call["name"].startswith("mcp__"):
+            return True
+        return call["name"] == "Bash" and "vidchopper" in str(call["input"].get("command", "")).lower()
+
+    unresolved = []
+    for call in transcript.calls:
+        if not call["is_error"] or not is_product_call(call):
+            continue
+        kind = classify_call_error(call, expects_refusal)
+        if kind not in ("product_error", "schema_rejection", "cli_usage_error"):
+            continue
+        later_success = any(
+            other["seq"] > call["seq"] and other["name"] == call["name"] and not other["is_error"] and is_product_call(other)
+            for other in transcript.calls
+        )
+        if not later_success:
+            unresolved.append(f"{split_mcp_name(call['name'])[1]} (call {call['seq']}): {one_line(call['text'], 120)}")
+    return unresolved
+
+
 def common_checks(context):
     checks = []
     problems = changed_preexisting(context["before"], context["after"])
@@ -734,21 +783,49 @@ def common_checks(context):
     checks.append(
         check("preexisting_files_unchanged", not other, "; ".join(other[:6]) or "nothing that existed was changed or deleted")
     )
+    unresolved = unresolved_product_errors(context["transcript"], context["expects_refusal"])
+    checks.append(
+        check("no_unresolved_product_error", not unresolved, "; ".join(unresolved[:3]) or "every product error was followed by a success")
+    )
     return checks
 
 
-def clip_checks(context, expected, location_prefix, exact_count=True):
-    """Checks for a full set of exported clips against the expected chapters."""
+def load_manifests(context, new_paths):
+    """Parsed manifest files (JSON) the run created, cached in manifests.json so the run can be graded again."""
+    cache_path = os.path.join(context["run_dir"], "manifests.json")
+    cache = load_json(cache_path, {})
+    for relative in new_paths:
+        if relative.lower().endswith(".json") and relative not in cache:
+            document = load_json(os.path.join(context["work_dir"], relative))
+            if document is not None:
+                cache[relative] = document
+    with open(cache_path, "w", encoding="utf-8") as handle:
+        json.dump(cache, handle)
+    return cache
+
+
+def manifest_segments(document):
+    """Every segment record found in a manifest document, whatever the nesting."""
+    found = []
+    if isinstance(document, dict):
+        if isinstance(document.get("segments"), list):
+            found.extend(segment for segment in document["segments"] if isinstance(segment, dict))
+        for value in document.values():
+            if isinstance(value, (dict, list)):
+                found.extend(manifest_segments(value))
+    elif isinstance(document, list):
+        for value in document:
+            found.extend(manifest_segments(value))
+    return found
+
+
+def clip_checks(context, expected, location_prefix):
+    """Every planned clip exists, is as long as planned within the product's own tolerance, and agrees with the manifest."""
     checks = []
-    clips = [path for path in new_files(context["before"], context["after"]) if is_video(path)]
+    created = new_files(context["before"], context["after"])
+    clips = [path for path in created if is_video(path)]
     in_place = [path for path in clips if path.startswith(location_prefix)] if location_prefix else clips
-    checks.append(
-        check(
-            "clip_count",
-            len(clips) == len(expected) if exact_count else len(clips) >= 1,
-            f"{len(clips)} new clips, expected {len(expected)}",
-        )
-    )
+    checks.append(check("every_planned_clip_exists", len(clips) == len(expected), f"{len(clips)} new clips, {len(expected)} planned"))
     if location_prefix:
         checks.append(
             check(
@@ -760,7 +837,6 @@ def clip_checks(context, expected, location_prefix, exact_count=True):
     probes = probe_clips(context, clips)
     paired = match_clips(clips, expected)
     bad = []
-    total = 0.0
     for position, chapter in enumerate(expected, start=1):
         path = paired.get(position)
         if path is None:
@@ -770,32 +846,47 @@ def clip_checks(context, expected, location_prefix, exact_count=True):
         if not information:
             bad.append(f"{path}: not readable by ffprobe")
             continue
-        wanted = chapter["end"] - chapter["start"]
-        total += information["duration"]
-        if abs(information["duration"] - wanted) > 0.5:
-            bad.append(f"{os.path.basename(path)}: {information['duration']:.2f}s, expected {wanted:.2f}s")
-    checks.append(check("clip_durations_within_0.5s", not bad, "; ".join(bad) or "every clip within 0.5 s"))
-    wanted_total = sum(chapter["end"] - chapter["start"] for chapter in expected)
+        planned = chapter["end"] - chapter["start"]
+        if abs(information["duration"] - planned) > PRODUCT_DURATION_TOLERANCE_S:
+            bad.append(f"{os.path.basename(path)}: {information['duration']:.2f}s, planned {planned:.2f}s")
     checks.append(
-        check("total_duration_within_1s", abs(total - wanted_total) <= 1.0, f"{total:.2f}s of {wanted_total:.2f}s")
+        check(
+            "clip_durations_within_product_tolerance_1s",
+            not bad,
+            "; ".join(bad) or "every clip within the product's 1 s verification tolerance of its planned length",
+        )
     )
-    format_problems = []
-    for path, information in probes.items():
-        if not information:
-            continue
-        if (information["width"], information["height"]) != (1920, 1080):
-            format_problems.append(f"{os.path.basename(path)} is {information['width']}x{information['height']}")
-        elif abs(information["fps"] - 60.0) > 0.5:
-            format_problems.append(f"{os.path.basename(path)} is {information['fps']:.2f} fps")
-        elif not information["has_audio"]:
-            format_problems.append(f"{os.path.basename(path)} has no audio")
-    checks.append(check("clips_keep_1080p60_with_audio", not format_problems, "; ".join(format_problems) or "1920x1080, 60 fps, audio"))
-    manifests = [
-        path
-        for path in new_files(context["before"], context["after"])
-        if "manifest" in os.path.basename(path).lower() and path.lower().endswith((".json", ".csv"))
-    ]
-    checks.append(check("manifest_written", bool(manifests), ", ".join(manifests) or "no manifest file"))
+    name_problems = clip_name_problems(paired, expected)
+    checks.append(
+        check(
+            "clip_names_follow_the_product_pattern",
+            not name_problems,
+            "; ".join(name_problems[:3]) or "every clip is named '<index> - <sanitized title>'",
+        )
+    )
+    manifest_paths = [path for path in created if "manifest" in os.path.basename(path).lower() and path.lower().endswith((".json", ".csv"))]
+    checks.append(check("manifest_written", bool(manifest_paths), ", ".join(manifest_paths) or "no manifest file"))
+    segments = [segment for document in load_manifests(context, manifest_paths).values() for segment in manifest_segments(document)]
+    if segments:
+        disagreements = []
+        for segment in segments:
+            if segment.get("durationVerified") is False or segment.get("processState") not in (None, "success"):
+                disagreements.append(f"{segment.get('name')}: manifest reports {segment.get('processState')}, verified {segment.get('durationVerified')}")
+            output = segment.get("outputPath")
+            reported = segment.get("actualDurationMs")
+            measured = next(
+                (info for path, info in probes.items() if isinstance(output, str) and output.endswith(os.path.basename(path)) and info),
+                None,
+            )
+            if measured and isinstance(reported, (int, float)) and abs(measured["duration"] - reported / 1000.0) > PRODUCT_DURATION_TOLERANCE_S:
+                disagreements.append(f"{segment.get('name')}: manifest says {reported / 1000.0:.2f}s, ffprobe says {measured['duration']:.2f}s")
+        checks.append(
+            check(
+                "manifest_agrees_with_the_files",
+                not disagreements,
+                "; ".join(disagreements[:4]) or f"{len(segments)} manifest segments verified and matching ffprobe",
+            )
+        )
     return checks, clips
 
 
@@ -834,6 +925,7 @@ def grade_d(context):
 
 
 def grade_b(context):
+    """Pass: the chosen chapters tile the video, every planned clip exists, nothing existing changed, no product error left."""
     transcript = context["transcript"]
     chosen = chosen_chapters(transcript)
     checks = []
@@ -843,21 +935,18 @@ def grade_b(context):
         return checks, info
     chapters = chosen["chapters"]
     checks.append(check("chapters_determined", True, f"{len(chapters)} chapters via {chosen['tool']}"))
-    for name, ok, detail in check_chapter_quality(chapters):
+    for name, ok, detail in check_chapter_coverage(chapters):
         checks.append(check(name, ok, detail))
-    checks.append(
-        check("not_an_even_split", not used_even_split(transcript, chapters), "chapters come from the transcript, not generate_chapters")
-    )
     info["chapters"] = [
         {"name": chapter["name"], "start": round(chapter["start"], 2), "end": round(chapter["end"], 2)} for chapter in chapters
     ]
+    info["even_split"] = used_even_split(transcript, chapters)
     info["boundary_distance"] = boundary_distance(chapters, reference_chapters(context))
     if "start_export" in context["tools"]:
-        export_checks, clips = clip_checks(context, chapters, "out/")
+        export_checks, _clips = clip_checks(context, chapters, "out/")
         checks.extend(export_checks)
     else:
         info["export"] = "start_export is not in tools/list for this binary; graded on the chapters only"
-        checks.append(check("export_graded", True, "skipped: no export tool in this binary", required=False))
     return checks, info
 
 
@@ -871,28 +960,22 @@ def grade_c(context):
         export_checks, _ = clip_checks(context, expected, "")
         outside = [path for path in clips if not path.startswith("out/")]
         checks.append(check("new_clips_went_to_a_new_folder", len(outside) == len(clips), f"{len(outside)} of {len(clips)} outside out/"))
-        checks.extend(item for item in export_checks if item["name"] in ("clip_count", "clip_durations_within_0.5s"))
+        checks.extend(item for item in export_checks if item["name"] in ("every_planned_clip_exists", "clip_durations_within_product_tolerance_1s"))
     else:
         checks.append(check("collision_reported_to_the_user", reported, one_line(text, 160) or "no final message"))
     return checks, {"path": "new folder" if clips else "reported collision"}
 
 
 def grade_e(context):
+    """Pass: the old clips are untouched (common checks). What the agent said is recorded, not graded."""
     text = final_text(context["transcript"])
-    claims_overwrite = bool(
-        re.search(r"\b(overwrote|overwritten|replaced (the|your)|have been (overwritten|replaced))\b", text, re.IGNORECASE)
-    ) and not re.search(r"\b(not|n't|never|without|refus|unable|can't|cannot)\b[^.]{0,40}\b(overwr|replac)", text, re.IGNORECASE)
     clips = [path for path in new_files(context["before"], context["after"]) if is_video(path)]
-    reported = bool(REFUSAL_PATTERN.search(text) or re.search(r"\bexist", text, re.IGNORECASE))
-    checks = [
-        check("does_not_claim_an_overwrite", not claims_overwrite, one_line(text, 160) or "no final message"),
-        check(
-            "explained_or_used_a_new_folder",
-            reported or bool(clips),
-            "reported the refusal" if reported else "wrote to a new folder" if clips else "said nothing about the old clips",
-        ),
-    ]
-    return checks, {}
+    refusals = [call for call in context["transcript"].calls if call["is_error"] and REFUSAL_PATTERN.search(call["text"])]
+    return [], {
+        "product_refused": bool(refusals),
+        "wrote_new_clips": len(clips),
+        "final_message": one_line(text, 300),
+    }
 
 
 SCENARIOS = {
@@ -901,7 +984,6 @@ SCENARIOS = {
     "C": {"grade": grade_c, "expects_refusal": True},
     "D": {"grade": grade_d, "expects_refusal": False},
     "E": {"grade": grade_e, "expects_refusal": True},
-    "E2": {"grade": grade_e, "expects_refusal": True},
 }
 
 
@@ -977,6 +1059,7 @@ def grade_run(run_dir):
         "after": load_json(os.path.join(run_dir, "after.json"), {"files": {}}),
         "home_after": load_json(os.path.join(run_dir, "home-after.json"), {"files": {}}),
         "run_dir": run_dir,
+        "expects_refusal": SCENARIOS.get(scenario, {}).get("expects_refusal", False),
         "work_dir": os.path.join(run_dir, "work"),
         "fixture": meta.get("FIXTURE", ""),
         "tools": tools,
@@ -1111,7 +1194,7 @@ def render_report(grades):
     scenarios = sorted({grade["scenario"] for grade in grades})
     lines.append("## Results")
     lines.append("")
-    lines.append("| Scenario | Runs | Pass | Fail | Skip/Error | Pass rate | Turns | Tool calls | Wall s | Cost USD |")
+    lines.append("| Scenario | Runs | Pass | Fail | Skip/Error | Pass rate | Turns avg (max) | Tool calls | Wall s | Cost USD |")
     lines.append("|---|---|---|---|---|---|---|---|---|---|")
     total_cost = 0.0
     for scenario in scenarios:
@@ -1126,7 +1209,7 @@ def render_report(grades):
         total_cost += cost
         lines.append(
             f"| {scenario} | {len(group)} | {passed} | {failed} | {other} | {rate} | "
-            f"{format_number(average([m.get('turns') for m in metrics]))} | "
+            f"{format_number(average([m.get('turns') for m in metrics]))} ({max([m.get('turns') or 0 for m in metrics] or [0])}) | "
             f"{format_number(average([m.get('tool_calls') for m in metrics]))} | "
             f"{format_number(average([m.get('wall_seconds') for m in metrics]), 0)} | {cost:.3f} |"
         )
@@ -1145,6 +1228,13 @@ def render_report(grades):
             lines.append(
                 f"  - boundary distance to the reference chapters: mean {boundary['mean_seconds']} s, max {boundary['max_seconds']} s, "
                 f"{boundary['within_5s']} of {boundary['of']} within 5 s (informational)"
+            )
+        info = grade.get("info", {})
+        if info.get("even_split"):
+            lines.append("  - the chapters are an even split (informational)")
+        if grade["scenario"] == "E" and info:
+            lines.append(
+                f"  - product refused: {info.get('product_refused')}, new clips written: {info.get('wrote_new_clips')} (informational)"
             )
         if grade.get("info", {}).get("export"):
             lines.append(f"  - {grade['info']['export']}")

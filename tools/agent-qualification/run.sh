@@ -35,8 +35,8 @@ usage() {
 Usage: run.sh --mcp-binary PATH [--cli-binary PATH] [options]   (API key on stdin: --key-stdin)
 
   --mcp-binary PATH    VidChopperMCP binary. MCP scenarios skip when a required tool is missing from tools/list.
-  --cli-binary PATH    VidChopperCLI binary, exposed to the agent as `vidchopper` on PATH (scenarios D, E2).
-  --scenarios LIST     Comma-separated ids (default A,B,C,D,E; E2 and ALL are also accepted).
+  --cli-binary PATH    VidChopperCLI binary, exposed to the agent as `vidchopper` on PATH (scenario D).
+  --scenarios LIST     Comma-separated ids (default A,B,C,D,E; ALL runs every scenario).
   --repeat N           Runs per scenario (default 3).
   --model ID           Must be a Haiku model (default claude-haiku-5-5). Any other model is refused.
   --effort LEVEL       claude --effort value: low, medium, high, xhigh or max (default medium).
@@ -194,7 +194,7 @@ run_one() {
     # Fresh work directory: the video (copy-on-write when the volume allows), then what the scenario adds.
     cp -c "$FIXTURE/what-is-an-ai-skill.mp4" "$work/" 2>/dev/null || cp "$FIXTURE/what-is-an-ai-skill.mp4" "$work/" || return 1
     if [ -f "$sdir/setup.sh" ]; then
-        WORK="$work" FIXTURE="$FIXTURE" FFMPEG_DIR="$FFMPEG_DIR" sh "$sdir/setup.sh" || { printf 'setup failed for %s\n' "$id" >&2; return 1; }
+        WORK="$work" FIXTURE="$FIXTURE" FFMPEG_DIR="$FFMPEG_DIR" QUAL_DIR="$HERE" sh "$sdir/setup.sh" || { printf 'setup failed for %s\n' "$id" >&2; return 1; }
     fi
     python3 "$GRADER" snapshot "$work" "$rd/before.json"
 
