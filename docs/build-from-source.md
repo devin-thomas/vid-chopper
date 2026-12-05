@@ -82,6 +82,44 @@ The CLI executable is `VidChopperCLI.exe` on Windows and `VidChopperCLI` on Unix
 CLI flag surface is defined by `src/cli/cli_arguments.cpp`; use `--help` from the built executable rather
 than assuming a future flag exists.
 
+The stdio MCP server is built by the same configure with `VIDCHOPPER_BUILD_MCP=ON` (the default and the
+presets' value). It produces `VidChopperMCP` (`VidChopperMCP.exe` on Windows), which needs no Qt, no GUI and no
+runtime beyond FFmpeg and ffprobe. `VidChopperMCP --version` prints the version and `VidChopperMCP --describe`
+prints a JSON descriptor of the server and its tools; with no flag it serves the Model Context Protocol on
+stdin and stdout and writes diagnostics to stderr. `tools/mcp-inspector-smoke.sh <path to VidChopperMCP>` checks
+the built server with the official MCP Inspector CLI when Node.js is installed; it is a check only and no part of
+the product depends on it.
+
+The server runs exports in the background (`start_export`, `get_export_status`, `cancel_export`,
+`get_export_result`, `list_export_jobs`, `verify_outputs`). `--max-concurrent-exports <1 to 8>` sets how many
+exports encode at once (default 2); more wait in a queue of 16. When the server ends, by end of input or by SIGTERM,
+SIGINT or SIGHUP, it cancels every export and waits until each ffmpeg process has been stopped, keeping the clips
+that were finished. If the server is killed outright, a guardian process (macOS and Linux) or a job object
+(Windows) stops ffmpeg. Output reservations keep their state in one small registry file per destination folder and
+hold one open handle per process, so the number of clips in a batch does not change how many files the server has
+open.
+
+## Verify on macOS and Linux
+
+`tools/verify.sh` is the Unix counterpart of `tools/verify.ps1`. Run it from the repository root with
+`VCPKG_ROOT` set and the pinned `clang-format` and `clang-tidy` from `tools/verification-requirements.txt`
+on `PATH` or in `.venv-tools/bin`:
+
+```sh
+tools/verify.sh --tier Quick
+tools/verify.sh --tier Full
+```
+
+Quick checks formatting, the static policy greps (including the Qt-free boundary over `src/core`,
+`src/services`, `src/cli` and `src/mcp`) and the pinned `clang-tidy` configuration, then builds the
+`unix-core-release` preset and runs the `fast` tests. On Linux it also analyzes `src/core` with `clang-tidy`;
+the pinned `clang-tidy` cannot parse the macOS SDK's libc++ headers, so macOS checks the configuration only,
+as Windows does. Full adds the `slow` ffmpeg tests and the CLI end-to-end fixtures, and runs the GUI build and
+`qt` tests when Qt 6.9 is installed (`Qt6_ROOT`); otherwise it reports those stages as skipped. The Release
+tier, the release-metadata checks and the docs lane stay in `tools/verify.ps1`. Each stage prints its wall
+time, and the script ends with a stage summary. Set `VIDCHOPPER_VERIFY_JOBS` to limit build parallelism and
+`VCPKG_DEFAULT_BINARY_CACHE` to choose the vcpkg binary cache directory.
+
 ## GUI compile and smoke evidence
 
 With Qt 6.9 installed, configure a GUI build by pointing CMake at the Qt installation that contains

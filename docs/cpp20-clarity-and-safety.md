@@ -160,7 +160,7 @@ struct ProcessResult {
 ```
 
 Exceptions are not core control flow. A third-party adapter may catch the library's documented,
-specific exception and translate it to a project result; `src/cli/chapter_config.cpp` does this for
+specific exception and translate it to a project result; `src/request/chapter_config.cpp` does this for
 JSON and YAML parsing. UI adapters surface failures through the established message-box and logging
 paths.
 

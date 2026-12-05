@@ -2,6 +2,7 @@
 
 #include "core/path_utils.hpp"
 #include "services/probe_service.hpp"
+#include "services/safe_filesystem.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -154,8 +155,10 @@ struct DurationVerification {
     std::string error_message;
 };
 
+// Probes `media_path` (the final output, or its staged copy before publication) against the planned segment.
 [[nodiscard]] auto verify_duration(const ResolvedExportJob& job,
     const PlannedExportSegment& segment,
+    const Path& media_path,
     const ProcessExecutor& executor,
     const std::stop_token stop_token,
     const Path& ffprobe_executable) -> DurationVerification {
@@ -163,7 +166,8 @@ struct DurationVerification {
         return {};
     }
 
-    ProbeResult probe = ProbeService {executor}.probe(ffprobe_executable, segment.output_path, stop_token);
+    ProbeResult probe = ProbeService {executor, ProbeOptions {.local_files_only = job.create_only}}.probe(
+        ffprobe_executable, media_path, stop_token);
     if (!probe.ok()) {
         return DurationVerification {
             .success = false,
@@ -196,10 +200,131 @@ struct DurationVerification {
     };
 }
 
+// ---- Create-only publication ------------------------------------------------------------------------------
+
+struct CreateOnlyContext {
+    const ExportRunOptions& options;
+    const ProcessExecutor& executor;
+    const Path& ffmpeg_executable;
+    const Path& ffprobe_executable;
+    const OutputReservationSet& reservations;
+};
+
+// Policy check plus coverage: every segment output must be reserved by the caller.
+[[nodiscard]] auto create_only_job_error(
+    const ResolvedExportJob& job, const OutputReservationSet& reservations) -> std::string {
+    if (std::string error = create_only_policy_error(job); !error.empty()) {
+        return error;
+    }
+    for (const PlannedExportSegment& segment : job.segments) {
+        if (!reservations.covers(segment.output_path)) {
+            return std::format("The planned output '{}' is not reserved.", path_to_utf8(segment.output_path));
+        }
+    }
+    return {};
+}
+
+struct CreateOnlySegment {
+    RenderedSegment rendered;
+    ProcessExitState verification_state {ProcessExitState::Success};
+    bool succeeded {false};
+};
+
+// Renders one segment into the job's private staging directory and publishes it with a no-replace operation.
+// Staged files are removed unless they were published; removal problems accumulate in `cleanup_error`.
+[[nodiscard]] auto render_create_only_segment(const CreateOnlyContext& context,
+    const ResolvedExportJob& job,
+    const PlannedExportSegment& segment,
+    const Path& staging_directory,
+    std::function<void(std::string_view)> progress_output,
+    std::string& cleanup_error) -> CreateOnlySegment {
+    const Path staged = staging_directory
+        / (std::to_string(segment.chapter_index + 1) + "-" + random_hex(6)
+            + path_to_utf8(segment.output_path.extension()));
+    auto command = segment.command;
+    command.back() = path_to_utf8(staged);
+
+    auto outcome = CreateOnlySegment {};
+    ProcessResult process = context.executor(
+        make_process_request(command, context.options, std::move(progress_output), context.ffmpeg_executable));
+    if (process.ok() && ffmpeg_refused_existing_output(process.standard_error)) {
+        process.error_message = std::format("ffmpeg did not write '{}' because the file already exists (exit code {}).",
+            path_to_utf8(staged),
+            process.exit_code);
+        process.state = ProcessExitState::NonzeroExit;
+    }
+
+    auto verification = DurationVerification {};
+    outcome.succeeded = process.ok();
+    if (outcome.succeeded) {
+        verification = verify_duration(
+            job, segment, staged, context.executor, context.options.stop_token, context.ffprobe_executable);
+        outcome.succeeded = verification.success;
+        outcome.verification_state = verification.process.state;
+    } else {
+        add_failure_context(process, job, segment, context.options.stderr_limit_bytes);
+    }
+
+    outcome.rendered = RenderedSegment {
+        .source_path = job.metadata.source_path,
+        .chapter_index = segment.chapter_index,
+        .chapter_name = segment.chapter.name,
+        .output_path = segment.output_path,
+        .process = std::move(process),
+        .duration_verified = verification.verified,
+        .actual_duration_ms = verification.actual_duration_ms,
+        .verification_error = std::move(verification.error_message),
+        .publication = PublicationState::NotPublished,
+    };
+
+    if (outcome.succeeded) {
+        const Path target = context.reservations.resolved_path(segment.output_path);
+        const PublishResult published = publish_no_replace(staged, target);
+        outcome.rendered.publication_method = published.method;
+        switch (published.status) {
+        case PublishStatus::Published:
+            outcome.rendered.publication = PublicationState::Published;
+            if (!published.staged_name_removed) {
+                cleanup_error += published.detail + " ";
+            }
+            return outcome;
+        case PublishStatus::TargetExists:
+            outcome.rendered.publication = PublicationState::Collision;
+            outcome.rendered.publication_error = std::format(
+                "'{}' appeared before publication and was left unchanged. The finished render was discarded.",
+                path_to_utf8(segment.output_path));
+            outcome.rendered.collision = OutputCollision {
+                .artifact =
+                    PlannedArtifact {
+                        .path = segment.output_path,
+                        .kind = ArtifactKind::Media,
+                        .chapter_index = segment.chapter_index,
+                    },
+                .reason = CollisionReason::LatePublication,
+                .detail = outcome.rendered.publication_error,
+            };
+            break;
+        case PublishStatus::Unsupported:
+        case PublishStatus::Failed:
+            outcome.rendered.publication = PublicationState::Failed;
+            outcome.rendered.publication_error = std::format(
+                "Could not publish '{}' without replacing: {}", path_to_utf8(segment.output_path), published.detail);
+            break;
+        }
+        outcome.succeeded = false;
+    }
+
+    // Only a file inside the directory this run created exclusively.
+    if (const std::string remove_error = remove_owned_file(staged, EntryIdentity {}); !remove_error.empty()) {
+        cleanup_error += remove_error + " ";
+    }
+    return outcome;
+}
+
 } // namespace
 
 auto RenderedSegment::ok() const noexcept -> bool {
-    return process.ok() && verification_error.empty();
+    return process.ok() && verification_error.empty() && publication_error.empty();
 }
 
 auto ExportJobResult::ok() const noexcept -> bool {
@@ -218,6 +343,40 @@ auto ExportRunResult::ok() const noexcept -> bool {
     return exit_code == ExportExitCode::Success && !cancelled;
 }
 
+auto create_only_policy_error(const ResolvedExportJob& job) -> std::string {
+    if (!job.create_only) {
+        return "The job was not planned for the create-only policy.";
+    }
+    if (!job.settings.extra_ffmpeg_args.empty()) {
+        return "The create-only policy does not accept extra FFmpeg arguments.";
+    }
+    if (job.segments.empty()) {
+        return "Export job has no planned segments.";
+    }
+    for (const PlannedExportSegment& segment : job.segments) {
+        const std::vector<std::string>& command = segment.command;
+        if (command.size() < 4 || command[1] != "-n") {
+            return "A create-only command must refuse existing outputs with -n.";
+        }
+        if (std::ranges::find(command, "-y") != command.end()) {
+            return "A create-only command must never contain -y.";
+        }
+        const auto input = std::ranges::find(command, "-i");
+        const auto whitelist = std::ranges::find(command, "-protocol_whitelist");
+        if (input == command.end() || whitelist == command.end() || whitelist + 1 == command.end()
+            || *(whitelist + 1) != "file" || whitelist > input) {
+            return "A create-only command must restrict FFmpeg to the local file protocol before its input.";
+        }
+        if (command.back() != path_to_utf8(segment.output_path)) {
+            return "A create-only command must end with the planned output path.";
+        }
+        if (segment.output_path.extension().empty()) {
+            return std::format("The planned output '{}' has no extension.", path_to_utf8(segment.output_path));
+        }
+    }
+    return {};
+}
+
 ExportEngine::ExportEngine(ProcessExecutor executor)
     : executor_ {std::move(executor)}
     , tool_resolver_ {ToolDiscoveryOptions {.executor = executor_}}
@@ -230,6 +389,19 @@ auto ExportEngine::run(
     result.jobs.reserve(jobs.size());
     const u64 batch_duration_ms = total_duration(jobs);
     auto completed_duration_ms = u64 {0};
+    result.execution_id = options.execution_id;
+    const bool create_only = options.publication == PublicationPolicy::CreateOnly;
+    if (create_only && (options.execution_id.empty() || options.reservations == nullptr)) {
+        // Fail closed: create-only publication without an execution id or admitted reservations would be unguarded.
+        for (const ResolvedExportJob& job : jobs) {
+            result.jobs.push_back(ExportJobResult {
+                .source_path = job.metadata.source_path,
+                .error_message = "A create-only run needs an execution id and reserved outputs.",
+            });
+        }
+        result.exit_code = ExportExitCode::ExportFailure;
+        return result;
+    }
     report_progress(options, 0, batch_duration_ms);
 
     for (const ResolvedExportJob& job : jobs) {
@@ -302,6 +474,33 @@ auto ExportEngine::run(
             continue;
         }
 
+        auto staging_directory = Path {};
+        auto staging_identity = EntryIdentity {};
+        if (create_only) {
+            auto create_only_error = create_only_job_error(job, *options.reservations);
+            if (create_only_error.empty()) {
+                staging_directory = options.reservations->resolved_path(job.segments.front().output_path).parent_path()
+                    / (".vidchopper-stage-" + options.execution_id + "-" + std::to_string(result.jobs.size() + 1) + "-"
+                        + random_hex(4));
+                const CreateResult created = create_directory_exclusive(staging_directory);
+                if (created.status != CreateStatus::Created) {
+                    create_only_error = std::format(
+                        "Could not create private staging '{}': {}", path_to_utf8(staging_directory), created.detail);
+                }
+                staging_identity = created.identity;
+            }
+            if (!create_only_error.empty()) {
+                job_result.error_message = std::move(create_only_error);
+                result.exit_code = ExportExitCode::ExportFailure;
+                result.jobs.push_back(std::move(job_result));
+                if (stop_on_first_error) {
+                    result.stopped_early = result.jobs.size() < jobs.size();
+                    break;
+                }
+                continue;
+            }
+        }
+
         for (auto index = size_t {0}; index < job.segments.size(); ++index) {
             const PlannedExportSegment& segment = job.segments[index];
             const u64 segment_duration_ms = segment.chapter.end_ms - segment.chapter.start_ms;
@@ -330,6 +529,43 @@ auto ExportEngine::run(
                 job_result.stopped_early = index + 1 < job.segments.size();
                 result.stopped_early = job_result.stopped_early || result.jobs.size() + 1 < jobs.size();
                 break;
+            }
+
+            if (create_only) {
+                auto create_only_parser = ProgressParser {
+                    [&options, &completed_duration_ms, batch_duration_ms, segment_duration_ms](const u64 elapsed_ms) {
+                        report_progress(options,
+                            completed_duration_ms + (std::min)(elapsed_ms, segment_duration_ms),
+                            batch_duration_ms);
+                    }};
+                CreateOnlySegment produced = render_create_only_segment(
+                    CreateOnlyContext {
+                        options, executor_, ffmpeg_executable, ffprobe_executable, *options.reservations},
+                    job,
+                    segment,
+                    staging_directory,
+                    [&create_only_parser](const std::string_view chunk) { create_only_parser.consume(chunk); },
+                    job_result.cleanup_error);
+                if (!produced.succeeded) {
+                    record_failure(result,
+                        produced.rendered.process.ok() ? produced.verification_state : produced.rendered.process.state);
+                }
+                job_result.segments.push_back(std::move(produced.rendered));
+                if (options.segment_finished) {
+                    options.segment_finished(job_result.segments.back());
+                }
+                completed_duration_ms += segment_duration_ms;
+                report_progress(options, completed_duration_ms, batch_duration_ms);
+
+                const bool was_cancelled = job_result.segments.back().process.state == ProcessExitState::Cancelled
+                    || produced.verification_state == ProcessExitState::Cancelled;
+                if (was_cancelled || (!produced.succeeded && stop_on_first_error)) {
+                    result.cancelled = result.cancelled || was_cancelled;
+                    job_result.stopped_early = index + 1 < job.segments.size();
+                    result.stopped_early = job_result.stopped_early || result.jobs.size() + 1 < jobs.size();
+                    break;
+                }
+                continue;
             }
 
             auto path_error = std::error_code {};
@@ -447,7 +683,8 @@ auto ExportEngine::run(
             bool succeeded = process.ok();
             auto verification = DurationVerification {};
             if (succeeded) {
-                verification = verify_duration(job, segment, executor_, options.stop_token, ffprobe_executable);
+                verification = verify_duration(
+                    job, segment, segment.output_path, executor_, options.stop_token, ffprobe_executable);
                 succeeded = verification.success;
                 if (!succeeded) {
                     record_failure(result, verification.process.state);
@@ -488,6 +725,14 @@ auto ExportEngine::run(
                 job_result.stopped_early = index + 1 < job.segments.size();
                 result.stopped_early = job_result.stopped_early || result.jobs.size() + 1 < jobs.size();
                 break;
+            }
+        }
+
+        if (create_only) {
+            // The staging directory is empty unless a removal failed; rmdir never removes contents.
+            if (const std::string staging_error = remove_owned_directory(staging_directory, staging_identity);
+                !staging_error.empty()) {
+                job_result.cleanup_error += staging_error;
             }
         }
 

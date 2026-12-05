@@ -28,6 +28,7 @@ constexpr auto map_metadata = std::string_view {"-map_metadata"};
 constexpr auto metadata = std::string_view {"-metadata"};
 constexpr auto movflags = std::string_view {"-movflags"};
 constexpr auto progress = std::string_view {"-progress"};
+constexpr auto protocol_whitelist = std::string_view {"-protocol_whitelist"};
 constexpr auto no_stats = std::string_view {"-nostats"};
 
 } // namespace ffmpeg_arg
@@ -182,7 +183,8 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
     const Path& output_path,
     const ExportSettings& settings,
     const EncoderEnvironment& environment,
-    const std::optional<EncoderSelection>& selection) -> std::vector<std::string> {
+    const std::optional<EncoderSelection>& selection,
+    const bool local_files_only) -> std::vector<std::string> {
     auto command = std::vector<std::string> {};
     command.reserve(32);
     command.emplace_back(settings.ffmpeg_path);
@@ -198,6 +200,10 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
         append(command, {ffmpeg_arg::seek, start_time});
     }
 
+    if (local_files_only) {
+        // Input option: only the local `file` protocol may be opened, including by references inside the media.
+        append(command, {ffmpeg_arg::protocol_whitelist, "file"});
+    }
     append(command, {ffmpeg_arg::input, path_to_utf8(metadata.source_path)});
 
     if (settings.seek_mode == SeekMode::Accurate) {

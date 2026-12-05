@@ -11,6 +11,7 @@ project(
 )
 
 option(VIDCHOPPER_BUILD_CLI "Build the no-Qt CLI target" ON)
+option(VIDCHOPPER_BUILD_MCP "Build the no-Qt stdio MCP server target" ON)
 option(VIDCHOPPER_BUILD_GUI "Build the Qt GUI target" ON)
 option(VIDCHOPPER_BUILD_TESTS "Build the test targets" ON)
 option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
@@ -65,8 +66,13 @@ target_compile_features(vidchopper_core PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_core)
 
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(yaml-cpp CONFIG REQUIRED)
 
 add_library(vidchopper_services
+    src/services/child_containment.cpp
+    src/services/child_containment.hpp
+    src/services/create_only_export.cpp
+    src/services/create_only_export.hpp
     src/services/encoder_capability.cpp
     src/services/encoder_capability.hpp
     src/services/export_engine.cpp
@@ -75,10 +81,16 @@ add_library(vidchopper_services
     src/services/export_planner.hpp
     src/services/manifest_writer.cpp
     src/services/manifest_writer.hpp
+    src/services/output_reservation.cpp
+    src/services/output_reservation.hpp
     src/services/probe_service.cpp
     src/services/probe_service.hpp
     src/services/process_runner.cpp
     src/services/process_runner.hpp
+    src/services/reservation_registry.cpp
+    src/services/reservation_registry.hpp
+    src/services/safe_filesystem.cpp
+    src/services/safe_filesystem.hpp
     src/services/tool_discovery.cpp
     src/services/tool_discovery.hpp
 )
@@ -89,13 +101,34 @@ apply_vidchopper_display_version(vidchopper_services)
 target_compile_features(vidchopper_services PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_services)
 
-if(VIDCHOPPER_BUILD_CLI)
-    find_package(yaml-cpp CONFIG REQUIRED)
+add_library(vidchopper_request
+    src/request/batch_resolver.cpp
+    src/request/batch_resolver.hpp
+    src/request/chapter_config.cpp
+    src/request/chapter_config.hpp
+    src/request/chapter_source_selection.cpp
+    src/request/chapter_source_selection.hpp
+    src/request/diagnostics.cpp
+    src/request/diagnostics.hpp
+    src/request/export_request.hpp
+    src/request/request_resolver.cpp
+    src/request/request_resolver.hpp
+    src/request/settings_resolution.cpp
+    src/request/settings_resolution.hpp
+)
 
+target_include_directories(vidchopper_request PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(vidchopper_request
+    PUBLIC vidchopper_core vidchopper_services
+    PRIVATE nlohmann_json::nlohmann_json yaml-cpp::yaml-cpp
+)
+apply_vidchopper_display_version(vidchopper_request)
+target_compile_features(vidchopper_request PUBLIC cxx_std_20)
+apply_vidchopper_warnings(vidchopper_request)
+
+if(VIDCHOPPER_BUILD_CLI)
     add_library(vidchopper_cli
-        src/cli/batch_resolver.cpp
         src/cli/batch_resolver.hpp
-        src/cli/chapter_config.cpp
         src/cli/chapter_config.hpp
         src/cli/chapter_source_policy.cpp
         src/cli/chapter_source_policy.hpp
@@ -115,9 +148,8 @@ if(VIDCHOPPER_BUILD_CLI)
     target_link_libraries(vidchopper_cli PUBLIC
         vidchopper_core
         vidchopper_services
-        yaml-cpp::yaml-cpp
+        vidchopper_request
     )
-    target_link_libraries(vidchopper_cli PRIVATE nlohmann_json::nlohmann_json)
     apply_vidchopper_display_version(vidchopper_cli)
     target_compile_features(vidchopper_cli PUBLIC cxx_std_20)
     apply_vidchopper_warnings(vidchopper_cli)
@@ -127,6 +159,66 @@ if(VIDCHOPPER_BUILD_CLI)
     apply_vidchopper_display_version(VidChopperCLI)
     apply_vidchopper_warnings(VidChopperCLI)
     set_target_properties(VidChopperCLI PROPERTIES OUTPUT_NAME "VidChopperCLI")
+endif()
+
+if(VIDCHOPPER_BUILD_MCP)
+    add_library(vidchopper_mcp
+        src/mcp/app.cpp
+        src/mcp/app.hpp
+        src/mcp/inspection_tools.cpp
+        src/mcp/inspection_tools.hpp
+        src/mcp/json_rpc.cpp
+        src/mcp/json_rpc.hpp
+        src/mcp/json_schema.cpp
+        src/mcp/json_schema.hpp
+        src/mcp/log.cpp
+        src/mcp/log.hpp
+        src/mcp/plan_store.cpp
+        src/mcp/plan_store.hpp
+        src/mcp/protocol.cpp
+        src/mcp/protocol.hpp
+        src/mcp/request_arguments.cpp
+        src/mcp/request_arguments.hpp
+        src/mcp/run_json.cpp
+        src/mcp/run_json.hpp
+        src/mcp/run_registry.cpp
+        src/mcp/run_registry.hpp
+        src/mcp/run_tools.hpp
+        src/mcp/run_verification.cpp
+        src/mcp/run_verification.hpp
+        src/mcp/server.cpp
+        src/mcp/server.hpp
+        src/mcp/shutdown_signals.cpp
+        src/mcp/shutdown_signals.hpp
+        src/mcp/stdio_channel.cpp
+        src/mcp/stdio_channel.hpp
+        src/mcp/tool_capabilities.cpp
+        src/mcp/tool_chapters.cpp
+        src/mcp/tool_context.cpp
+        src/mcp/tool_context.hpp
+        src/mcp/tool_plan.cpp
+        src/mcp/tool_probe.cpp
+        src/mcp/tool_registry.cpp
+        src/mcp/tool_registry.hpp
+        src/mcp/tool_runs.cpp
+        src/mcp/tool_verify.cpp
+    )
+
+    target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(vidchopper_mcp
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request nlohmann_json::nlohmann_json
+    )
+    find_package(Threads REQUIRED)
+    target_link_libraries(vidchopper_mcp PUBLIC Threads::Threads)
+    apply_vidchopper_display_version(vidchopper_mcp)
+    target_compile_features(vidchopper_mcp PUBLIC cxx_std_20)
+    apply_vidchopper_warnings(vidchopper_mcp)
+
+    add_executable(VidChopperMCP src/mcp/main.cpp)
+    target_link_libraries(VidChopperMCP PRIVATE vidchopper_mcp)
+    apply_vidchopper_display_version(VidChopperMCP)
+    apply_vidchopper_warnings(VidChopperMCP)
+    set_target_properties(VidChopperMCP PROPERTIES OUTPUT_NAME "VidChopperMCP")
 endif()
 
 include(CTest)
@@ -166,6 +258,7 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_enum_clamp tests/test_enum_clamp.cpp fast)
     add_vidchopper_test(vidchopper_test_demo_launch_options tests/test_demo_launch_options.cpp fast)
     add_vidchopper_test(vidchopper_test_process_runner tests/test_process_runner.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_child_containment tests/test_child_containment.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_tool_discovery tests/test_tool_discovery.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_probe_service tests/test_probe_service.cpp fast vidchopper_services)
     add_vidchopper_test(
@@ -173,6 +266,18 @@ if(VIDCHOPPER_BUILD_TESTS)
     )
     add_vidchopper_test(vidchopper_test_export_runner tests/test_export_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_manifest_writer tests/test_manifest_writer.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_safe_filesystem tests/test_safe_filesystem.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_output_reservation tests/test_output_reservation.cpp fast vidchopper_services)
+    add_vidchopper_test(
+        vidchopper_test_output_reservation_scale tests/test_output_reservation_scale.cpp fast vidchopper_services
+    )
+    add_vidchopper_test(vidchopper_test_create_only_export tests/test_create_only_export.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_request_diagnostics tests/test_request_diagnostics.cpp fast vidchopper_request)
+    add_vidchopper_test(
+        vidchopper_test_request_chapter_config tests/test_request_chapter_config.cpp fast vidchopper_request
+    )
+    add_vidchopper_test(vidchopper_test_request_settings tests/test_request_settings.cpp fast vidchopper_request)
+    add_vidchopper_test(vidchopper_test_request_resolver tests/test_request_resolver.cpp fast vidchopper_request)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)
@@ -182,6 +287,22 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(
             vidchopper_test_chapter_source_policy tests/test_chapter_source_policy.cpp fast vidchopper_cli
         )
+    endif()
+    if(TARGET vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_json_rpc tests/test_mcp_json_rpc.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_stdio tests/test_mcp_stdio.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_schema tests/test_mcp_schema.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_protocol tests/test_mcp_protocol.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_server tests/test_mcp_server.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_tools tests/test_mcp_tools.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_plan_store tests/test_mcp_plan_store.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_runs tests/test_mcp_runs.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_e2e tests/test_mcp_e2e.cpp slow vidchopper_mcp)
+        add_dependencies(vidchopper_test_mcp_e2e VidChopperMCP)
+        target_compile_definitions(vidchopper_test_mcp_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
+        add_vidchopper_test(vidchopper_test_mcp_runs_e2e tests/test_mcp_runs_e2e.cpp slow vidchopper_mcp)
+        add_dependencies(vidchopper_test_mcp_runs_e2e VidChopperMCP)
+        target_compile_definitions(vidchopper_test_mcp_runs_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
 endif()

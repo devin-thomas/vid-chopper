@@ -1,4 +1,4 @@
-#include "cli/batch_resolver.hpp"
+#include "request/batch_resolver.hpp"
 
 #include "core/path_utils.hpp"
 #include "core/string_utils.hpp"

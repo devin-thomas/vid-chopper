@@ -146,7 +146,8 @@ The schema file catches structural issues such as missing `chapters`, unknown fi
 - `examples/chapter-config.yaml`
 - `examples/invalid/chapter-config-missing-chapters.json`
 - `examples/invalid/chapter-config-invalid-order.yaml`
-- `src/cli/chapter_config.hpp` and `src/cli/chapter_config.cpp`
+- `src/request/chapter_config.hpp` and `src/request/chapter_config.cpp`, shared by the CLI and any other adapter;
+  `src/cli/chapter_config.hpp` forwards to them
 - `tests/test_chapter_config.cpp`
 - `vcpkg.json`
 

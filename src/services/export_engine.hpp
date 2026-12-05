@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/models.hpp"
+#include "services/output_reservation.hpp"
 #include "services/process_runner.hpp"
 #include "services/tool_discovery.hpp"
 
@@ -29,6 +30,26 @@ struct PlannedExportSegment {
     [[nodiscard]] auto operator==(const PlannedExportSegment&) const -> bool = default;
 };
 
+// How finished renders reach their final names.
+enum class PublicationPolicy : u8 {
+    // The job's OverwriteMode decides: Ask, Overwrite and Skip behave as they always have (GUI, ordinary CLI).
+    LegacyOverwriteMode = 0,
+    // Render into private staging beside the destination and publish with a no-replace operation. Nothing that
+    // exists is ever replaced, skipped or renamed; a collision is reported.
+    CreateOnly = 1,
+};
+
+enum class PublicationState : u8 {
+    NotApplicable = 0,
+    Published = 1,
+    // Something appeared at the final path before publication. It was left untouched.
+    Collision = 2,
+    // The render or its verification failed; nothing was published.
+    NotPublished = 3,
+    // The finished render could not be published (unsupported filesystem or an operating-system error).
+    Failed = 4,
+};
+
 struct ResolvedExportJob {
     VideoMetadata metadata;
     std::optional<Path> chapter_source_path;
@@ -39,6 +60,8 @@ struct ResolvedExportJob {
     EncoderSelection encoder_selection;
     ResolvedEncoder encoder;
     std::vector<PlannedExportSegment> segments;
+    // Planned under the create-only policy: `-n`, local files only, no extra FFmpeg arguments.
+    bool create_only {false};
 
     [[nodiscard]] auto operator==(const ResolvedExportJob&) const -> bool = default;
 };
@@ -54,6 +77,11 @@ struct RenderedSegment {
     std::string verification_error;
     bool skipped {false};
     bool overwrote_existing {false};
+    PublicationState publication {PublicationState::NotApplicable};
+    // The native operation that published the file, for example "renameat2(RENAME_NOREPLACE)".
+    std::string publication_method;
+    std::string publication_error;
+    std::optional<OutputCollision> collision;
 
     [[nodiscard]] auto ok() const noexcept -> bool;
 };
@@ -63,6 +91,8 @@ struct ExportJobResult {
     std::vector<RenderedSegment> segments;
     std::string error_message;
     bool stopped_early {false};
+    // Staging that could not be removed. Informational: it never changes ok().
+    std::string cleanup_error;
 
     [[nodiscard]] auto ok() const noexcept -> bool;
 };
@@ -80,6 +110,11 @@ struct ExportRunOptions {
     std::function<void(const std::string&)> message;
     // Empty means Ask cannot prompt. Existing files then fail instead of being reported as exported.
     std::function<bool(const Path&)> confirm_overwrite;
+    PublicationPolicy publication {PublicationPolicy::LegacyOverwriteMode};
+    // CreateOnly only: names this run's private staging. Must be unique per run.
+    std::string execution_id;
+    // CreateOnly only: reservations covering every segment output. The caller keeps them alive for the run.
+    const OutputReservationSet* reservations {nullptr};
 };
 
 struct ExportRunResult {
@@ -87,9 +122,14 @@ struct ExportRunResult {
     ExportExitCode exit_code {ExportExitCode::Success};
     bool stopped_early {false};
     bool cancelled {false};
+    std::string execution_id;
 
     [[nodiscard]] auto ok() const noexcept -> bool;
 };
+
+// Empty when every command of `job` is what the create-only policy allows: planned with create_only, `-n` and never
+// `-y`, local files only, ending in the planned output, no extra FFmpeg arguments. Otherwise the reason.
+[[nodiscard]] auto create_only_policy_error(const ResolvedExportJob& job) -> std::string;
 
 class ExportEngine final {
 public:

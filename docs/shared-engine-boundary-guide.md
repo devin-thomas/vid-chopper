@@ -64,7 +64,8 @@ The allowed edges are:
 | `core` | C++20 standard library | Qt, Win32, process APIs, presentation adapters |
 | `services` | `core` and service ports | Qt, QObject, QString, QProcess, UI state |
 | `platform/windows` | service ports, `core`, Win32 | Qt or presentation policy |
-| `cli` adapter | `services`, `core` | Qt and `qt` adapter |
+| `request` | `services`, `core` | Qt, `cli`, and `qt` adapter |
+| `cli` adapter | `request`, `services`, `core` | Qt and `qt` adapter |
 | `qt` adapter | `services`, `core`, Qt | `cli` adapter or duplicated workflow |
 | executables | adapters and concrete services | domain decisions or orchestration |
 
@@ -428,6 +429,7 @@ rename.
 | Historical CLI plan | [historical companion](vidchopper_cli_architecture_plan.md) |
 | Core domain implementation | `src/core/` |
 | Shared planning, execution, and manifests | `src/services/` |
+| Shared request resolution | `src/request/` |
 | CLI presentation adapter | `src/cli/` |
 | Qt asynchronous adapter | `src/qt/services/` |
 | Native, integration, and Qt tests | `tests/` |

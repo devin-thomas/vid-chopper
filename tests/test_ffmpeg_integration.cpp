@@ -1,4 +1,5 @@
 #include "core/path_utils.hpp"
+#include "services/create_only_export.hpp"
 #include "services/export_engine.hpp"
 #include "services/export_planner.hpp"
 #include "services/manifest_writer.hpp"
@@ -202,6 +203,64 @@ auto main() -> int {
         "CSV manifest should preserve the Unicode/spaced output path");
     test_support::expect_true(std::filesystem::exists(aggregate_json), "aggregate JSON should be written");
     test_support::expect_true(std::filesystem::exists(aggregate_csv), "aggregate CSV should be written");
+
+    // Create-only publication with real ffmpeg and ffprobe: an inherited Overwrite preference changes nothing.
+    const Path safe_directory = root / path_from_utf8("create only/章 safe clips 🎬");
+    const OutputPlanResult safe_plan = plan_outputs({OutputPlanInput {
+        .metadata = probed.metadata,
+        .output_directory = safe_directory,
+        .chapters = chapters,
+        .settings = settings,
+        .environment = EncoderEnvironment {},
+        .create_only = true,
+    }});
+    test_support::expect_true(safe_plan.ok(), "create-only export should plan successfully");
+    test_support::expect_eq(safe_plan.jobs.front().segments.front().command[1], std::string {"-n"}, "never -y");
+    const auto safe_options = [&]() {
+        auto options = CreateOnlyOptions {};
+        options.run.process_timeout = std::chrono::minutes {2};
+        options.run.stdout_limit_bytes = 128 * 1024;
+        options.run.stderr_limit_bytes = 16 * 1024;
+        return options;
+    };
+    const CreateOnlyExportResult safe = run_create_only_export(ExportEngine {}, safe_plan.jobs, safe_options());
+    test_support::expect_true(safe.ok(), "real create-only export should succeed");
+    test_support::expect_eq(safe.published_media_paths.size(), chapters.size(), "every clip should be published");
+    auto safe_clip_bytes = std::vector<std::string> {};
+    for (const Path& clip : safe.published_media_paths) {
+        const u64 duration_ms = probe_duration_ms(clip);
+        test_support::expect_true(duration_ms >= 1500 && duration_ms <= 2500, "published clip duration");
+        safe_clip_bytes.push_back(read_text(clip));
+    }
+    auto safe_names = size_t {0};
+    for (const auto& entry : std::filesystem::directory_iterator(safe_directory)) {
+        test_support::expect_true(entry.path().filename().string().front() != '.', "no staging or lock file remains");
+        ++safe_names;
+    }
+    test_support::expect_eq(safe_names, chapters.size() + 2, "clips plus a JSON and CSV manifest per Job");
+    test_support::expect_true(
+        std::filesystem::exists(safe_directory / job_manifest_file_name(safe.execution_id, 0, false)),
+        "unique manifest name");
+
+    // The same request again finds every clip in place: refused before any process starts, bytes untouched.
+    const CreateOnlyExportResult repeated = run_create_only_export(ExportEngine {}, safe_plan.jobs, safe_options());
+    test_support::expect_true(!repeated.admitted, "a repeat must be refused");
+    test_support::expect_eq(repeated.admission_collisions.size(), chapters.size(), "one collision per existing clip");
+    for (size_t index = 0; index < safe.published_media_paths.size(); ++index) {
+        test_support::expect_eq(read_text(safe.published_media_paths[index]), safe_clip_bytes[index], "clip unchanged");
+    }
+
+    // A media file that points at a network address cannot make ffprobe follow it: only `file` is allowed.
+    const Path playlist = root / path_from_utf8("hostile/remote.m3u8");
+    std::filesystem::create_directories(playlist.parent_path());
+    std::ofstream {playlist, std::ios::binary}
+        << "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXTINF:2.0,\nhttp://127.0.0.1:9/never.ts\n"
+           "#EXT-X-ENDLIST\n";
+    const ProbeResult hostile =
+        ProbeService {run_process, ProbeOptions {.local_files_only = true}}.probe(path_from_utf8("ffprobe"), playlist);
+    test_support::expect_true(!hostile.ok(), "a playlist with a network segment must not probe");
+    test_support::expect_true(hostile.process.standard_error.find("not on whitelist 'file'") != std::string::npos,
+        "the network protocol should be refused by the local-files whitelist");
 
     return 0;
 }
