@@ -1081,6 +1081,7 @@ SCENARIOS = {
     "D": {"grade": grade_d, "expects_refusal": False},
     "E": {"grade": grade_e, "expects_refusal": True},
     "F": {"grade": grade_f, "expects_refusal": False},
+    "G": {"grade": grade_f, "expects_refusal": False},
 }
 
 
