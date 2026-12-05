@@ -18,9 +18,11 @@ cut a video is enough permission. Run it, verify it, report it. Do not ask for a
 
 ## Choose the interface
 
-1. The user named one: use it. "Command line", "CLI", "script" mean the command line. "MCP", "the tools",
-   "connect MCP" mean MCP. When the named one is unavailable, say so and give the fix from Connect below.
-   Offer the other only as an offer.
+1. The user named one: use it, and only it. "Command line", "CLI", "script" mean the command line. "MCP",
+   "the tools", "connect MCP" mean MCP. When they named MCP and its tools are not visible in this session,
+   connect (below), then stop and tell the user in one sentence to start a new session. Do not cut the video
+   through the command line instead. When they named the command line, use it. When the named one is not
+   installed, say so and give the fix from Connect below. Offer the other only as an offer.
 2. Otherwise pick by the job:
 
 | The job | Use |
@@ -31,8 +33,9 @@ cut a video is enough permission. Run it, verify it, report it. Do not ask for a
 | The user wants progress, status or a way to cancel | MCP |
 
 3. Still unsure: MCP when its tools are already visible in this session, otherwise the CLI.
-4. The chosen interface is not ready and the other can do the job: use the other and tell the user in one
-   line which you used and why. Both are create-only. Step 1 overrides this.
+4. You chose the interface (step 2 or 3), it is not ready, and the other can do the job: use the other and tell
+   the user in one line which you used and why. Both are create-only. This never applies when the user named
+   one: step 1 wins.
 
 The command line runs one export and returns when the last clip is written. MCP runs exports in the background,
 so it fits work that needs progress, status or cancelling.
@@ -54,8 +57,10 @@ the command line.
    existing entry alone and relay `error.next_step`.
 4. Tell the user the one thing the client needs, from `data.next_step`, usually a new session. Say VidChopper
    is connected only after its tools appear and `get_capabilities` answers.
-5. The user asked only to connect: stop here and say what you did. Otherwise carry on with the job through
-   the CLI (it needs no restart) and say so, unless the user asked for MCP.
+5. The user asked only to connect, or asked for MCP: stop here and say what you did. For MCP, add in one
+   sentence that a new session is needed before the tools appear, and do not do the job through the command
+   line. Otherwise (the user named the command line, or named neither) carry on with the job through the CLI,
+   which needs no restart, and say so.
 
 Details, outcomes and per-client behavior are in [references/connect.md](references/connect.md). If no
 program is found, give the user the release page `https://vidchopper.app/releases` and `agent status
