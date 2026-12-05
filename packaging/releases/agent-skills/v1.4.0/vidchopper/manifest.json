@@ -2,9 +2,9 @@
   "skillName": "vidchopper",
   "skillContractVersion": 2,
   "productVersion": "1.4.0",
-  "skillSha256": "1476c8aa7ccd966bca17f4f22ef7be1f66fc5513679fa9eec223d64e39229304",
-  "skillArchiveSha256": "94f4dd9e2f14d822574aa1920811e5960ad80f090ad25885fb8067c63ee9a875",
-  "sourceCommit": "1e4d7d1b372ca0f06f1068e98c8cc8c91f3bf629",
+  "skillSha256": "a9bed7988a1d7fcb1601e151503d9727277205dd1d264aa214a8730ee28c8d06",
+  "skillArchiveSha256": "3fa75c5502179ca30555a13867a1188b39ddd1324a8d63314ef896dd7dc487dd",
+  "sourceCommit": "95752df1c5c50cb21c97be45f9e14d2b2a3030b4",
   "repositoryPath": ".agents/skills/vidchopper/SKILL.md",
   "stableUrl": "https://vidchopper.app/agents/vidchopper/SKILL.md",
   "versionedUrl": "https://vidchopper.app/agents/vidchopper/v1.4.0/SKILL.md",
@@ -12,7 +12,7 @@
   "files": [
     {
       "path": "SKILL.md",
-      "sha256": "1476c8aa7ccd966bca17f4f22ef7be1f66fc5513679fa9eec223d64e39229304"
+      "sha256": "a9bed7988a1d7fcb1601e151503d9727277205dd1d264aa214a8730ee28c8d06"
     },
     {
       "path": "agents/openai.yaml",

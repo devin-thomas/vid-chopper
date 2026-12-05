@@ -6,7 +6,7 @@
       "type": "archive",
       "description": "Connect an agent to VidChopper and choose between its command line and MCP server.",
       "url": "/agents/vidchopper/v1.4.0/vidchopper.zip",
-      "digest": "sha256:94f4dd9e2f14d822574aa1920811e5960ad80f090ad25885fb8067c63ee9a875"
+      "digest": "sha256:3fa75c5502179ca30555a13867a1188b39ddd1324a8d63314ef896dd7dc487dd"
     },
     {
       "name": "vidchopper-cli",
