@@ -139,6 +139,7 @@ auto McpSetupDialog::build_ui() -> void {
     preview_text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     preview_text_->setAccessibleName("Preview of the change");
     change->addWidget(preview_text_, 1);
+    change->addStretch(0); // Takes the leftover room while there is no preview to show.
     layout->addWidget(change_section_, 1);
     change_section_->hide();
     // Takes the room the Change section will use, so the other sections do not
@@ -402,6 +403,7 @@ auto McpSetupDialog::show_report() -> void {
     }
     result_facts_->set_rows(facts);
     preview_text_->setPlainText(qt_text(result.preview));
+    preview_text_->setVisible(!result.preview.empty());
     change_section_->show();
     filler_->hide();
 }
