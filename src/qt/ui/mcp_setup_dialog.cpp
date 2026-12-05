@@ -294,8 +294,7 @@ auto McpSetupDialog::fill_view() -> void {
             notes << qt_text(*text);
         }
     }
-    show_text(server_detail_, notes.join('
-'));
+    show_text(server_detail_, notes.join('\n'));
     show_text(media_detail_, qt_text(view.server.media_detail));
 
     const auto previous = selected_client();
@@ -351,8 +350,7 @@ auto McpSetupDialog::show_selected_client() -> void {
                 lines << qt_text(*text);
             }
         }
-        show_text(client_detail_, lines.join('
-'));
+        show_text(client_detail_, lines.join('\n'));
         const bool present =
             row.state != SetupClientState::ClientMissing && row.state != SetupClientState::Unsupported;
         auto facts = std::vector<std::pair<QString, QString>> {};
@@ -393,8 +391,7 @@ auto McpSetupDialog::show_report() -> void {
     const ResultView& result = *report.result;
     result_client_ = report.client;
     has_result_ = true;
-    show_text(result_headline_, qt_text(result.headline + (result.detail.empty() ? "" : "
-" + result.detail)));
+    show_text(result_headline_, qt_text(result.headline + (result.detail.empty() ? "" : "\n" + result.detail)));
     auto facts = std::vector<std::pair<QString, QString>> {};
     if (!result.backup_path.empty()) {
         facts.emplace_back("Previous file", qt_text(result.backup_path));

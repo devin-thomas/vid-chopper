@@ -48,9 +48,10 @@ namespace {
 // The value shown beside a caption such as "Path"; the first visible one, or
 // nothing.
 [[nodiscard]] auto fact_value(const McpSetupDialog& dialog, const QString& caption) -> QString {
-    for (const ElidedLabel* label : dialog.findChildren<ElidedLabel*>()) {
-        if (label->isVisible() && label->accessibleName() == caption) {
-            return label->value();
+    for (const QLabel* label : dialog.findChildren<QLabel*>()) {
+        const auto* elided = dynamic_cast<const ElidedLabel*>(label);
+        if (elided != nullptr && elided->isVisible() && elided->accessibleName() == caption) {
+            return elided->value();
         }
     }
     return {};
