@@ -54,7 +54,7 @@ jobs:
               - '.agents/skills/vidchopper-cli/**'
               - '.github/workflows/**'
               - 'CMakeLists.txt'
-              - 'CONTEXT.md'
+              - 'GLOSSARY.md'
               - 'README.md'
               - 'VIDCHOPPER_TEAM_KNOWLEDGE_BASE.md'
               - 'docs/**'

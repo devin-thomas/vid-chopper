@@ -26,7 +26,7 @@ The release workflow qualifies Windows and aggregates an already-passed Mac cand
 source commit. Its protected publish mode promotes that retained set only after the committed M4 Pro
 physical evidence matches every candidate hash.
 
-Canonical domain terms come from [`CONTEXT.md`](../CONTEXT.md). Accepted architecture boundaries are
+Canonical domain terms come from [`GLOSSARY.md`](../GLOSSARY.md). Accepted architecture boundaries are
 recorded in the [ADR index](../knowledge/architecture/decisions/README.md).
 
 ## Manager Decision Frame

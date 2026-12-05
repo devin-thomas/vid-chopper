@@ -1,6 +1,6 @@
 # VidChopper CLI chapter config schema
 
-[`CONTEXT.md`](../CONTEXT.md) defines ChapterFile, ChapterSource, and the other canonical domain
+[`GLOSSARY.md`](../GLOSSARY.md) defines ChapterFile, ChapterSource, and the other canonical domain
 terms. The [architecture decision records](../knowledge/architecture/decisions/README.md) explain the
 shared-engine boundary and dependency policy. This reference specifies only the ChapterFile
 serialization and validation contract instead of redefining those terms.

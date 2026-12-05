@@ -12,14 +12,24 @@ const glossaryTerms = [
   ["Chapter", "ordered intent"],
   ["RenderedSegment", "produced media artifact"],
   ["ChapterFile", "JSON or YAML serialization"],
-  ["ChapterSource", "ChapterFile or explicit embedded chapters"],
+  ["ChapterSource", "explicitly selected embedded chapters"],
   ["Job", "One Source"],
   ["Batch", "Multiple Jobs"],
+  ["ExportPlan", "resolved, validated description"],
+  ["ExportRun", "distinct from a Job"],
+  ["OutputCollision", "already occupied"],
+  ["Reservation", "exclusive claim"],
+  ["Manifest", "machine-readable record"],
+  ["Non-destructive execution", "never replacing"],
 ];
 const adrFiles = [
   "knowledge/architecture/decisions/0001-shared-qt-free-engine.md",
   "knowledge/architecture/decisions/0002-pinned-vcpkg-dependencies.md",
   "knowledge/architecture/decisions/0003-windows-support-portability.md",
+  "knowledge/architecture/decisions/0004-local-native-mcp.md",
+  "knowledge/architecture/decisions/0005-non-destructive-agent-execution.md",
+  "knowledge/architecture/decisions/0006-process-scoped-concurrency.md",
+  "knowledge/architecture/decisions/0007-agent-first-discovery-skills.md",
 ];
 const adrHeadings = [
   "Status",
@@ -30,7 +40,7 @@ const adrHeadings = [
   "Migration Impact",
 ];
 const architectureFiles = [
-  "CONTEXT.md",
+  "GLOSSARY.md",
   "README.md",
   "VIDCHOPPER_TEAM_KNOWLEDGE_BASE.md",
   "docs/cli-config-schema.md",
@@ -100,20 +110,20 @@ const entries = await Promise.all(
   ]),
 );
 const content = new Map(entries);
-const glossary = content.get("CONTEXT.md");
+const glossary = content.get("GLOSSARY.md");
 
 let previousHeading = -1;
 for (const [term, requiredPhrase] of glossaryTerms) {
   const headingPattern = new RegExp(`^## ${escapeRegExp(term)}$`, "m");
   const headingIndex = glossary.search(headingPattern);
-  check(headingIndex >= 0, `CONTEXT.md: missing canonical term heading ${term}`);
+  check(headingIndex >= 0, `GLOSSARY.md: missing canonical term heading ${term}`);
   check(
     headingIndex > previousHeading,
-    `CONTEXT.md: canonical term ${term} is out of order`,
+    `GLOSSARY.md: canonical term ${term} is out of order`,
   );
   check(
     glossary.toLowerCase().includes(requiredPhrase.toLowerCase()),
-    `CONTEXT.md: ${term} definition is missing required meaning: ${requiredPhrase}`,
+    `GLOSSARY.md: ${term} definition is missing required meaning: ${requiredPhrase}`,
   );
   previousHeading = headingIndex;
 }
@@ -128,7 +138,7 @@ for (const implementationDetail of [
 ]) {
   check(
     !glossary.includes(implementationDetail),
-    `CONTEXT.md: glossary contains implementation detail ${implementationDetail}`,
+    `GLOSSARY.md: glossary contains implementation detail ${implementationDetail}`,
   );
 }
 
@@ -147,38 +157,38 @@ for (const adrFile of adrFiles) {
 }
 
 const requiredLinks = new Map([
-  ["CONTEXT.md", ["knowledge/architecture/decisions/README.md"]],
+  ["GLOSSARY.md", ["knowledge/architecture/decisions/README.md"]],
   [
     "README.md",
-    ["CONTEXT.md", "knowledge/architecture/decisions/README.md"],
+    ["GLOSSARY.md", "knowledge/architecture/decisions/README.md"],
   ],
   [
     "VIDCHOPPER_TEAM_KNOWLEDGE_BASE.md",
-    ["CONTEXT.md", "knowledge/architecture/decisions/README.md"],
+    ["GLOSSARY.md", "knowledge/architecture/decisions/README.md"],
   ],
   [
     "docs/cli-config-schema.md",
-    ["../CONTEXT.md", "../knowledge/architecture/decisions/README.md"],
+    ["../GLOSSARY.md", "../knowledge/architecture/decisions/README.md"],
   ],
   [
     "docs/vidchopper_cli_architecture_plan.md",
     [
-      "../CONTEXT.md",
+      "../GLOSSARY.md",
       "../knowledge/architecture/decisions/README.md",
       "vidchopper_cli_architecture_plan.pdf",
     ],
   ],
   [
     "knowledge/README.md",
-    ["../CONTEXT.md", "architecture/decisions/README.md"],
+    ["../GLOSSARY.md", "architecture/decisions/README.md"],
   ],
   [
     "knowledge/architecture/repo-map.md",
-    ["../../CONTEXT.md", "decisions/README.md"],
+    ["../../GLOSSARY.md", "decisions/README.md"],
   ],
   [
     "knowledge/architecture/decisions/README.md",
-    ["../../../CONTEXT.md", "../../../docs/vidchopper_cli_architecture_plan.md"],
+    ["../../../GLOSSARY.md", "../../../docs/vidchopper_cli_architecture_plan.md"],
   ],
 ]);
 
@@ -227,7 +237,7 @@ try {
 
 const workflow = await readRepositoryFile(".github/workflows/ci.yml");
 for (const docsPath of [
-  "CONTEXT.md",
+  "GLOSSARY.md",
   "VIDCHOPPER_TEAM_KNOWLEDGE_BASE.md",
   "knowledge/README.md",
   "knowledge/architecture/**",
