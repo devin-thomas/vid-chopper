@@ -137,13 +137,14 @@ if(VIDCHOPPER_BUILD_CLI)
         src/cli/command_display.hpp
         src/cli/dry_run_renderer.cpp
         src/cli/dry_run_renderer.hpp
+        src/cli/safe_cli.cpp
+        src/cli/safe_cli.hpp
     )
 
     target_include_directories(vidchopper_cli PUBLIC "${PROJECT_SOURCE_DIR}/src")
-    target_link_libraries(vidchopper_cli PUBLIC
-        vidchopper_core
-        vidchopper_services
-        vidchopper_request
+    target_link_libraries(vidchopper_cli
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request
+        PRIVATE nlohmann_json::nlohmann_json
     )
     apply_vidchopper_display_version(vidchopper_cli)
     target_compile_features(vidchopper_cli PUBLIC cxx_std_20)
@@ -213,6 +214,9 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_contract tests/test_cli_contract.cpp fast vidchopper_cli)
+        add_vidchopper_test(
+            vidchopper_test_safe_cli tests/test_safe_cli.cpp fast vidchopper_cli nlohmann_json::nlohmann_json
+        )
         add_vidchopper_test(vidchopper_test_batch_resolver tests/test_batch_resolver.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_chapter_config tests/test_chapter_config.cpp fast vidchopper_cli)
         add_vidchopper_test(
@@ -220,6 +224,12 @@ if(VIDCHOPPER_BUILD_TESTS)
         )
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
+    if(TARGET vidchopper_cli)
+        add_vidchopper_test(
+            vidchopper_test_safe_cli_integration tests/test_safe_cli_integration.cpp slow vidchopper_cli
+            nlohmann_json::nlohmann_json
+        )
+    endif()
 endif()
 
 if(VIDCHOPPER_BUILD_GUI)
