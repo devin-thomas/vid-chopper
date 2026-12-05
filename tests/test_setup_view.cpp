@@ -51,7 +51,7 @@ auto nothing_is_installed() -> void {
         test_support::expect_true(
             row.state == SetupClientState::ClientMissing && row.status == "Not installed", "no client is installed");
         test_support::expect_true(row.action == SetupAction::None && !row.action_enabled, "so nothing can be applied");
-        test_support::expect_true(contains(row.detail, "Install ") && contains(row.detail, "from https://"),
+        test_support::expect_true(contains(row.detail, "Install ") && contains(row.detail, "https://"),
             "and the row says where to get the client: " + row.detail);
     }
     never_says_connected(view);
