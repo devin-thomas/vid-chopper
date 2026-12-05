@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "skillName": "vidchopper-cli",
-  "skillBlobSha": "baf1f777e22ec9143797a59d9b4ca450f1dfce35",
+  "skillBlobSha": "83e9689871d293dbd6a1a7f35eee2693c8cbfedb",
   "auditComplete": true,
   "resources": [
     {

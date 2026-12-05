@@ -218,6 +218,14 @@ records the reason and resolves to x264 before export. An explicit hardware sele
 instead of silently changing the stored preference. HEVC VideoToolbox is supported on qualified Apple
 Silicon Macs in 1.2.0.
 
+## Agent Skills
+
+Three skills in `.agents/skills/` let an agent connect to a local VidChopper and cut videos: `vidchopper` (start
+here; it connects the agent and chooses between the command line and MCP), `vidchopper-cli` (the command line in
+safe mode) and `vidchopper-mcp` (the MCP server tools). Each works on its own and runs on the user's computer.
+`packaging/agent-skills/README.md` explains installing them as one package. See
+[agent connection](docs/agent-connection.md) for the commands behind the connect step.
+
 ## Design Notes
 
 ### Why Qt Widgets Instead of QML
@@ -248,6 +256,7 @@ Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVE
 - `src/cli/`: Qt-free command parsing, settings, ChapterFile loading, dry-run planning, and export execution
 - `src/qt/`: Qt application shell, settings persistence, chapter table model, queued probe adapter, GPU detection, and export coordination
 - `tests/`: staged native tests
+- `.agents/skills/`: the `vidchopper`, `vidchopper-cli` and `vidchopper-mcp` agent skills; `packaging/agent-skills/` holds their install README
 - `docs/`: canonical Vite + React + TypeScript + Tailwind product/docs site and legacy Pages build
 - `docs/support-matrix.md`: 1.2.0 Windows/macOS support boundary and Linux non-claim
 - `docs/1.2.0-release-evidence.md`: exact candidate, physical Mac, promotion, and remote verification gate

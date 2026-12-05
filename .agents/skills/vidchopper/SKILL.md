@@ -1,6 +1,6 @@
 ---
 name: vidchopper
-description: Connect to the VidChopper installed on this computer and cut local videos into chapter clips. Use when the user mentions VidChopper, asks to connect or set it up for their agent, or wants a video split into chapters, chapter clips or segments. Chooses the VidChopper command line or its MCP server, then continues with vidchopper-cli or vidchopper-mcp.
+description: Cut local videos into chapter clips with VidChopper, and connect an agent to the VidChopper installed on this computer. Use when the user mentions VidChopper, asks to connect or set it up, or asks to split, chop or cut a video into chapters, segments or clips. Start here: it chooses the command line or the MCP server, then continues with vidchopper-cli or vidchopper-mcp.
 license: MIT
 metadata:
   vidchopper.skill-contract-version: "2"
@@ -52,7 +52,8 @@ the command line.
 3. Register the client you are running in: `<program> agent register --client claude-code` (or `codex`,
    `claude-desktop`). `data.outcome` is `registered`, `unchanged` or `conflict`. On `conflict`, leave the
    existing entry alone and relay `error.next_step`.
-4. Tell the user the one thing the client needs, from `data.next_step`, usually a new session. Say VidChopper is connected only after its tools appear and `get_capabilities` answers.
+4. Tell the user the one thing the client needs, from `data.next_step`, usually a new session. Say VidChopper
+   is connected only after its tools appear and `get_capabilities` answers.
 5. The user asked only to connect: stop here and say what you did. Otherwise carry on with the job through
    the CLI (it needs no restart) and say so, unless the user asked for MCP.
 

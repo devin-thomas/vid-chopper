@@ -1,6 +1,6 @@
 ---
 name: vidchopper-mcp
-description: Cut local videos into chapter clips through the VidChopper MCP server tools. Use when the vidchopper tools are available and the job needs probing, inline chapters, an even split, several videos, a long export that runs in the background, progress, cancelling, or checking finished clips. Also use when the user asks for MCP or the VidChopper tools.
+description: Use the VidChopper MCP server tools to cut local videos into chapter clips. Use when the user asks for MCP or the VidChopper tools, or when the vidchopper skill picks MCP: probing a video first, inline chapters, an even split, several videos, a long export that runs in the background, progress, cancelling, or checking finished clips.
 license: MIT
 metadata:
   vidchopper.skill-contract-version: "2"
