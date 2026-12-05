@@ -464,7 +464,7 @@ auto make_save_chapter_file_tool(std::shared_ptr<ToolContext> context) -> ToolDe
         .description =
             "Write chapters to a NEW ChapterFile (.json, .yaml or .yml). If anything already exists at the path the "
             "call fails with OUTPUT_COLLISION and nothing is changed; it never overwrites, so choose a different "
-            "path. Use it only when the user wants the chapters kept or shared. Missing folders are created. "
+            "path, unless the user named that exact path (then report it). Use it only when the user wants the chapters kept or shared. Missing folders are created. "
             "Example arguments: {\"path\":\"/Users/me/Videos/event.chapters.json\",\"chapters\":[{\"name\":\"Intro\","
             "\"start\":\"00:00:00.000\",\"end\":\"00:01:00.000\"}]}",
         .input_schema = std::move(input),
