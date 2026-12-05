@@ -12,6 +12,7 @@
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "VIDCHOPPER_BUILD_CLI": "ON",
+        "VIDCHOPPER_BUILD_MCP": "ON",
         "VIDCHOPPER_BUILD_GUI": "OFF",
         "VIDCHOPPER_BUILD_TESTS": "ON",
         "VIDCHOPPER_BUILD_QT_TESTS": "OFF",

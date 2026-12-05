@@ -11,6 +11,7 @@ project(
 )
 
 option(VIDCHOPPER_BUILD_CLI "Build the no-Qt CLI target" ON)
+option(VIDCHOPPER_BUILD_MCP "Build the no-Qt stdio MCP server target" ON)
 option(VIDCHOPPER_BUILD_GUI "Build the Qt GUI target" ON)
 option(VIDCHOPPER_BUILD_TESTS "Build the test targets" ON)
 option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
@@ -156,6 +157,55 @@ if(VIDCHOPPER_BUILD_CLI)
     set_target_properties(VidChopperCLI PROPERTIES OUTPUT_NAME "VidChopperCLI")
 endif()
 
+if(VIDCHOPPER_BUILD_MCP)
+    add_library(vidchopper_mcp
+        src/mcp/app.cpp
+        src/mcp/app.hpp
+        src/mcp/exclusive_file.cpp
+        src/mcp/exclusive_file.hpp
+        src/mcp/inspection_tools.cpp
+        src/mcp/inspection_tools.hpp
+        src/mcp/json_rpc.cpp
+        src/mcp/json_rpc.hpp
+        src/mcp/json_schema.cpp
+        src/mcp/json_schema.hpp
+        src/mcp/log.cpp
+        src/mcp/log.hpp
+        src/mcp/plan_store.cpp
+        src/mcp/plan_store.hpp
+        src/mcp/protocol.cpp
+        src/mcp/protocol.hpp
+        src/mcp/server.cpp
+        src/mcp/server.hpp
+        src/mcp/stdio_channel.cpp
+        src/mcp/stdio_channel.hpp
+        src/mcp/tool_capabilities.cpp
+        src/mcp/tool_chapters.cpp
+        src/mcp/tool_context.cpp
+        src/mcp/tool_context.hpp
+        src/mcp/tool_plan.cpp
+        src/mcp/tool_probe.cpp
+        src/mcp/tool_registry.cpp
+        src/mcp/tool_registry.hpp
+    )
+
+    target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(vidchopper_mcp
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request nlohmann_json::nlohmann_json
+    )
+    find_package(Threads REQUIRED)
+    target_link_libraries(vidchopper_mcp PUBLIC Threads::Threads)
+    apply_vidchopper_display_version(vidchopper_mcp)
+    target_compile_features(vidchopper_mcp PUBLIC cxx_std_20)
+    apply_vidchopper_warnings(vidchopper_mcp)
+
+    add_executable(VidChopperMCP src/mcp/main.cpp)
+    target_link_libraries(VidChopperMCP PRIVATE vidchopper_mcp)
+    apply_vidchopper_display_version(VidChopperMCP)
+    apply_vidchopper_warnings(VidChopperMCP)
+    set_target_properties(VidChopperMCP PROPERTIES OUTPUT_NAME "VidChopperMCP")
+endif()
+
 include(CTest)
 include(GNUInstallDirs)
 
@@ -218,6 +268,18 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(
             vidchopper_test_chapter_source_policy tests/test_chapter_source_policy.cpp fast vidchopper_cli
         )
+    endif()
+    if(TARGET vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_json_rpc tests/test_mcp_json_rpc.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_stdio tests/test_mcp_stdio.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_schema tests/test_mcp_schema.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_protocol tests/test_mcp_protocol.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_server tests/test_mcp_server.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_tools tests/test_mcp_tools.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_plan_store tests/test_mcp_plan_store.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_e2e tests/test_mcp_e2e.cpp slow vidchopper_mcp)
+        add_dependencies(vidchopper_test_mcp_e2e VidChopperMCP)
+        target_compile_definitions(vidchopper_test_mcp_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
 endif()
