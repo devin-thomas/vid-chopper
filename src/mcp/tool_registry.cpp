@@ -202,6 +202,9 @@ auto ToolRegistry::call(
             auto entry = Json::object();
             entry["path"] = violation.pointer;
             entry["message"] = violation.message;
+            if (!violation.suggestion.empty()) {
+                entry["suggestion"] = violation.suggestion;
+            }
             violations.push_back(std::move(entry));
         }
         const SchemaViolation& first = validation.violations.front();

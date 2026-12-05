@@ -4,10 +4,12 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <regex>
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vidchopper::mcp {
 
@@ -38,13 +40,13 @@ public:
         : limit_ {limit} {
     }
 
-    auto add(const std::string_view pointer, std::string message) -> void {
+    auto add(const std::string_view pointer, std::string message, std::string suggestion = {}) -> void {
         if (validation_.violations.size() >= limit_) {
             ++validation_.omitted_count;
             return;
         }
-        validation_.violations.push_back(
-            SchemaViolation {.pointer = std::string {pointer}, .message = std::move(message)});
+        validation_.violations.push_back(SchemaViolation {
+            .pointer = std::string {pointer}, .message = std::move(message), .suggestion = std::move(suggestion)});
     }
 
     [[nodiscard]] auto take() -> SchemaValidation {
@@ -140,6 +142,77 @@ private:
 
 auto validate_node(const Json& schema, const Json& instance, const std::string& pointer, Collector& collector) -> void;
 
+[[nodiscard]] auto edit_distance(const std::string_view left, const std::string_view right) -> size_t {
+    auto previous = std::vector<size_t>(right.size() + 1);
+    for (auto column = size_t {0}; column <= right.size(); ++column) {
+        previous[column] = column;
+    }
+    for (auto row = size_t {1}; row <= left.size(); ++row) {
+        auto current = std::vector<size_t>(right.size() + 1);
+        current[0] = row;
+        for (auto column = size_t {1}; column <= right.size(); ++column) {
+            const size_t substitution = previous[column - 1] + (left[row - 1] == right[column - 1] ? 0 : 1);
+            current[column] = std::min({previous[column] + 1, current[column - 1] + 1, substitution});
+        }
+        previous = std::move(current);
+    }
+    return previous[right.size()];
+}
+
+// The allowed property that a rejected property name most likely stands for. This only words the error; it never
+// changes what the schema accepts. A property the caller already supplied is not offered again. The nearest spelling
+// wins when it differs by at most half the longer name (chapters_file for chapter_files). Otherwise, when the call has
+// exactly one rejected property and is missing exactly one required property, that property is the likely meaning
+// (path for source).
+[[nodiscard]] auto likely_property(
+    const std::string_view rejected, const Json& schema, const Json& instance) -> std::string {
+    if (!schema.contains("properties")) {
+        return {};
+    }
+    auto best = std::string {};
+    auto best_distance = std::numeric_limits<size_t>::max();
+    for (const auto& [name, definition] : schema["properties"].items()) {
+        if (instance.contains(name)) {
+            continue;
+        }
+        const size_t distance = edit_distance(rejected, name);
+        if (distance < best_distance && distance * 2 <= std::max(rejected.size(), name.size())) {
+            best = name;
+            best_distance = distance;
+        }
+    }
+    if (!best.empty() || !schema.contains("required")) {
+        return best;
+    }
+    const Json& properties = schema["properties"];
+    const auto rejected_count = std::ranges::count_if(
+        instance.items(), [&properties](const auto& entry) -> bool { return !properties.contains(entry.key()); });
+    if (rejected_count != 1) {
+        return {};
+    }
+    for (const Json& name : schema["required"]) {
+        const auto& required = name.get_ref<const std::string&>();
+        if (instance.contains(required)) {
+            continue;
+        }
+        if (!best.empty()) {
+            return {};
+        }
+        best = required;
+    }
+    return best;
+}
+
+[[nodiscard]] auto allowed_property_names(const Json& schema) -> std::string {
+    auto names = std::string {};
+    if (schema.contains("properties")) {
+        for (const auto& [name, definition] : schema["properties"].items()) {
+            names += names.empty() ? name : ", " + name;
+        }
+    }
+    return names;
+}
+
 [[nodiscard]] auto count_violations(const Json& schema, const Json& instance) -> SchemaValidation {
     auto collector = Collector {default_schema_violation_limit};
     validate_node(schema, instance, "", collector);
@@ -193,14 +266,6 @@ auto validate_one_of(
 
 auto validate_object(
     const Json& schema, const Json& instance, const std::string& pointer, Collector& collector) -> void {
-    if (schema.contains("required")) {
-        for (const Json& name : schema["required"]) {
-            if (!instance.contains(name.get<std::string>())) {
-                collector.add(json_pointer_child(pointer, name.get<std::string>()), "is required.");
-            }
-        }
-    }
-
     const Json empty_properties = Json::object();
     const Json& properties = schema.contains("properties") ? schema["properties"] : empty_properties;
     for (const auto& [name, value] : instance.items()) {
@@ -215,10 +280,28 @@ auto validate_object(
         const Json& additional = schema["additionalProperties"];
         if (additional.is_boolean()) {
             if (!additional.get<bool>()) {
-                collector.add(child, "is not an allowed property.");
+                const std::string suggestion = likely_property(name, schema, instance);
+                if (!suggestion.empty()) {
+                    collector.add(
+                        child, std::format("is not an allowed property. Did you mean `{}`?", suggestion), suggestion);
+                } else if (const std::string allowed = allowed_property_names(schema); !allowed.empty()) {
+                    collector.add(child, std::format("is not an allowed property. Allowed properties: {}.", allowed));
+                } else {
+                    collector.add(child, "is not an allowed property.");
+                }
             }
         } else {
             validate_node(additional, value, child, collector);
+        }
+    }
+
+    // After the properties, so that a rejected name (and what it probably meant) is reported before the property it
+    // leaves missing.
+    if (schema.contains("required")) {
+        for (const Json& name : schema["required"]) {
+            if (!instance.contains(name.get<std::string>())) {
+                collector.add(json_pointer_child(pointer, name.get<std::string>()), "is required.");
+            }
         }
     }
 }

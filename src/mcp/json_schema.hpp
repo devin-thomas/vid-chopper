@@ -14,6 +14,8 @@ struct SchemaViolation {
     // A JSON Pointer to the offending value, "" for the root.
     std::string pointer;
     std::string message;
+    // For a property the schema does not allow: the allowed property it most likely stands for, or "".
+    std::string suggestion;
 
     [[nodiscard]] auto operator==(const SchemaViolation&) const -> bool = default;
 };

@@ -1,5 +1,6 @@
 #include "mcp/tool_context.hpp"
 
+#include "core/config_paths.hpp"
 #include "core/encoder_model.hpp"
 #include "core/path_utils.hpp"
 #include "core/timecode.hpp"
@@ -185,10 +186,28 @@ auto local_path_problem(const std::string_view text) -> std::optional<std::strin
     if (text.find("://") != std::string_view::npos || looks_like_scheme(text)) {
         return "must be a local file path, not a URL or protocol address.";
     }
+    if (text.front() == '~') {
+        return "starts with '~', which is not expanded: paths are not shell-expanded and must be absolute.";
+    }
     if (!path_from_utf8(text).is_absolute()) {
         return "must be an absolute path (for example /Users/me/Videos/event.mp4 or C:\\Videos\\event.mp4).";
     }
     return std::nullopt;
+}
+
+auto home_relative_suggestion(
+    const std::string_view text, const std::optional<Path>& home) -> std::optional<std::string> {
+    if (!home.has_value() || text.empty() || text.front() != '~') {
+        return std::nullopt;
+    }
+    if (text.size() > 1 && text[1] != '/' && text[1] != '\\') {
+        return std::nullopt; // ~name/... names another user's home, which the server cannot work out.
+    }
+    std::string_view rest = text.substr(std::min<size_t>(text.size(), 2));
+    while (!rest.empty() && (rest.front() == '/' || rest.front() == '\\')) {
+        rest.remove_prefix(1);
+    }
+    return path_to_utf8(rest.empty() ? *home : *home / path_from_utf8(rest));
 }
 
 auto parse_local_path(const Json& value) -> std::optional<Path> {
@@ -207,12 +226,19 @@ auto path_argument(const Json& value, const std::string_view field) -> PathArgum
         problem.has_value()) {
         auto details = Json::object();
         details["field"] = std::string {field};
-        return PathArgument {
-            .failure = tool_failure(error_code::invalid_argument,
-                std::format("{} {}", field, *problem),
-                true,
-                "Give an absolute local file path. Optional fields can be left out instead of being filled with a placeholder.",
-                std::move(details))};
+        auto hint = std::string {
+            "Give an absolute local file path. Optional fields can be left out instead of being filled with a placeholder."};
+        if (const std::optional<std::string> suggestion = home_relative_suggestion(
+                value.get_ref<const std::string&>(), current_config_environment().home_directory);
+            suggestion.has_value()) {
+            details["suggestion"] = *suggestion;
+            hint = std::format("Paths are not shell-expanded. Did you mean {}?", *suggestion);
+        }
+        return PathArgument {.failure = tool_failure(error_code::invalid_argument,
+                                 std::format("{} {}", field, *problem),
+                                 true,
+                                 std::move(hint),
+                                 std::move(details))};
     }
     return PathArgument {.path = parse_local_path(value)};
 }

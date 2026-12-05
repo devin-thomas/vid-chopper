@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <stop_token>
 #include <string>
@@ -185,6 +186,79 @@ auto test_probe_video() -> void {
         "a missing required field is named");
     test_support::expect_true(
         before == mcp_test::tree_snapshot(fixture.root.path()), "probing creates and changes nothing");
+}
+
+auto set_home_directory(const Path& home) -> void {
+#ifdef _WIN32
+    _putenv_s("USERPROFILE", path_to_utf8(home).c_str());
+#else
+    setenv("HOME", path_to_utf8(home).c_str(), 1);
+#endif
+}
+
+auto test_misnamed_argument_is_corrected() -> void {
+    Fixture fixture;
+    const auto before = mcp_test::tree_snapshot(fixture.root.path());
+    const Json guessed = call_tool(*fixture.harness, "probe_video", Json {{"path", fixture.video("event.mp4")}});
+    expect_conforms(*fixture.harness, "probe_video", guessed);
+    test_support::expect_eq(
+        error_code_of(guessed), std::string {"INVALID_ARGUMENT"}, "path is not a probe_video argument");
+    const Json& violations = structured(guessed)["error"]["details"]["violations"];
+    auto suggested = std::string {};
+    for (const Json& violation : violations) {
+        if (violation["path"] == "/path") {
+            suggested = violation["suggestion"].get<std::string>();
+            test_support::expect_true(
+                violation["message"].get<std::string>().find("Did you mean `source`?") != std::string::npos,
+                "the violation names the property the tool takes");
+        }
+    }
+    test_support::expect_eq(suggested, std::string {"source"}, "and carries it as a suggestion");
+    test_support::expect_true(
+        structured(guessed)["error"]["message"].get<std::string>().find("Did you mean `source`?") != std::string::npos,
+        "and the error message itself leads with it");
+
+    const Json other = call_tool(
+        *fixture.harness, "generate_chapters", Json {{"source", fixture.video("event.mp4")}, {"chapter_count", 3}});
+    test_support::expect_true(structured(other)["error"]["details"]["violations"][0]["suggestion"] == "count",
+        "another tool's near-miss is corrected by spelling");
+    test_support::expect_true(before == mcp_test::tree_snapshot(fixture.root.path()), "a refused call changes nothing");
+}
+
+auto test_home_relative_path_hint() -> void {
+    const auto home = std::optional<Path> {Path {"/home/someone"}};
+    test_support::expect_eq(
+        home_relative_suggestion("~", home).value_or("<none>"), path_to_utf8(*home), "~ alone is the home directory");
+    test_support::expect_eq(home_relative_suggestion("~/Videos/a b.mp4", home).value_or("<none>"),
+        path_to_utf8(*home / "Videos" / "a b.mp4"),
+        "~/ continues under the home directory");
+    test_support::expect_eq(home_relative_suggestion("~//Videos", home).value_or("<none>"),
+        path_to_utf8(*home / "Videos"),
+        "repeated separators do not replace the home directory");
+    test_support::expect_true(
+        !home_relative_suggestion("~other/Videos", home).has_value(), "another user's home cannot be worked out");
+    test_support::expect_true(!home_relative_suggestion("/abs/~/x", home).has_value(), "only a leading ~ counts");
+    test_support::expect_true(
+        !home_relative_suggestion("~/x", std::nullopt).has_value(), "without a home there is none");
+
+    Fixture fixture;
+    const Path real_home = fixture.root.path() / "home";
+    set_home_directory(real_home);
+    const Json tilde = call_tool(*fixture.harness, "probe_video", Json {{"source", "~/Videos/event.mp4"}});
+    expect_conforms(*fixture.harness, "probe_video", tilde);
+    test_support::expect_eq(error_code_of(tilde), std::string {"INVALID_ARGUMENT"}, "a ~ path is refused");
+    const Json& error = structured(tilde)["error"];
+    test_support::expect_true(error["message"].get<std::string>().find("not shell-expanded") != std::string::npos,
+        "the message says paths are not shell-expanded");
+    const std::string expanded = path_to_utf8(real_home / "Videos" / "event.mp4");
+    test_support::expect_eq(
+        error["details"]["suggestion"].get<std::string>(), expanded, "the server's HOME is expanded");
+    test_support::expect_true(
+        error["hint"].get<std::string>().find(expanded) != std::string::npos, "the hint offers the expanded path");
+
+    const Json plain = call_tool(*fixture.harness, "probe_video", Json {{"source", "event.mp4"}});
+    test_support::expect_true(!structured(plain)["error"]["details"].contains("suggestion"),
+        "an ordinary relative path gets no home suggestion");
 }
 
 auto test_generate_chapters() -> void {
@@ -980,6 +1054,8 @@ auto main() -> int {
     test_get_capabilities();
     test_default_settings_are_not_written();
     test_probe_video();
+    test_misnamed_argument_is_corrected();
+    test_home_relative_path_hint();
     test_generate_chapters();
     test_validate_chapters();
     test_read_chapter_file();

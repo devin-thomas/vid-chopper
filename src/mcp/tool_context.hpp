@@ -89,6 +89,11 @@ struct BaseSettings {
 
 // Argument parsing shared by the tools.
 [[nodiscard]] auto local_path_problem(std::string_view text) -> std::optional<std::string>;
+
+// A path that starts with `~` was written for a shell to expand, and nothing here expands it. For `~` alone or `~/...`
+// (also `~\...`) this is the same path under `home`, the suggestion an error offers; otherwise empty.
+[[nodiscard]] auto home_relative_suggestion(
+    std::string_view text, const std::optional<Path>& home) -> std::optional<std::string>;
 [[nodiscard]] auto parse_local_path(const Json& value) -> std::optional<Path>;
 
 // A path argument, or the failure to return. `existing_file_argument` also requires a regular file that exists.

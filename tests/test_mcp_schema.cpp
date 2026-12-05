@@ -92,6 +92,56 @@ auto test_objects_and_arrays() -> void {
     test_support::expect_true(violates(escaped, Json::parse(R"({"a/b":5})"), "/a~1b"), "pointers escape slashes");
 }
 
+[[nodiscard]] auto suggestion_for(
+    const Json& schema, const Json& instance, const std::string_view pointer) -> std::string {
+    for (const SchemaViolation& violation : validate_against_schema(schema, instance).violations) {
+        if (violation.pointer == pointer) {
+            return violation.suggestion;
+        }
+    }
+    return "<no violation>";
+}
+
+auto test_unknown_property_suggestions() -> void {
+    const Json shape = schema::object_type({
+        {"source", schema::string_type("s", 1, 10), true},
+        {"chapter_files", schema::string_type("c", 1, 10), false},
+        {"count", schema::integer_type("n", 1, 5), false},
+    });
+    test_support::expect_eq(suggestion_for(shape, Json::parse(R"({"path":"a"})"), "/path"),
+        std::string {"source"},
+        "the one missing required property is what a rejected name most likely stands for");
+    const SchemaValidation renamed = validate_against_schema(shape, Json::parse(R"({"path":"a"})"));
+    test_support::expect_true(
+        renamed.violations.size() == 2, "the unknown name and the missing source are both listed");
+    test_support::expect_true(renamed.violations.back().message.find("Did you mean `source`?") != std::string::npos
+            || renamed.violations.front().message.find("Did you mean `source`?") != std::string::npos,
+        "the message names the suggestion");
+
+    test_support::expect_eq(
+        suggestion_for(shape, Json::parse(R"({"source":"a","chapters_file":"b"})"), "/chapters_file"),
+        std::string {"chapter_files"},
+        "a near spelling wins over the missing-property rule");
+    test_support::expect_eq(suggestion_for(shape, Json::parse(R"({"source":"a","cuont":2})"), "/cuont"),
+        std::string {"count"},
+        "a transposed spelling is matched");
+
+    const SchemaValidation unrelated = validate_against_schema(shape, Json::parse(R"({"source":"a","extra":1})"));
+    test_support::expect_eq(unrelated.violations.size(), size_t {1}, "an unrelated name is one violation");
+    test_support::expect_true(unrelated.violations.front().suggestion.empty(), "an unrelated name has no suggestion");
+    test_support::expect_true(
+        unrelated.violations.front().message.find("Allowed properties: source, chapter_files, count.")
+            != std::string::npos,
+        "an unrelated name lists the allowed properties");
+
+    test_support::expect_eq(suggestion_for(shape, Json::parse(R"({"path":"a","file":"b"})"), "/path"),
+        std::string {},
+        "two rejected names with one missing property are not guessed");
+    test_support::expect_eq(suggestion_for(shape, Json::parse(R"({"source":"a","sourc":"b"})"), "/sourc"),
+        std::string {},
+        "a property that was already supplied is not suggested again");
+}
+
 auto test_one_of() -> void {
     const Json shapes = schema::one_of({
         schema::object_type(
@@ -182,6 +232,7 @@ auto test_tool_schemas() -> void {
 auto main() -> int {
     test_scalar_keywords();
     test_objects_and_arrays();
+    test_unknown_property_suggestions();
     test_one_of();
     test_violation_bound();
     test_schema_problems();
