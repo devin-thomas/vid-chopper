@@ -110,6 +110,8 @@ fi
 
 mkdir -p "$OUTPUT_DIR"
 STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/vidchopper-cli-package.XXXXXX")"
+# The stage directory holds a full copy of the package; remove it on every exit, including failures.
+trap 'rm -rf "$STAGE_DIR"' EXIT
 PACKAGE_DIR="$STAGE_DIR/VidChopperCLI"
 mkdir -p "$PACKAGE_DIR"
 ditto "$CLI_BINARY" "$PACKAGE_DIR/VidChopperCLI"

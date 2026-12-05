@@ -33,13 +33,10 @@ export function ReleasePage() {
     <main className="page-stack">
       <section className="subpage-hero release-hero">
         <div className="release-hero-copy">
-          <div className="hero-kicker">Release portal</div>
-          <h1>
-            Download the current Windows or Apple Silicon Mac release without
-            building Qt locally.
-          </h1>
+          <h1>VidChopper release downloads</h1>
           <p>
-            Use the portable ZIP on Windows or the DMG on Apple Silicon Macs,
+            Download the current release without building Qt locally. Use the
+            portable ZIP on Windows or the DMG on Apple Silicon Macs,
             then point VidChopper at ffmpeg and ffprobe if they are not already
             on your PATH.
           </p>

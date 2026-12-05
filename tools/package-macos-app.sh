@@ -106,6 +106,8 @@ for bundled in "$BUNDLE_CLI_INPUT" "$MCP_INPUT"; do
 done
 
 STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/vidchopper-app-package.XXXXXX")"
+# The stage directory holds a full copy of the package; remove it on every exit, including failures.
+trap 'rm -rf "$STAGE_DIR"' EXIT
 IMAGE_ROOT="$STAGE_DIR/VidChopper-$VERSION"
 PACKAGE_APP="$IMAGE_ROOT/VidChopper.app"
 mkdir -p "$IMAGE_ROOT"

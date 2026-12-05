@@ -38,7 +38,6 @@ export function AgentOnboarding() {
   return (
     <section className="start-paths" aria-labelledby="start-paths-title">
       <header className="start-paths-heading">
-        <span>Start your way</span>
         <h2 id="start-paths-title">Choose how to start</h2>
         <p>
           Download the app, read the human guide, or copy one safe request for

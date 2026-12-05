@@ -5,10 +5,9 @@ export function NotFoundPage() {
     <main className="page-stack">
       <section className="subpage-hero not-found-panel">
         <div>
-          <div className="hero-kicker">404 / Not found</div>
-          <h1>This route is not part of the VidChopper site.</h1>
+          <h1>Page not found (404)</h1>
           <p>
-            Use the canonical documentation index for supported product, CLI,
+            This route is not part of the VidChopper site. Use the canonical documentation index for supported product, CLI,
             ChapterFile, and release routes.
           </p>
           <div className="hero-actions">

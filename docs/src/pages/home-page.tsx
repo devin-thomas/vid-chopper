@@ -159,7 +159,7 @@ export function HomePage() {
 
       <section className="download-band">
         <div className="download-band-copy">
-          <h2>Ready to ship clean clips?</h2>
+          <h2>Download VidChopper</h2>
           <p>
             The release portal includes Windows and Mac packages, install guidance,
             ffmpeg/ffprobe requirement notes, and changelog.
