@@ -1,6 +1,6 @@
 ---
 name: vidchopper-cli
-description: Cut a local video into chapter clips with the VidChopper command line (VidChopperCLI), in create-only safe mode that needs no confirmation. Use for a quick one-shot cut from a ChapterFile, from chapters embedded in the video, or from times the user gave, when the user asks for the command line or CLI, and to read the result and check the clips afterwards.
+description: Run VidChopperCLI in create-only safe mode (--non-destructive) to cut a local video into chapter clips, and check the clips afterwards. Use when the user asks for the VidChopper command line or CLI, or when the vidchopper skill picks the command line for a quick one-shot cut from a ChapterFile, from chapters embedded in the video, or from times the user gave.
 license: MIT
 metadata:
   vidchopper.skill-contract-version: "2"
