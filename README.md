@@ -201,6 +201,10 @@ one explicit CLI settings file; `--portable` selects the deterministic sidecar b
 Those modes cannot be combined. There are no `--ffmpeg` or `--ffprobe` flags; use the current
 [CLI reference](docs/cli-config-schema.md) and [settings reference](docs/cli-settings.md).
 
+`--non-destructive` runs the CLI in safe mode for agents and scripts: it creates new files only, reports a
+taken path as a collision instead of replacing it, writes no settings and never asks for confirmation. It
+comes with `--output-directory`, `--execution-id` and `--json`; see [CLI safe mode](docs/cli-safe-mode.md).
+
 VidChopper accepts external FFmpeg and ffprobe from a configured path, `PATH`, common Homebrew locations,
 and standard Unix locations, then validates that each executable runs `-version` and reports a supported
 version. The 1.2.0 source range is FFmpeg/ffprobe `6.1` through major `9.x`; `6.0` and `10.x` or newer are
