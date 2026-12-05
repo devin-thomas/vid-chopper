@@ -1,169 +1,169 @@
-# Released CLI contract
+# CLI contract
 
-Use this reference for VidChopperCLI 1.2.0 invocation, optional flags, platform settings, tool
-discovery, encoder resolution, batch pairing, and failures. Do not document proposed flags as released
-behavior.
+Use this reference for VidChopperCLI 1.4.0 invocation, flags, platform settings, tool discovery, encoder
+resolution, folders of videos, and failures. Safe mode (`--non-destructive`) is how an agent runs it.
 
 ## Contents
 
 - [Invocation forms](#invocation-forms)
-- [Released flags](#released-flags)
+- [Flags](#flags)
+- [Safe mode](#safe-mode)
 - [Settings and tool discovery](#settings-and-tool-discovery)
 - [Encoder resolution](#encoder-resolution)
-- [Outputs and collisions](#outputs-and-collisions)
-- [Directory pairing](#directory-pairing)
-- [Exit and failure handling](#exit-and-failure-handling)
+- [Folders of videos](#folders-of-videos)
+- [Platform boundary](#platform-boundary)
+- [Exit codes](#exit-codes)
+- [Older versions](#older-versions)
 
 ## Invocation forms
 
-Use exactly one explicit chapter source:
+Use exactly one chapter source:
 
 ```text
-VidChopperCLI <input-video> <chapters.json|chapters.yaml> [options]
-VidChopperCLI <input-video> --embedded [options]
-VidChopperCLI chop <input-video> <chapters.json|chapters.yaml> [options]
+VidChopperCLI <input-video> <chapters.json|chapters.yaml> --non-destructive [options]
+VidChopperCLI <input-video> --embedded --non-destructive [options]
+VidChopperCLI chop <input-video> <chapters.json|chapters.yaml> --non-destructive [options]
 ```
 
-The Windows release executable is `VidChopperCLI.exe`. The Apple Silicon macOS release contains
-`VidChopperCLI`; its installer may expose the same tool as `~/.local/bin/vidchopper`. The direct and
-`chop` forms have the same chapter-config behavior. Use `--embedded` only after the user selects
-detected embedded chapters.
+The Windows executable is `VidChopperCLI.exe`. The macOS app contains `VidChopperCLI`; the standalone installer
+may expose it as `~/.local/bin/vidchopper`. The direct and `chop` forms behave the same. Use `--embedded` only
+for chapters stored inside the video.
 
-Use absolute, quoted paths. PowerShell example:
+Use absolute, quoted paths. PowerShell:
 
 ```powershell
 & "C:\Tools\VidChopper\VidChopperCLI.exe" `
   "C:\Media\event.mp4" "C:\Media\event.chapters.json" `
-  --dry-run
+  --non-destructive --json
 ```
 
-macOS example:
+macOS:
 
 ```sh
-./VidChopperCLI/VidChopperCLI \
+~/.local/bin/vidchopper \
   "/Volumes/Media/event.mp4" \
   "/Volumes/Media/event.chapters.json" \
-  --dry-run
+  --non-destructive --json
 ```
 
-## Released flags
+## Flags
 
-| Flag | Value | Released behavior |
+| Flag | Value | Behavior |
 | --- | --- | --- |
-| `--embedded` | none | Explicitly use chapters embedded in each input video. |
-| `--dry-run` | none | Probe and print the complete plan without writing settings, output, manifests, or clips. |
-| `--config` | path | Use the supplied file as the sole CLI settings store for this run. |
+| `--non-destructive` | none | Safe mode: create-only, no confirmation, no settings written. |
+| `--output-directory` | path | Write clips and manifests here. Safe mode only. |
+| `--execution-id` | id | Name the run: letters, digits and `-`, up to 64 characters. Manifest names contain it. Safe mode only. |
+| `--json` | none | Print one JSON result document instead of text. Safe mode only. |
+| `--embedded` | none | Use chapters embedded in each input video. |
+| `--dry-run` | none | Plan and check every path; create nothing. |
+| `--config` | path | Use the file as the sole CLI settings store for this run. |
 | `--config-path` | path | Alias for `--config`. |
-| `--portable` | none | Use the deterministic settings sidecar beside the executable. Do not combine with `--config`. |
-| `--crf` | `0..51` | Override x264 CRF for this run. This does not select x264. |
-| `--cq` | `0..51` | Override NVENC CQ when NVENC is selected. This does not select NVENC. |
-| `--preset` | name | Apply the current encoder preset override. This does not select a backend. |
-| `--threads` | `0..255` | Override ffmpeg threads; `0` uses ffmpeg's default. |
-| `--aggregate-json` | path | Write one atomic run-level JSON manifest. |
-| `--aggregate-csv` | path | Write one atomic run-level CSV manifest. |
-| `--stop-on-first-error` | none | Stop batch execution after the first failed item. |
-| `--use-gui-config` | none | Explicitly import GUI settings before CLI-owned settings. |
-| `--version` | none | Print the installed VidChopperCLI version; the 1.2.0 release prints `VidChopperCLI 1.2.0`. |
+| `--portable` | none | Use the settings sidecar beside the executable. Do not combine with `--config`. |
+| `--crf` | `0..51` | Override x264 CRF for this run. Does not select x264. |
+| `--cq` | `0..51` | Override NVENC CQ when NVENC is selected. Does not select NVENC. |
+| `--preset` | name | Override the encoder preset. Does not select a backend. |
+| `--threads` | `0..255` | Override ffmpeg threads; `0` is the ffmpeg default. |
+| `--aggregate-json` | path | Write one run-level JSON manifest at exactly this new path. |
+| `--aggregate-csv` | path | Write one run-level CSV manifest at exactly this new path. |
+| `--stop-on-first-error` | none | Stop a batch after the first failed item. |
+| `--use-gui-config` | none | Read GUI settings before CLI settings. They are only read. |
+| `--version` | none | Print `VidChopperCLI <version>`. |
 | `--help` | none | Print help; `-h` is the short form. |
 
-There is no released `--existing-output`, output-directory, `--ffmpeg`, or `--ffprobe` flag. Never
-invent one.
+There is no `--ffmpeg`, `--ffprobe` or overwrite-choosing flag. Tool paths are settings fields. Safe mode
+rejects `-y`, `--yes`, `--overwrite`, `--overwrite-mode`, `--force`, `--replace`, `--skip-existing`, `--rename`,
+`--no-confirm` and `--confirm`.
+
+## Safe mode
+
+`--non-destructive` applies the same create-only policy as the MCP server.
+
+- Every output path is checked, and reserved across processes, before ffmpeg starts. If any path is taken, the run
+  changes nothing and lists each collision with its path and reason.
+- Clips are encoded in a private staging folder beside the destination, checked there, and published with an
+  operating-system no-replace operation. ffmpeg never opens a final path.
+- Clip durations are always verified, whatever the stored settings say.
+- A stored overwrite preference is ignored; the result shows it as `policy.inherited_overwrite_preference`.
+- Per-Job manifests are named `vidchopper-manifest-<execution id>-<job number>.json` (and `.csv` when enabled) in
+  the job's output folder. Read the exact paths from the result.
+- The same `--execution-id` on a dry run and the real run gives the same manifest names.
+
+Collision reasons: `target-exists`, `input-alias`, `duplicate-planned-path`, `reserved-by-other-run`,
+`parent-not-directory`, `inaccessible`, and `late-publication` (the path appeared during the run and was left
+untouched).
+
+JSON result fields: `schema_version`, `ok`, `exit_code`, `warnings`, `error` (`code`, `message`, `retryable`,
+`details`), and `data` with `mode`, `status` (`succeeded`, `failed`, `planned`, `collision`, `rejected`),
+`execution_id`, `policy`, `jobs[]` (each with `source`, `output_directory`, `encoder`, `clips[]`), `artifacts[]`,
+`summary`, `media_paths`, `manifest_paths` and `skipped_sources[]`. A clip has `chapter`, `name`, `start_ms`,
+`end_ms`, `expected_duration_ms`, `path`, `state` (`planned`, `collision`, `created`, `failed`, `not_created`) and,
+after a run, `verified` and `actual_duration_ms`.
+
+Error codes: `INVALID_ARGUMENT`, `INVALID_CHAPTER_SOURCE`, `SOURCE_NOT_FOUND`, `OUTPUT_PLAN_REJECTED` (exit 1),
+`OUTPUT_COLLISION` (exit 1, or 2 when the path appeared mid-run), `OUTPUT_NOT_ADMITTED` (1), `PROBE_FAILED` and
+`TOOL_UNAVAILABLE` (3), `EXPORT_FAILED`, `VERIFICATION_FAILED` and `MANIFEST_WRITE_FAILED` (2).
+
+The guarantee holds for ordinary operating-system and file-system conditions. A GUI or ordinary CLI run can
+still overwrite its own outputs later; safe mode cannot constrain other programs.
 
 ## Settings and tool discovery
 
-Resolve the CLI settings location first.
+Settings location:
 
-- Windows default: `VidChopperCLI.ini` adjacent to the executable.
+- Windows default: `VidChopperCLI.ini` beside the executable.
 - macOS default: `~/Library/Application Support/VidChopper/VidChopperCLI.ini`.
-- `--config` and `--config-path` select one explicit settings file.
-- `--portable` selects the deterministic sidecar beside the executable.
+- `--config` and `--config-path` select one explicit file. `--portable` selects the sidecar. Do not combine them.
 
-Explicit and portable modes cannot be combined. An explicit settings file is the sole CLI settings
-store and does not import GUI settings. `--use-gui-config` explicitly reads GUI settings before
-CLI-owned settings; the CLI never writes the GUI file.
+Precedence, lowest to highest: built-in CLI defaults, GUI settings (only with `--use-gui-config`),
+`VidChopperCLI.ini`, ChapterFile `output` and `encoder` fields, command-line flags, then the fixed safe-mode
+policy. Safe mode only reads the settings file, so a first run on a new computer leaves no file behind.
 
-Resolve settings from lowest to highest precedence:
-
-1. built-in CLI defaults;
-2. optional GUI import, only with `--use-gui-config`;
-3. CLI-owned `VidChopperCLI.ini`;
-4. ChapterFile `output` and `encoder` fields; and
-5. explicit CLI flags.
-
-Dry-run reads settings but creates nothing. A normal run may create the CLI settings file if needed.
-A settings failure is visible; do not silently switch to another config boundary.
-
-FFmpeg and ffprobe are external dependencies. VidChopper 1.2.0 supports 6.1 through major 9.x. Tool
-discovery may use explicit configured paths, `PATH`, Homebrew locations such as `/opt/homebrew/bin` or
-`/usr/local/bin`, and standard Unix locations. The selected executable must exist, be executable,
-launch `-version`, report a parseable supported version, and match the expected tool kind. A supported
-ffmpeg/ffprobe version mismatch continues only with a visible warning containing both paths and
-versions. VidChopper never auto-downloads or auto-installs the tools.
+FFmpeg and ffprobe are external. VidChopper supports 6.1 through 9.x. Discovery uses configured paths, `PATH`,
+Homebrew locations on macOS, and standard Unix locations. The program must exist, launch `-version`, report a
+supported version and match its kind. VidChopper never downloads or installs them.
 
 ## Encoder resolution
 
-Treat the dry-run's resolved backend as part of the plan.
+- Windows Auto uses HEVC NVENC only after its real capability encode passes; otherwise x264.
+- Apple Silicon macOS Auto uses HEVC VideoToolbox only after its real capability encode passes; otherwise x264.
+- An explicitly chosen hardware encoder that fails blocks the export. It is never replaced by x264 mid-run.
+- `--crf`, `--cq` and `--preset` tune the encoder; they do not choose it.
 
-- Windows Auto uses HEVC NVENC only when the supported NVIDIA capability path passes its real encode
-  test. Otherwise Auto resolves to x264 before export.
-- Apple Silicon macOS Auto uses HEVC VideoToolbox only when its real capability encode succeeds.
-  Otherwise Auto resolves to x264 before export.
-- An explicitly selected hardware backend that fails capability validation blocks export. Do not
-  silently alter the stored preference.
-- Do not start a chapter on hardware and retry it with x264 after failure.
-- `--crf`, `--cq`, and `--preset` tune effective settings; they do not authorize selecting a backend
-  different from the resolved plan.
+The result's `encoder` shows what was used.
 
-If the resolved backend changes after dry-run, require a fresh review before writing.
+## Folders of videos
 
-## Outputs and collisions
+Take the whole folder into account before choosing a mode. The supported modes are:
 
-Dry-run renders the effective overwrite mode and reports every planned path as
-`Existing output: yes|no`. Block on every `yes`, recheck destinations after approval, and prefer a
-fresh output folder. `output.folder` is sanitized into a sibling folder of the source; there is no
-released arbitrary output-directory flag.
+- N videos with one shared ChapterFile;
+- N videos with N ChapterFiles in another folder, paired by exact file-name stem; or
+- a video or folder with `--embedded`.
 
-Each job writes `vidchopper-manifest.json` by default. Settings may also enable per-job CSV.
-`--aggregate-json` and `--aggregate-csv` add run-level manifests; their writes are atomic and a failed
-manifest write makes the CLI nonzero.
-
-## Directory pairing
-
-Inventory the whole directory before deciding the mode. Supported modes are:
-
-- N:1: a source directory plus one shared ChapterFile;
-- N:N: a source directory plus ChapterFile directory, paired by case-insensitive exact stem; or
-- embedded: a source file/directory plus `--embedded`.
-
-Supported source extensions are `.mp4`, `.mkv`, and `.mov`. Supported ChapterFile extensions are
-`.json`, `.yaml`, and `.yml`. Reject 1:N, duplicate stems, count mismatches, missing pairs, orphans,
-and partial scans. In an embedded directory batch, the CLI may skip sources without chapters; report
-those skips explicitly.
+Video extensions are `.mp4`, `.mkv` and `.mov`; ChapterFile extensions are `.json`, `.yaml` and `.yml`. The CLI
+rejects 1:N, duplicate stems, missing pairs, orphan ChapterFiles and partial scans. With `--embedded` it skips
+videos that have no chapters and lists them in `data.skipped_sources[]`; tell the user which were skipped.
 
 ## Platform boundary
 
-VidChopperCLI 1.2.0 is published for:
+VidChopperCLI is published for Windows 10/11 x64 and macOS 15 or newer on Apple Silicon. Intel macOS and Linux
+packages are not part of the release. The macOS app and CLI are ad-hoc signed, not notarized: a browser download
+may need the one-app approval in System Settings, Privacy and Security. Never disable Gatekeeper or remove
+quarantine metadata. The standalone installer places `~/.local/bin/vidchopper` without `sudo` and does not edit
+shell startup files.
 
-- Windows 10/11 x64; and
-- Apple Silicon macOS 15 or newer.
+## Exit codes
 
-Intel macOS is not qualified. Linux source and CI qualification do not constitute a supported 1.2.0
-end-user package.
+| Code | Meaning |
+| ---: | --- |
+| `0` | Success. For a dry run: the plan is valid and no path collides. |
+| `1` | Rejected before any work: usage, input, ChapterFile, or a collision. |
+| `2` | Failed after work started: ffmpeg, verification, a path that appeared mid-run, or a manifest write. Published clips are kept. |
+| `3` | ffprobe or ffmpeg is missing or cannot start. |
 
-The macOS app and CLI are ad-hoc signed, not Developer ID signed or notarized. A browser download may
-need the per-app Finder/System Settings > Privacy & Security approval flow. Never disable Gatekeeper
-globally or remove quarantine metadata as an installation shortcut. The standalone installer may
-place the CLI at `~/.local/bin/vidchopper` without `sudo`; it does not edit shell startup files.
+The exit code alone is not a success claim. Read `data.status` and the clip states.
 
-## Exit and failure handling
+## Older versions
 
-| Code | Meaning | Required response |
-| ---: | --- | --- |
-| `0` | Successful command | Verify planned files and manifests before success. |
-| `1` | Usage, path, ChapterFile, or plan validation failure | Preserve the error, correct only approved input, and dry-run again. |
-| `2` | Dry-run path inspection, ffmpeg/export, or manifest failure | Withhold overall success and inventory preserved successful clips. |
-| `3` | ffprobe failure or ffmpeg failed start | Report tool, source, process state, exit detail, timeout/crash context. |
-
-Preserve bounded stderr and the numeric exit. Distinguish failed start, timeout, crash, and nonzero
-tool exit. Never translate ChapterBuilder data or silently retry with different flags. When a batch
-continues after a failure, verify each job independently rather than flattening it into one result.
+A program older than 1.4.0 has no `--non-destructive`, `--output-directory`, `--execution-id` or `--json`. Its
+ordinary run overwrites existing files by default. Never pass it those flags, and do not describe it as
+non-destructive. The unchanged 1.2.0 skill is at `https://vidchopper.app/agents/vidchopper-cli/v1.2.0/SKILL.md`.

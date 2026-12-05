@@ -105,7 +105,8 @@ auto collision_failure(const std::vector<PlanCollision>& collisions) -> ToolOutc
             collisions.size(),
             path_to_utf8(collisions.front().path)),
         true,
-        "Choose a different output_directory (a new folder) and try again. Never delete or overwrite existing files.",
+        "Choose a different output_directory (a new folder) and try again, unless the user named this exact folder: "
+        "then tell the user which paths are taken and stop. Never delete or overwrite existing files.",
         std::move(details));
 }
 

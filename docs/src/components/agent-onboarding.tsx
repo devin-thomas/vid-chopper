@@ -12,7 +12,7 @@ type CopyState = "idle" | "copied" | "failed";
 
 const copyMessages: Record<CopyState, string> = {
   idle: "Copy the prompt or select it manually.",
-  copied: "Prompt copied. Paste it into your agent to begin with a dry-run.",
+  copied: "Prompt copied. Paste it into your agent to connect VidChopper.",
   failed:
     "Copy failed. Select the prompt manually, then copy it with your keyboard.",
 };
@@ -87,8 +87,8 @@ export function AgentOnboarding() {
       <div className="agent-handoff-detail">
         <div className="agent-handoff-heading">
           <p>
-            Works with skill-aware and generic coding agents. The prompt keeps
-            dry-run and consequential-action gates explicit.
+            Works with skill-aware and generic coding agents. The agent finds
+            your VidChopper, connects it, and cuts your videos into new files.
           </p>
           <a className="start-card-detail" href={agentSkillUrl}>
             Inspect the full skill
@@ -114,8 +114,8 @@ export function AgentOnboarding() {
           {copyMessages[copyState]}
         </p>
         <p className="agent-privacy-boundary">
-          The agent runs your local CLI. This site receives no media, paths, or
-          clipboard contents.
+          The agent runs your local VidChopper. This site receives no media,
+          paths, or clipboard contents.
         </p>
       </div>
     </section>

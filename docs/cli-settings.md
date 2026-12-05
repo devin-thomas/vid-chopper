@@ -73,6 +73,10 @@ meanings of Auto, x264, and HEVC NVENC are not reset by the cross-platform resol
 Dry runs read settings but never create or write either settings file. A normal run may create the CLI
 settings file when it is missing. A settings-write failure is an error, not a reason to fall back silently.
 
+Safe mode (`--non-destructive`) only reads settings, in every run: it never creates the settings file or its
+folder. It also ignores a stored overwrite preference and always verifies output durations. See
+[CLI safe mode](cli-safe-mode.md).
+
 ## Persisted CLI keys
 
 The CLI settings file persists settings the CLI owns independently of a JSON/YAML ChapterFile:
@@ -112,6 +116,10 @@ The parser currently supports these options and ranges:
 | `--aggregate-csv` | path | Write an aggregate CSV manifest. |
 | `--stop-on-first-error` | none | Stop batch execution after the first failed item. |
 | `--use-gui-config` | none | Explicitly import the GUI settings file. |
+| `--non-destructive` | none | Safe mode: create new files only, never write settings, never ask. See [CLI safe mode](cli-safe-mode.md). |
+| `--output-directory` | path | Safe mode only: write clips and manifests to this directory. |
+| `--execution-id` | id | Safe mode only: name the run; manifest names contain it. |
+| `--json` | none | Safe mode only: print one JSON result document on stdout. |
 | `--version` | none | Print the installed CLI version. |
 | `--help`, `-h` | none | Print the current usage text. |
 

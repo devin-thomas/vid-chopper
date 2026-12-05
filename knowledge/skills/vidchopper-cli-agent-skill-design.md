@@ -530,3 +530,34 @@ VID-52 and subsequent releases are guarded by:
 - No general agent platform.
 - No MCP dependency; VID-54 makes that separate evidence-backed decision.
 - No claim that local checks prove production publication.
+
+## Superseding decision: three skills, safe mode (VIDMCP-008)
+
+This section supersedes the dry-run, confirmation and "No MCP dependency" decisions above for VidChopper
+1.4.0 and later. The text above stays as the record of the 1.0.0 to 1.2.0 skill, which remains published and
+unchanged.
+
+- The skill set is three sibling skills under `.agents/skills/`: `vidchopper` (connect an agent, choose the
+  interface), `vidchopper-cli` and `vidchopper-mcp`. Each works on its own. Only `vidchopper` routes, and only to
+  the other two. The one file another skill may read is `vidchopper/references/connect.md`, a leaf, so routing has
+  no loop. `tools/agent-skill-artifacts.ps1` checks that graph.
+- Routing: an interface the user names wins. Otherwise the command line serves one quick cut (about two minutes of
+  video or less, chapters already in a ChapterFile or inside the video) and MCP serves chapters still to make or
+  check, several videos, longer exports, progress and cancelling. The two minutes come from agent shells that stop
+  a command at about that time; MCP exports run in the background. When the chosen interface is not ready and
+  the other can do the job, the agent uses the other and says so.
+- Safe by default: the CLI skill runs every export with `--non-destructive` (create-only, no settings written, no
+  confirmation) and MCP is create-only by construction. A direct request is the permission, so there is no
+  dry-run gate and no second confirmation. A collision is data: the agent picks another destination unless the
+  user fixed one, and never deletes, moves or overwrites.
+- Version tuple: skill contract `2`, product `1.4.0`, ChapterFile schema `1`, export-manifest schema `1`, MCP tool
+  contract `1`. The 1.2.0 skill keeps contract `1`, stays on its immutable routes, and never receives the new
+  flags; the artifact check fails if its manifest lists one.
+- Distribution: each skill is hosted at `/agents/<name>/SKILL.md` and `/agents/<name>/manifest.json` with an
+  immutable `v1.4.0` copy and ZIP, plus the multi-skill package `/agents/vidchopper-skills/v1.4.0/` with a README
+  for Claude Code, Codex and other Agent Skills clients. The discovery index lists the three skills. Every ZIP is
+  deterministic and every file has a SHA-256 in a manifest.
+- Setup is part of the `vidchopper` skill: `agent status` and `agent register --client <name>` connect the
+  client the agent runs in, and the agent tells the user the one restart step the client needs.
+
+Packaging the skills inside the Windows ZIP and the macOS archives, and the release number, belong to VIDMCP-010.

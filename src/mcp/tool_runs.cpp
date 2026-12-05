@@ -287,7 +287,8 @@ auto make_start_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefinit
             "do not call it back to back without wait_seconds) until terminal is true, then call get_export_result for "
             "the exact paths. A run in state queued waits for a free slot and starts by itself. Errors: OUTPUT_COLLISION (a "
             "clip, manifest or aggregate path exists or another export reserved it: choose a different "
-            "output_directory, never delete), PLAN_STALE or SOURCE_CHANGED (inputs changed since the plan: call "
+            "output_directory unless the user named that exact folder, in which case report the paths and stop; "
+            "never delete), PLAN_STALE or SOURCE_CHANGED (inputs changed since the plan: call "
             "plan_export again), PLAN_NOT_FOUND, QUEUE_FULL (try again later), ENCODER_UNAVAILABLE, "
             "TOOL_UNAVAILABLE. Do not start the same export twice. Example arguments: {\"plan_id\":\"plan_0123abcd\"}",
         .input_schema = start_input_schema(),

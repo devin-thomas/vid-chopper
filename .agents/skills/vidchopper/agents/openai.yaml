@@ -1,0 +1,4 @@
+interface:
+  display_name: "VidChopper"
+  short_description: "Connect to VidChopper and cut videos into chapter clips"
+  default_prompt: "Use $vidchopper to connect to my local VidChopper and cut my video into chapter clips."

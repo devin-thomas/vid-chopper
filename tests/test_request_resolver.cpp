@@ -232,6 +232,23 @@ auto main() -> int {
     expect_single_failure(collision, RequestErrorCode::OutputPlanRejected, "Output collision");
     test_support::expect_true(collision.identities.empty(), "a rejected plan has no identities");
 
+    const RequestResolution legacy_plan = resolve(from_file, log);
+    const RequestResolution safe_plan =
+        resolve(from_file, log, ExportSettings {}, ResolveOptions {.create_only = true});
+    test_support::expect_true(legacy_plan.ok() && safe_plan.ok(), "both policies plan the same request");
+    test_support::expect_true(!legacy_plan.jobs.front().create_only, "the default plan is not create-only");
+    test_support::expect_true(
+        safe_plan.jobs.front().create_only, "create_only plans every Job for the create-only policy");
+    test_support::expect_eq(
+        safe_plan.jobs.front().segments.front().command[1], std::string {"-n"}, "create-only commands never overwrite");
+    test_support::expect_eq(safe_plan.jobs.front().segments.front().output_path,
+        legacy_plan.jobs.front().segments.front().output_path,
+        "the policy does not move outputs");
+    const RequestResolution safe_embedded =
+        resolve(from_embedded, log, ExportSettings {}, ResolveOptions {.create_only = true});
+    test_support::expect_true(
+        safe_embedded.ok() && safe_embedded.jobs.front().create_only, "embedded Jobs plan create-only too");
+
     const auto strict = ResolveOptions {.strict_local_paths = true};
     test_support::expect_true(resolve(from_file, log, ExportSettings {}, strict).ok(), "absolute paths pass");
     test_support::expect_true(resolve(from_embedded, log, ExportSettings {}, strict).ok(), "absolute paths pass");

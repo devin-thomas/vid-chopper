@@ -7,15 +7,17 @@ on:
       - main
     paths:
       - .gitattributes
-      - .agents/skills/vidchopper-cli/**
+      - .agents/skills/**
       - CMakeLists.txt
       - docs/**
       - examples/chapter-config.json
       - examples/chapter-config.yaml
       - examples/chapter-config/**
+      - packaging/agent-skills/**
       - packaging/releases/**
       - packaging/windows/README.txt
       - src/cli/cli_arguments.cpp
+      - src/mcp/**
       - src/cli/manifest_writer.cpp
       - tools/agent-skill-artifacts.ps1
       - .github/workflows/cloudflare.yml

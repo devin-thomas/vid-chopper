@@ -237,7 +237,7 @@ export function DocsPage() {
                   resources.
                 </li>
                 <li>
-                  The first-party agent skill is staged at{" "}
+                  The three first-party agent skills start at{" "}
                   <a href={agentSkillUrl}>{agentSkillUrl}</a>; VID-55 owns
                   production publication and live verification.
                 </li>
