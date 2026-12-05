@@ -283,6 +283,7 @@ auto resolve_export_request(const ExportRequest& request,
                 .uses_embedded_chapters = true,
                 .chapters = probe.metadata.embedded_chapters,
                 .settings = effective_settings,
+                .create_only = options.create_only,
             });
             resolution.identities.push_back(std::move(identity));
             continue;
@@ -314,6 +315,7 @@ auto resolve_export_request(const ExportRequest& request,
             .output_directory = job.output_directory,
             .chapters = std::move(config.config.chapters),
             .settings = apply_settings_overrides(std::move(config.config.settings), job.settings),
+            .create_only = options.create_only,
         });
         resolution.identities.push_back(std::move(identity));
     }

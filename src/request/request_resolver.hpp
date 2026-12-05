@@ -23,6 +23,10 @@ struct ResolveOptions {
     DiagnosticBounds bounds {};
     // Agent requests: every path must be absolute and name an existing regular file, and nothing may be a URL.
     bool strict_local_paths {false};
+    // Plan every Job for the create-only publication policy (see services/create_only_export.hpp): `-n`, local
+    // files only, no extra FFmpeg arguments. The safe CLI mode and the MCP server set it; the GUI and the ordinary
+    // CLI do not.
+    bool create_only {false};
 };
 
 struct ResolvedSourceIdentity {
