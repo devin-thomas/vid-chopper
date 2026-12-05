@@ -628,6 +628,29 @@ auto parse_client_kind(const std::string_view name) -> std::optional<ClientKind>
     return std::nullopt;
 }
 
+auto client_install_hint(const ClientKind kind) -> std::string {
+    return install_hint(kind);
+}
+
+auto manual_configuration(
+    const ClientKind kind, const ServerEntry& entry, const ConfigPlatform platform) -> std::string {
+    if (kind == ClientKind::ClaudeCode) {
+        auto line = std::vector<std::string> {
+            "claude", "mcp", "add", "--scope", "user", std::string {server_entry_name}, "--", entry.command};
+        line.insert(line.end(), entry.args.begin(), entry.args.end());
+        return display_command(line, platform);
+    }
+    if (kind == ClientKind::Codex) {
+        return toml_append_server("", server_entry_name, entry.command, entry.args).text;
+    }
+    auto member = OrderedJson::object();
+    member["command"] = entry.command;
+    member["args"] = OrderedJson(entry.args);
+    auto document = OrderedJson::object();
+    document["mcpServers"][std::string {server_entry_name}] = member;
+    return document.dump(2) + std::string {'\n'};
+}
+
 auto entry_relation_name(const EntryRelation relation) -> std::string_view {
     if (relation == EntryRelation::Identical) {
         return "identical";

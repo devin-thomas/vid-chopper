@@ -125,6 +125,34 @@ Whether the client then connects is the client's decision: a client may ask the 
 running session may need a restart. VidChopper reports `restart_required` and the exact sentence to tell the user;
 it does not claim a client is connected on the strength of a written entry.
 
+## The setup screen in the desktop app
+
+`Advanced > MCP Setup...` opens an optional screen for a person who would rather click than ask an agent. It calls
+the functions behind `agent status`, `agent register` and `agent unregister` (`src/acquisition/agent_setup.hpp`,
+`client_registration.hpp`), so it finds the same install, reports the same client states and writes the same
+entries. Agents and the MCP server never need it, and closing it changes nothing.
+
+It shows three things:
+
+- **The server.** Not found (with the next step), or found with its path, version and what was checked. Check
+  server starts it the way a client would and lists its tools; a server that does not answer is reported as failed.
+- **FFmpeg and ffprobe.** Found with their versions, or not found. Registering works without them; exports do not.
+- **Each client**, as one of: Not installed, Needs attention (its configuration cannot be edited safely), Not
+  registered, Registered, Registered with restart needed (changed in this session), Registered at another path,
+  Name already in use (a different server owns the name) or Server check failed (nothing was registered).
+
+The screen never says "connected". A written entry is "Registered", and whether a client has loaded the server is
+that client's own state.
+
+A change takes two steps. Preview change shows the exact command or the diff of the file and writes nothing.
+Register, or Remove entry for a VidChopper entry that is already there, is available only for the client whose
+change was just previewed, and a refresh withdraws that permission. Copy configuration puts the text for
+registering by hand on the clipboard. Cancel operation, or Escape while something runs, stops the child processes
+the operation started; a registration cancelled before the server check passed writes nothing.
+
+Every control is reachable with Tab and has an Alt mnemonic; the arrow keys choose the client; each field has an
+accessible name; every state is text, not only colour. The screen uses the app's dark theme.
+
 ## FFmpeg and Gatekeeper
 
 FFmpeg and ffprobe 6.1 through 9.x are external. `agent status` reports whether they are found, and VidChopper

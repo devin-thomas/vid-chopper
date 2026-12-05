@@ -80,6 +80,14 @@ enum class EntryRelation : u8 {
 
 [[nodiscard]] auto entry_relation_name(EntryRelation relation) -> std::string_view;
 
+// Where to get the client and what to do once it is installed.
+[[nodiscard]] auto client_install_hint(ClientKind kind) -> std::string;
+
+// What a person copies to register by hand: Claude Code's command line, Codex's config.toml table, or the
+// mcpServers member for Claude Desktop's configuration file. It is the same entry registration writes.
+[[nodiscard]] auto manual_configuration(
+    ClientKind kind, const ServerEntry& entry, ConfigPlatform platform) -> std::string;
+
 enum class ClientRoute : u8 {
     None = 0,
     // The client's own command line.

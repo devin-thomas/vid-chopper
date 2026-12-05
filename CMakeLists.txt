@@ -127,6 +127,8 @@ apply_vidchopper_warnings(vidchopper_request)
 add_library(vidchopper_acquisition
     src/acquisition/agent_command.cpp
     src/acquisition/agent_command.hpp
+    src/acquisition/agent_setup.cpp
+    src/acquisition/agent_setup.hpp
     src/acquisition/client_registration.cpp
     src/acquisition/client_registration.hpp
     src/acquisition/config_file.cpp
@@ -140,6 +142,8 @@ add_library(vidchopper_acquisition
     src/acquisition/install_manifest.hpp
     src/acquisition/mcp_handshake.cpp
     src/acquisition/mcp_handshake.hpp
+    src/acquisition/setup_view.cpp
+    src/acquisition/setup_view.hpp
     src/acquisition/sha256.cpp
     src/acquisition/sha256.hpp
 )
@@ -311,6 +315,8 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_install_discovery tests/test_install_discovery.cpp fast vidchopper_acquisition)
     add_vidchopper_test(vidchopper_test_client_registration tests/test_client_registration.cpp fast vidchopper_acquisition)
     add_vidchopper_test(vidchopper_test_agent_command tests/test_agent_command.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_agent_setup tests/test_agent_setup.cpp fast vidchopper_acquisition)
+    add_vidchopper_test(vidchopper_test_setup_view tests/test_setup_view.cpp fast vidchopper_acquisition)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)
@@ -405,6 +411,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/session_controller.hpp
         src/qt/services/gpu_detector.cpp
         src/qt/services/gpu_detector.hpp
+        src/qt/services/mcp_setup_controller.cpp
+        src/qt/services/mcp_setup_controller.hpp
         src/qt/ui/advanced_settings_dialog.cpp
         src/qt/ui/advanced_settings_dialog.hpp
         src/qt/ui/chapter_table_model.cpp
@@ -416,6 +424,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
+        src/qt/ui/mcp_setup_dialog.cpp
+        src/qt/ui/mcp_setup_dialog.hpp
         src/qt/ui/presentation_controller.cpp
         src/qt/ui/presentation_controller.hpp
         src/qt/ui/zoom_policy.cpp
@@ -424,7 +434,7 @@ if(VIDCHOPPER_BUILD_GUI)
         ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
 
-    target_link_libraries(VidChopper PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core vidchopper_services)
+    target_link_libraries(VidChopper PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core vidchopper_services vidchopper_acquisition)
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)
 
@@ -585,5 +595,53 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_warnings(vidchopper_test_gui_resources)
         add_test(NAME qt.vidchopper_test_gui_resources COMMAND vidchopper_test_gui_resources)
         set_tests_properties(qt.vidchopper_test_gui_resources PROPERTIES LABELS "qt")
+
+        add_executable(vidchopper_test_mcp_setup_controller
+            tests/test_mcp_setup_controller.cpp
+            src/qt/services/mcp_setup_controller.cpp
+            src/qt/services/mcp_setup_controller.hpp
+        )
+        target_include_directories(vidchopper_test_mcp_setup_controller PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_mcp_setup_controller PRIVATE
+            Qt6::Core
+            Qt6::Test
+            vidchopper_acquisition
+        )
+        apply_vidchopper_display_version(vidchopper_test_mcp_setup_controller)
+        apply_vidchopper_warnings(vidchopper_test_mcp_setup_controller)
+        add_test(NAME qt.vidchopper_test_mcp_setup_controller COMMAND vidchopper_test_mcp_setup_controller)
+        set_tests_properties(qt.vidchopper_test_mcp_setup_controller PROPERTIES LABELS "qt")
+
+        add_executable(vidchopper_test_mcp_setup_dialog
+            tests/test_mcp_setup_dialog.cpp
+            src/qt/dark_palette.cpp
+            src/qt/dark_palette.hpp
+            src/qt/services/mcp_setup_controller.cpp
+            src/qt/services/mcp_setup_controller.hpp
+            src/qt/ui/mcp_setup_dialog.cpp
+            src/qt/ui/mcp_setup_dialog.hpp
+        )
+        target_include_directories(vidchopper_test_mcp_setup_dialog PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_mcp_setup_dialog PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            Qt6::Widgets
+            Qt6::Test
+            vidchopper_acquisition
+        )
+        apply_vidchopper_display_version(vidchopper_test_mcp_setup_dialog)
+        apply_vidchopper_warnings(vidchopper_test_mcp_setup_dialog)
+        add_test(NAME qt.vidchopper_test_mcp_setup_dialog COMMAND vidchopper_test_mcp_setup_dialog)
+        # The screen is drawn off screen, so the test never opens a window on the machine running it.
+        set_tests_properties(qt.vidchopper_test_mcp_setup_dialog PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
     endif()
 endif()

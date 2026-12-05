@@ -1,0 +1,289 @@
+#include "mcp_setup_test_support.hpp"
+#include "qt/dark_palette.hpp"
+#include "qt/ui/mcp_setup_dialog.hpp"
+
+#include <QApplication>
+#include <QDir>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QTest>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+
+using namespace vidchopper;
+using acq_test::contains;
+using setup_test::Fixture;
+using setup_test::wait_until;
+using setup_test::wait_until_idle;
+using test_process_support::read_file;
+using test_process_support::write_file;
+
+namespace {
+
+[[nodiscard]] auto button_named(const McpSetupDialog& dialog, const QString& text) -> QPushButton* {
+    for (QPushButton* button : dialog.findChildren<QPushButton*>()) {
+        if (button->text().remove('&') == text) {
+            return button;
+        }
+    }
+    test_support::fail("no button named " + text.toStdString());
+    return nullptr;
+}
+
+[[nodiscard]] auto label_with_name(const McpSetupDialog& dialog, const QString& name) -> QLabel* {
+    for (QLabel* label : dialog.findChildren<QLabel*>()) {
+        if (label->accessibleName() == name) {
+            return label;
+        }
+    }
+    test_support::fail("no label named " + name.toStdString());
+    return nullptr;
+}
+
+[[nodiscard]] auto table_of(const McpSetupDialog& dialog) -> QTableWidget* {
+    return dialog.findChild<QTableWidget*>();
+}
+
+[[nodiscard]] auto status_of(const McpSetupDialog& dialog, const int row) -> QString {
+    return table_of(dialog)->item(row, 1)->text();
+}
+
+// Presses a button the way a keyboard user does: focus it and press Space.
+auto press(McpSetupDialog& dialog, const QString& text) -> void {
+    QPushButton* button = button_named(dialog, text);
+    test_support::expect_true(button->isEnabled(), "the button can be pressed: " + text.toStdString());
+    button->setFocus();
+    QTest::keyClick(button, Qt::Key_Space);
+}
+
+auto make_ready(Fixture& fixture) -> void {
+    static_cast<void>(fixture.world.install_bundle());
+    fixture.world.add_claude_desktop();
+    fixture.world.add_fake_client("claude");
+    write_file(fixture.world.desktop_json(), "{\n  // mine\n  \"theme\": \"dark\"\n}\n");
+}
+
+[[nodiscard]] auto open_dialog(const Fixture& fixture) -> std::unique_ptr<McpSetupDialog> {
+    auto dialog = std::make_unique<McpSetupDialog>(fixture.discovery(), fixture.clients());
+    dialog->show();
+    test_support::expect_true(wait_until_idle(dialog->controller()), "the first look ends");
+    return dialog;
+}
+
+// Opening the screen reads and shows; it never writes.
+auto opening_changes_nothing() -> void {
+    Fixture fixture;
+    make_ready(fixture);
+    const auto before = acq_test::snapshot(fixture.world.home);
+    const auto dialog = open_dialog(fixture);
+    test_support::expect_eq(table_of(*dialog)->rowCount(), 3, "a row for each client");
+    test_support::expect_eq(status_of(*dialog, 0), QString {"Not registered"}, "Claude Code is ready");
+    test_support::expect_eq(status_of(*dialog, 1), QString {"Not registered"}, "Claude Desktop is ready");
+    test_support::expect_eq(status_of(*dialog, 2), QString {"Not installed"}, "Codex is not installed");
+    test_support::expect_true(label_with_name(*dialog, "MCP server status")->text() == "Found", "the server is found");
+    test_support::expect_true(acq_test::snapshot(fixture.world.home) == before, "no file was written");
+    test_support::expect_true(fixture.world.commands().empty(), "no client command ran");
+    test_support::expect_true(!button_named(*dialog, "Register")->isEnabled(), "Register waits for a preview");
+    test_support::expect_true(button_named(*dialog, "Preview change")->isEnabled(), "Preview is available");
+    test_support::expect_true(!button_named(*dialog, "Cancel operation")->isEnabled(), "nothing to cancel");
+}
+
+// Everything can be done from the keyboard: choose a client with the arrows, preview and register with Space.
+auto keyboard_operation() -> void {
+    Fixture fixture;
+    make_ready(fixture);
+    const auto dialog = open_dialog(fixture);
+    QTableWidget* table = table_of(*dialog);
+    table->setFocus();
+    test_support::expect_true(dialog->selected_client() == ClientKind::ClaudeCode, "it starts on the first client");
+    QTest::keyClick(table, Qt::Key_Down);
+    test_support::expect_true(dialog->selected_client() == ClientKind::ClaudeDesktop, "Down moves to the next client");
+    test_support::expect_true(contains(label_with_name(*dialog, "Selected client details")->text().toStdString(),
+                                  "Registering adds one entry named vidchopper"),
+        "and the details follow");
+
+    press(*dialog, "Preview change");
+    test_support::expect_true(wait_until_idle(dialog->controller()), "the preview ends");
+    const QString preview = dialog->findChild<QPlainTextEdit*>()->toPlainText();
+    test_support::expect_true(
+        preview.contains("+++ ") && preview.contains("\"vidchopper\""), "the diff of the exact change is shown");
+    test_support::expect_true(label_with_name(*dialog, "Result")->text().contains("Nothing has been changed"),
+        "and says nothing has been changed");
+    test_support::expect_true(!read_file(fixture.world.desktop_json()).empty()
+            && !contains(read_file(fixture.world.desktop_json()), "vidchopper"),
+        "the file still has no entry");
+    test_support::expect_true(
+        button_named(*dialog, "Register")->isEnabled(), "after the preview, Register is available");
+
+    // Moving to another client takes the preview away, and with it the permission.
+    table->setFocus();
+    QTest::keyClick(table, Qt::Key_Up);
+    test_support::expect_true(!button_named(*dialog, "Register")->isEnabled(), "Claude Code was not previewed");
+    QTest::keyClick(table, Qt::Key_Down);
+    test_support::expect_true(button_named(*dialog, "Register")->isEnabled(), "back on the previewed client");
+
+    press(*dialog, "Register");
+    test_support::expect_true(wait_until_idle(dialog->controller()), "registration ends");
+    test_support::expect_true(contains(read_file(fixture.world.desktop_json()), "\"vidchopper\"")
+            && contains(read_file(fixture.world.desktop_json()), "// mine"),
+        "the entry was added and the comment kept");
+    test_support::expect_eq(status_of(*dialog, 1), QString {"Registered, restart needed"}, "the table says so");
+    test_support::expect_true(label_with_name(*dialog, "Result")->text().startsWith("Registered with Claude Desktop."),
+        "the result names what happened");
+    test_support::expect_true(
+        !button_named(*dialog, "Remove entry")->isEnabled(), "Remove entry needs its own preview");
+}
+
+// Cancel, and Escape while working, stop the operation; Escape with nothing running closes the screen.
+auto cancellation() -> void {
+    Fixture fixture;
+    make_ready(fixture);
+    const auto before = acq_test::snapshot(fixture.world.home);
+    const auto dialog = open_dialog(fixture);
+    dialog->select_client(ClientKind::ClaudeDesktop);
+
+    *fixture.hang_server = true;
+    press(*dialog, "Preview change");
+    test_support::expect_true(wait_until([&fixture]() -> bool { return *fixture.server_started; }), "the check runs");
+    test_support::expect_true(button_named(*dialog, "Cancel operation")->isEnabled(), "Cancel is available");
+    test_support::expect_true(
+        !button_named(*dialog, "Preview change")->isEnabled() && !button_named(*dialog, "Refresh")->isEnabled(),
+        "other actions wait");
+    press(*dialog, "Cancel operation");
+    test_support::expect_true(wait_until_idle(dialog->controller()), "the operation ends");
+    test_support::expect_true(label_with_name(*dialog, "Operation status")->text() == "Cancelled. Nothing was changed.",
+        "the status line says cancelled");
+    test_support::expect_true(
+        !button_named(*dialog, "Register")->isEnabled(), "a cancelled preview authorizes nothing");
+    test_support::expect_true(acq_test::snapshot(fixture.world.home) == before, "nothing changed on disk");
+
+    *fixture.server_started = false;
+    press(*dialog, "Preview change");
+    test_support::expect_true(wait_until([&fixture]() -> bool { return *fixture.server_started; }), "runs again");
+    QTest::keyClick(dialog.get(), Qt::Key_Escape);
+    test_support::expect_true(dialog->isVisible(), "Escape while working does not close the screen");
+    test_support::expect_true(wait_until_idle(dialog->controller()), "it cancels the operation");
+    test_support::expect_true(
+        label_with_name(*dialog, "Operation status")->text() == "Cancelled. Nothing was changed.", "and says so");
+
+    *fixture.hang_server = false;
+    QTest::keyClick(dialog.get(), Qt::Key_Escape);
+    test_support::expect_true(!dialog->isVisible(), "Escape with nothing running closes it");
+}
+
+// The blocked and conflicting states say what is wrong and offer only what is safe.
+auto states() -> void {
+    {
+        Fixture fixture;
+        fixture.world.add_claude_desktop();
+        write_file(fixture.world.desktop_json(), "{}\n");
+        const auto dialog = open_dialog(fixture);
+        test_support::expect_true(
+            label_with_name(*dialog, "MCP server status")->text() == "Not found", "no server is found");
+        test_support::expect_true(!button_named(*dialog, "Preview change")->isEnabled()
+                && !button_named(*dialog, "Check server")->isEnabled(),
+            "so nothing can be previewed or checked");
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        test_support::expect_true(label_with_name(*dialog, "Selected client details")->text().contains("was not found"),
+            "and the client's details say why");
+    }
+    {
+        Fixture fixture;
+        static_cast<void>(fixture.world.install_bundle());
+        fixture.world.add_claude_desktop();
+        write_file(
+            fixture.world.desktop_json(), "{\"mcpServers\": {\"vidchopper\": {\"command\": \"/usr/bin/other-tool\"}}}");
+        const auto dialog = open_dialog(fixture);
+        test_support::expect_eq(status_of(*dialog, 1), QString {"Name already in use"}, "a conflict is named");
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        test_support::expect_true(
+            !button_named(*dialog, "Preview change")->isEnabled() && !button_named(*dialog, "Register")->isEnabled(),
+            "nothing is offered for another program's entry");
+    }
+    {
+        Fixture fixture;
+        static_cast<void>(fixture.world.install_bundle());
+        fixture.world.add_claude_desktop();
+        write_file(fixture.world.desktop_json(), "{ broken");
+        const auto dialog = open_dialog(fixture);
+        test_support::expect_eq(status_of(*dialog, 1), QString {"Needs attention"}, "an unreadable file is named");
+    }
+}
+
+// Writes one picture per state when VIDCHOPPER_SETUP_SCREENSHOTS names a folder. The pictures are for reading the
+// copy; the test passes without them.
+auto save(McpSetupDialog& dialog, const QString& name) -> void {
+    const QByteArray folder = qgetenv("VIDCHOPPER_SETUP_SCREENSHOTS");
+    if (folder.isEmpty()) {
+        return;
+    }
+    QDir {}.mkpath(QString::fromUtf8(folder));
+    test_support::expect_true(
+        dialog.grab().save(QString::fromUtf8(folder) + "/" + name + ".png"), "saved " + name.toStdString());
+}
+
+auto screenshots() -> void {
+    {
+        Fixture fixture;
+        const auto dialog = open_dialog(fixture);
+        save(*dialog, "1-not-installed");
+    }
+    {
+        Fixture fixture;
+        make_ready(fixture);
+        const auto dialog = open_dialog(fixture);
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        save(*dialog, "2-ready");
+        press(*dialog, "Preview change");
+        test_support::expect_true(wait_until_idle(dialog->controller()), "preview");
+        save(*dialog, "3-ready-preview");
+        press(*dialog, "Register");
+        test_support::expect_true(wait_until_idle(dialog->controller()), "registered");
+        save(*dialog, "4-registered");
+    }
+    {
+        Fixture fixture;
+        static_cast<void>(fixture.world.install_bundle());
+        fixture.world.add_claude_desktop();
+        fixture.world.add_fake_client("claude");
+        write_file(
+            fixture.world.desktop_json(), "{\"mcpServers\": {\"vidchopper\": {\"command\": \"/usr/bin/other-tool\"}}}");
+        write_file(fixture.world.codex_toml(), "[mcp_servers.vidchopper]\ncommand = \"/old/VidChopperMCP\"\n");
+        const auto dialog = open_dialog(fixture);
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        save(*dialog, "5-conflict");
+        dialog->select_client(ClientKind::Codex);
+        save(*dialog, "6-conflict-other-install");
+    }
+    {
+        Fixture fixture;
+        make_ready(fixture);
+        const auto dialog = open_dialog(fixture);
+        dialog->select_client(ClientKind::ClaudeDesktop);
+        fixture.world.handshake_works = false;
+        press(*dialog, "Check server");
+        test_support::expect_true(wait_until_idle(dialog->controller()), "check");
+        press(*dialog, "Preview change");
+        test_support::expect_true(wait_until_idle(dialog->controller()), "preview");
+        save(*dialog, "7-server-check-failed");
+    }
+}
+
+} // namespace
+
+auto main(int argc, char* argv[]) -> int {
+    auto application = QApplication {argc, argv};
+    // The screen as the app draws it.
+    application.setStyle("Fusion");
+    apply_dark_palette(application);
+    opening_changes_nothing();
+    keyboard_operation();
+    cancellation();
+    states();
+    screenshots();
+    return 0;
+}
