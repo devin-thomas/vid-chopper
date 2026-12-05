@@ -72,6 +72,10 @@ if ((FIX == 1)) && [[ "$TIER" != "Quick" ]]; then
     exit 2
 fi
 
+# The process runner starts ffmpeg in its own process group with stdin still attached to the terminal.
+# On a tty that stops ffmpeg with SIGTTIN, so the slow tests would hang until their timeout.
+exec </dev/null
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLANG_VERSION="18.1.8"
 CORE_BUILD_DIR="build/unix-core-release"
