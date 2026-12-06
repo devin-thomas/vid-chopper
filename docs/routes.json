@@ -134,7 +134,7 @@
       "sha256": "2ba20c1a13cf96cf8e991eac00410b0dcffdc46506ffa87f4b167e40bea32f26"
     },
     {
-      "source": ".agents/skills/vidchopper/SKILL.md",
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/SKILL.md",
       "route": "/agents/vidchopper/SKILL.md",
       "contentType": "text/markdown; charset=utf-8",
       "cache": "stable"
@@ -167,7 +167,7 @@
       "sha256": "f8a5b14885fc3577af3fe1fae02f8aeb0f9ea30d98889541b2261e10eef3be10"
     },
     {
-      "source": ".agents/skills/vidchopper-cli/SKILL.md",
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/SKILL.md",
       "route": "/agents/vidchopper-cli/SKILL.md",
       "contentType": "text/markdown; charset=utf-8",
       "cache": "stable"
@@ -200,7 +200,7 @@
       "sha256": "58248bf8b9dccf26f4cd4ef89f0e9f4fa7d1f92c34022b5a9211fa32ed13ae3c"
     },
     {
-      "source": ".agents/skills/vidchopper-mcp/SKILL.md",
+      "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/SKILL.md",
       "route": "/agents/vidchopper-mcp/SKILL.md",
       "contentType": "text/markdown; charset=utf-8",
       "cache": "stable"

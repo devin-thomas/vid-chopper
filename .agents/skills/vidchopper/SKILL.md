@@ -1,6 +1,6 @@
 ---
 name: vidchopper
-description: Cut local videos into chapter clips with VidChopper, and connect an agent to the VidChopper installed on this computer. Use when the user mentions VidChopper, asks to connect or set it up, or asks to split, chop or cut a video into chapters, segments or clips. Start here: it chooses the command line or the MCP server, then continues with vidchopper-cli or vidchopper-mcp.
+description: "Cut local videos into chapter clips with VidChopper, and connect an agent to the VidChopper installed on this computer. Use when the user mentions VidChopper, asks to connect or set it up, or asks to split, chop or cut a video into chapters, segments or clips. Start here: it chooses the command line or the MCP server, then continues with vidchopper-cli or vidchopper-mcp."
 license: MIT
 metadata:
   vidchopper.skill-contract-version: "2"
