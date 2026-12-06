@@ -1,18 +1,25 @@
 param(
-    [ValidateSet("Check", "Write")][string]$Mode = "Check",
+    [ValidateSet("Check", "Write", "Declarations")][string]$Mode = "Check",
     [string]$SourceCommit = ""
 )
 
 # Validates the three first-party agent skills and builds their deterministic release artifacts.
 #
 #   Check  Validate the canonical skills against the product source, then rebuild every artifact of the current
-#          skill version in a temporary folder and require byte equality with the tracked copy. The older skill
-#          versions are immutable: they are checked against their own manifests and digests and never regenerated.
+#          skill version in a temporary folder, from the skill files at the source commit the artifacts record,
+#          and require byte equality with the tracked copy. The canonical skills may be ahead of that commit: a
+#          released version keeps its bytes while later fixes land on main. The older skill versions are
+#          immutable too: they are checked against their own manifests and digests and never regenerated.
 #   Write  Regenerate the dvn.json files and the current version's artifacts. Needs -SourceCommit, an ancestor
-#          of HEAD whose skill files equal the working tree.
+#          of HEAD whose skill files equal the working tree. Run it when a skill set is released, never for a
+#          version that has already been released.
+#   Declarations
+#          Regenerate only the dvn.json files, so that skillBlobSha and gitBlobSha follow the canonical skill
+#          files after an edit. The generated artifacts of a released version stay as they are.
 #
 # The skill version stream is independent of the application release number: the artifacts of a version are
-# written once, when that skill set is released, and then never change.
+# written once, when that skill set is released, and then never change. The stable routes under /agents/<skill>/
+# serve the latest released copy, so they stay equal to the versioned routes until the next release.
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -27,6 +34,9 @@ $packageReadmeRepoPath = "packaging/agent-skills/README.md"
 $artifactRepoRoot = "packaging/releases/agent-skills/v$skillVersion"
 $artifactRoot = Join-Path $repoRoot ($artifactRepoRoot.Replace("/", [IO.Path]::DirectorySeparatorChar))
 $utf8NoBom = [Text.UTF8Encoding]::new($false, $true)
+# Where Get-SkillPath reads skill files from. It is the working tree, except while the released artifacts are
+# rebuilt from the skill files at their recorded source commit.
+$script:skillSourceRoot = $repoRoot
 $indexSchema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json"
 
 # Agent-side flags added in 1.4.0. Skill artifacts of earlier versions must never list them.
@@ -160,7 +170,7 @@ function Get-RepoPath {
 function Get-SkillPath {
     param([Parameter(Mandatory = $true)][string]$Skill, [string]$Relative = "")
 
-    $path = Get-RepoPath "$skillsRepoRoot/$Skill"
+    $path = Join-Path $script:skillSourceRoot "$skillsRepoRoot/$Skill".Replace("/", [IO.Path]::DirectorySeparatorChar)
     if ($Relative -ne "") {
         $path = Join-Path $path $Relative.Replace("/", [IO.Path]::DirectorySeparatorChar)
     }
@@ -177,6 +187,29 @@ function Get-WorkingBlob {
     param([Parameter(Mandatory = $true)][string]$RepoPath)
 
     return (@(Invoke-Git -GitArguments @("hash-object", "--path=$RepoPath", "--", $RepoPath)))[-1].Trim()
+}
+
+function Get-GitBlobBytes {
+    # Exact bytes of a file at a commit, with no line-ending or filter conversion.
+    param([Parameter(Mandatory = $true)][string]$Spec)
+
+    $info = [Diagnostics.ProcessStartInfo]::new("git")
+    foreach ($argument in @("-C", $repoRoot, "cat-file", "blob", $Spec)) { $info.ArgumentList.Add($argument) }
+    $info.RedirectStandardOutput = $true
+    $info.UseShellExecute = $false
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $memory = [IO.MemoryStream]::new()
+        $process.StandardOutput.BaseStream.CopyTo($memory)
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            throw "git cat-file blob $Spec failed."
+        }
+        return $memory.ToArray()
+    }
+    finally {
+        $process.Dispose()
+    }
 }
 
 function Assert-StringArraysEqual {
@@ -565,7 +598,9 @@ function Assert-CanonicalSkills {
 }
 
 function Resolve-SourceCommit {
-    param([Parameter(Mandatory = $true)][string]$Commit)
+    # With -CanonicalMayBeAhead the skill files at the commit may differ from HEAD: a released skill set keeps its
+    # recorded source commit while later fixes land on main. Write mode never allows that.
+    param([Parameter(Mandatory = $true)][string]$Commit, [switch]$CanonicalMayBeAhead)
 
     if ($Commit -notmatch '^[a-f0-9]{40}$') {
         throw "SourceCommit must be a full lowercase Git commit SHA."
@@ -585,6 +620,9 @@ function Resolve-SourceCommit {
     }
     foreach ($repoPath in $paths) {
         $sourceBlob = Get-GitBlob "${Commit}:$repoPath"
+        if ($CanonicalMayBeAhead) {
+            continue
+        }
         $headBlob = Get-GitBlob "HEAD:$repoPath"
         if ($sourceBlob -ne $headBlob) {
             throw "SourceCommit does not identify the canonical $repoPath bytes."
@@ -723,7 +761,8 @@ function Write-GeneratedArtifacts {
     New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
     $packageSkills = @()
     $packageFiles = @()
-    $packageEntries = @(@{ Name = "README.md"; Path = (Get-RepoPath $packageReadmeRepoPath) })
+    $readmePath = Join-Path $script:skillSourceRoot $packageReadmeRepoPath.Replace("/", [IO.Path]::DirectorySeparatorChar)
+    $packageEntries = @(@{ Name = "README.md"; Path = $readmePath })
     $indexSkills = @()
 
     foreach ($skill in $skillNames) {
@@ -788,7 +827,7 @@ function Write-GeneratedArtifacts {
 
     $packageArchive = Join-Path $OutputRoot "$packageName.zip"
     New-DeterministicArchive -Destination $packageArchive -Entries $packageEntries
-    $packageFiles += [ordered]@{ path = "README.md"; sha256 = Get-LowerSha256 -Path (Get-RepoPath $packageReadmeRepoPath) }
+    $packageFiles += [ordered]@{ path = "README.md"; sha256 = Get-LowerSha256 -Path $readmePath }
     $packageManifest = [ordered]@{
         packageName = $packageName
         skillContractVersion = $skillContractVersion
@@ -859,6 +898,21 @@ function Read-JsonFile {
     return Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json
 }
 
+function Export-SourceSnapshot {
+    # Writes the package README and every skill file as they are at the commit, byte for byte.
+    param([Parameter(Mandatory = $true)][string]$Commit, [Parameter(Mandatory = $true)][string]$Destination)
+
+    $paths = @($packageReadmeRepoPath)
+    foreach ($skill in $skillNames) {
+        $paths += @($skills[$skill].Files | ForEach-Object { "$skillsRepoRoot/$skill/$_" })
+    }
+    foreach ($repoPath in $paths) {
+        $target = Join-Path $Destination $repoPath.Replace("/", [IO.Path]::DirectorySeparatorChar)
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        [IO.File]::WriteAllBytes($target, (Get-GitBlobBytes "${Commit}:$repoPath"))
+    }
+}
+
 function Assert-GeneratedArtifacts {
     param([Parameter(Mandatory = $true)][string]$Commit, [Parameter(Mandatory = $true)]$Contract)
 
@@ -881,10 +935,19 @@ function Assert-GeneratedArtifacts {
             [StringComparison]::OrdinalIgnoreCase)) {
         throw "Agent skill comparison directory escaped its bounded root."
     }
+    $snapshotRoot = Join-Path $temporaryRoot "source"
+    $generatedRoot = Join-Path $temporaryRoot "generated"
     try {
-        Write-GeneratedArtifacts -OutputRoot $temporaryRoot -Commit $Commit -Contract $Contract
+        Export-SourceSnapshot -Commit $Commit -Destination $snapshotRoot
+        $script:skillSourceRoot = $snapshotRoot
+        try {
+            Write-GeneratedArtifacts -OutputRoot $generatedRoot -Commit $Commit -Contract $Contract
+        }
+        finally {
+            $script:skillSourceRoot = $repoRoot
+        }
         foreach ($relative in $expectedFiles) {
-            $expected = Get-LowerSha256 -Path (Join-Path $temporaryRoot $relative)
+            $expected = Get-LowerSha256 -Path (Join-Path $generatedRoot $relative)
             $actual = Get-LowerSha256 -Path (Join-Path $artifactRoot $relative)
             if ($actual -ne $expected) {
                 throw "Generated agent skill artifact drifted: $relative"
@@ -903,7 +966,9 @@ function Assert-GeneratedArtifacts {
             $manifest.productVersion -ne $skillVersion -or $manifest.sourceCommit -ne $Commit) {
             throw "$skill manifest version tuple drifted."
         }
-        if ($manifest.skillSha256 -ne (Get-LowerSha256 -Path (Get-SkillPath $skill "SKILL.md")) -or
+        $sourceSkillBlob = Get-GitBlobBytes "${Commit}:$skillsRepoRoot/$skill/SKILL.md"
+        $sourceSkillSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceSkillBlob)).ToLowerInvariant()
+        if ($manifest.skillSha256 -ne $sourceSkillSha -or
             $manifest.skillArchiveSha256 -ne (Get-LowerSha256 -Path (Join-Path $artifactRoot "$skill/$skill.zip"))) {
             throw "$skill manifest digest drifted."
         }
@@ -953,7 +1018,7 @@ function Assert-GeneratedArtifacts {
 function Get-ExpectedRoutes {
     $routes = [ordered]@{}
     foreach ($skill in $skillNames) {
-        $routes["/agents/$skill/SKILL.md"] = @("$skillsRepoRoot/$skill/SKILL.md", "stable")
+        $routes["/agents/$skill/SKILL.md"] = @("$artifactRepoRoot/$skill/SKILL.md", "stable")
         $routes["/agents/$skill/manifest.json"] = @("$artifactRepoRoot/$skill/manifest.json", "stable")
         $routes["/agents/$skill/v$skillVersion/SKILL.md"] = @("$artifactRepoRoot/$skill/SKILL.md", "immutable")
         $routes["/agents/$skill/v$skillVersion/manifest.json"] = @("$artifactRepoRoot/$skill/manifest.json", "immutable")
@@ -1025,13 +1090,18 @@ function Assert-LegacyArtifacts {
 
 # ---------------------------------------------------------------------------------------------------------
 
-if ($Mode -eq "Write") {
+if ($Mode -eq "Write" -or $Mode -eq "Declarations") {
     # The declarations hash the working tree, so they come first; the checks below then see them.
     Assert-DvnDeclarations -Write
 }
 $contract = Assert-CanonicalSkills
 if ($Mode -eq "Check") {
     Assert-DvnDeclarations
+}
+
+if ($Mode -eq "Declarations") {
+    Write-Output "Regenerated the dvn.json declarations from the canonical skill files."
+    exit 0
 }
 
 if ($Mode -eq "Write") {
@@ -1052,7 +1122,7 @@ if (-not (Test-Path -LiteralPath $packageManifestPath -PathType Leaf)) {
     throw "Agent skill package manifest is missing; run Write mode first."
 }
 $storedPackage = Read-JsonFile -Path $packageManifestPath
-$resolvedCommit = Resolve-SourceCommit -Commit ([string]$storedPackage.sourceCommit)
+$resolvedCommit = Resolve-SourceCommit -Commit ([string]$storedPackage.sourceCommit) -CanonicalMayBeAhead
 Assert-GeneratedArtifacts -Commit $resolvedCommit -Contract $contract
 Assert-SiteRoutes
 Assert-LegacyArtifacts

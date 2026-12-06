@@ -143,6 +143,13 @@ The Docs lane runs the deterministic skill contract, `npm ci`, frontend tests, t
 build/audit including the Cloudflare Pages deployment contract. Production acceptance additionally requires the Cloudflare Pages workflow's cache-busted live validation
 described in `knowledge/operations/cloudflare-production.md`.
 
+The site tests also parse the frontmatter of every canonical skill with a strict YAML parser, so a description with
+an unquoted `: ` cannot ship. Released skill artifacts never change. When a skill file is fixed after its release,
+edit the file under `.agents/skills`, run `pwsh -NoProfile -File tools/agent-skill-artifacts.ps1 -Mode Declarations`
+to refresh the `dvn.json` blob ids, and leave `packaging/releases/agent-skills/v<version>` alone: `-Mode Check`
+rebuilds those artifacts from the source commit they record, and the stable `/agents/<skill>/SKILL.md` routes serve
+the latest released copy. The next skill release runs `-Mode Write` and ships the fixed files.
+
 ### Internal Markdown and public documentation
 
 Repository Markdown is the authoritative internal documentation source for 1.0. Keep commands, links, and
