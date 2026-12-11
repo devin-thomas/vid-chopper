@@ -936,7 +936,8 @@ try {
   // The application release version and the agent-skill version are separate
   // streams. The skill set of a version is published once and then never
   // changes; earlier versions stay on their immutable routes.
-  const skillVersion = "1.4.0";
+  const skillVersion = "1.4.1";
+  const skillProductVersion = "1.4.0";
   const skillContractVersion = 2;
   const skillNames = ["vidchopper", "vidchopper-cli", "vidchopper-mcp"];
   const packageName = "vidchopper-skills";
@@ -1007,9 +1008,16 @@ try {
     assert(
       manifest.skillName === name &&
         manifest.skillContractVersion === skillContractVersion &&
-        manifest.productVersion === skillVersion,
+        manifest.skillVersion === skillVersion &&
+        manifest.productVersion === skillProductVersion,
       `${name}: skill compatibility tuple drifted.`,
     );
+    if (name === "vidchopper-cli") {
+      assert(manifest.cliVersion === skillProductVersion, "CLI skill compatibility drifted.");
+    }
+    if (name === "vidchopper-mcp") {
+      assert(manifest.mcpVersion === skillProductVersion, "MCP skill compatibility drifted.");
+    }
     if (name !== "vidchopper") {
       assert(
         manifest.chapterFileSchemaVersion === schemaVersion &&
@@ -1098,7 +1106,8 @@ try {
   assert(
     packageManifest.packageName === packageName &&
       packageManifest.skillContractVersion === skillContractVersion &&
-      packageManifest.productVersion === skillVersion &&
+      packageManifest.skillVersion === skillVersion &&
+      packageManifest.productVersion === skillProductVersion &&
       packageManifest.packageArchiveSha256 ===
         sha256(observedAssets.get(packageArchiveRoute)) &&
       packageManifest.archiveUrl ===

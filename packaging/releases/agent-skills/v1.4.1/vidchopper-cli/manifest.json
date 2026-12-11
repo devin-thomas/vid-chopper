@@ -1,0 +1,76 @@
+{
+  "skillName": "vidchopper-cli",
+  "skillContractVersion": 2,
+  "skillVersion": "1.4.1",
+  "productVersion": "1.4.0",
+  "cliVersion": "1.4.0",
+  "chapterFileSchemaVersion": 1,
+  "exportManifestSchemaVersion": 1,
+  "skillSha256": "9fce7ee1326abc277596daeffde75333899296e78165094e8a3ffe0f3010787b",
+  "skillArchiveSha256": "58248bf8b9dccf26f4cd4ef89f0e9f4fa7d1f92c34022b5a9211fa32ed13ae3c",
+  "chapterFileSchemaSha256": "dcfd06dc667f66a41916eb83e9b6db9d7aa5225266a44e6f662d5f9fff6379f2",
+  "sourceCommit": "01f892295df49c60b83df546d1dd1b6e454c8640",
+  "repositoryPath": ".agents/skills/vidchopper-cli/SKILL.md",
+  "stableUrl": "https://vidchopper.app/agents/vidchopper-cli/SKILL.md",
+  "versionedUrl": "https://vidchopper.app/agents/vidchopper-cli/v1.4.1/SKILL.md",
+  "archiveUrl": "https://vidchopper.app/agents/vidchopper-cli/v1.4.1/vidchopper-cli.zip",
+  "cliFlags": [
+    "--aggregate-csv",
+    "--aggregate-json",
+    "--config",
+    "--config-path",
+    "--cq",
+    "--crf",
+    "--dry-run",
+    "--embedded",
+    "--execution-id",
+    "--help",
+    "--json",
+    "--non-destructive",
+    "--output-directory",
+    "--portable",
+    "--preset",
+    "--stop-on-first-error",
+    "--threads",
+    "--use-gui-config",
+    "--version"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "sha256": "9fce7ee1326abc277596daeffde75333899296e78165094e8a3ffe0f3010787b"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "sha256": "0c7d33b18845417c752c930f291159be94b8d06eef2dc4183ed179ac24a0519c"
+    },
+    {
+      "path": "assets/chapter-config.example.json",
+      "sha256": "02c6d3e58863e32ab6f6b424f28c295daa7b1e9fe707cb9c49a121a0839647c1"
+    },
+    {
+      "path": "assets/chapter-config.example.yaml",
+      "sha256": "e1bfb8e29c4288b4835cd4e7a958207eee18e0a7ddf79932cecaf8db1269fa45"
+    },
+    {
+      "path": "assets/chapter-config.schema.json",
+      "sha256": "dcfd06dc667f66a41916eb83e9b6db9d7aa5225266a44e6f662d5f9fff6379f2"
+    },
+    {
+      "path": "assets/chapterbuilder-tns-2xko-36.json",
+      "sha256": "c64f2b03f46cb5235f6c21e9a9f147af137a122ff71aa81797db705cb2c229db"
+    },
+    {
+      "path": "references/chapterfile.md",
+      "sha256": "0b50ae7195832ec01dabbbc6e735d9795dcc789289446b4352b65ad1f03a9532"
+    },
+    {
+      "path": "references/cli.md",
+      "sha256": "5f1bb6790d9f0e02bfcbeaa56110c8574b977bb5cf57c628ff20a84be7d16d43"
+    },
+    {
+      "path": "references/manifests.md",
+      "sha256": "73c18e935566fbf4ff1ead1910af9a33e0cae8ec6cb89f0b7358c88dac5f4c9a"
+    }
+  ]
+}
