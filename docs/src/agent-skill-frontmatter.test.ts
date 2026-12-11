@@ -9,14 +9,9 @@ import { parseDocument } from "yaml";
 // Tests run from docs/, so the repository root is its parent.
 const repositoryRoot = path.resolve(process.cwd(), "..");
 const skillsRoot = path.join(repositoryRoot, ".agents", "skills");
-const releasesRoot = path.join(repositoryRoot, "packaging", "releases", "agent-skills");
-
-// The v1.4.0 release shipped these two copies with an unquoted description that contains ": ". Released artifacts
-// never change, so the canonical skills carry the fix and the next skill release replaces them.
-const releasedWithUnquotedDescription = new Set([
-  "v1.4.0/vidchopper/SKILL.md",
-  "v1.4.0/vidchopper-mcp/SKILL.md",
-]);
+const siteRoutes = JSON.parse(readFileSync(path.join(repositoryRoot, "docs", "routes.json"), "utf8")) as {
+  assets: Array<{ route: string; source: string }>;
+};
 
 const maximumDescriptionLength = 1024;
 
@@ -34,19 +29,6 @@ function parseStrictly(source: string, label: string): unknown {
   const problems = [...document.errors, ...document.warnings].map((problem) => problem.message);
   expect(problems, `${label} must parse as YAML without errors or warnings`).toEqual([]);
   return document.toJS();
-}
-
-function listFiles(directory: string, fileName: string): string[] {
-  const found: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      found.push(...listFiles(entryPath, fileName));
-    } else if (entry.name === fileName) {
-      found.push(entryPath);
-    }
-  }
-  return found;
 }
 
 const skillNames = readdirSync(skillsRoot, { withFileTypes: true })
@@ -81,25 +63,18 @@ describe("agent skill frontmatter", () => {
       expect(existsSync(interfaceFile)).toBe(true);
       parseStrictly(readFileSync(interfaceFile, "utf8"), `${skill}/agents/openai.yaml`);
     });
-  });
 
-  it("parses every released skill copy, except the two v1.4.0 copies that shipped with the defect", () => {
-    const released = listFiles(releasesRoot, "SKILL.md").map((file) =>
-      path.relative(releasesRoot, file).split(path.sep).join("/"),
-    );
-    expect(released.length).toBeGreaterThan(0);
-    for (const exception of releasedWithUnquotedDescription) {
-      expect(released, `${exception} is no longer released`).toContain(exception);
-    }
-    for (const relative of released) {
-      if (releasedWithUnquotedDescription.has(relative)) {
-        continue;
+    // The route validator checks that stable and current versioned copies match.
+    it("parses the published stable skill as strict YAML", () => {
+      const route = `/agents/${skill}/SKILL.md`;
+      const asset = siteRoutes.assets.find((entry) => entry.route === route);
+      if (asset === undefined) {
+        throw new Error(`Missing published skill route: ${route}`);
       }
-      const parsed = parseStrictly(frontmatterOf(path.join(releasesRoot, relative)), relative) as Record<
-        string,
-        unknown
-      >;
-      expect(typeof parsed.description, `${relative} description`).toBe("string");
-    }
+      const source = path.join(repositoryRoot, asset.source);
+      const parsed = parseStrictly(frontmatterOf(source), route) as Record<string, unknown>;
+      expect(parsed.name).toBe(skill);
+      expect(typeof parsed.description).toBe("string");
+    });
   });
 });

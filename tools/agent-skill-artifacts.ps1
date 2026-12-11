@@ -25,7 +25,8 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$skillVersion = "1.4.0"
+$skillVersion = "1.4.1"
+$productVersion = "1.4.0"
 $skillContractVersion = 2
 $packageName = "vidchopper-skills"
 $siteOrigin = "https://vidchopper.app"
@@ -49,7 +50,7 @@ $skills = [ordered]@{
         Files = @("SKILL.md", "agents/openai.yaml", "references/connect.md")
         Metadata = [ordered]@{
             "vidchopper.skill-contract-version" = "2"
-            "vidchopper.product-version" = "1.4.0"
+            "vidchopper.product-version" = $productVersion
         }
         AssetPairs = [ordered]@{}
         RequiredText = @(
@@ -70,7 +71,7 @@ $skills = [ordered]@{
         )
         Metadata = [ordered]@{
             "vidchopper.skill-contract-version" = "2"
-            "vidchopper.cli-version" = "1.4.0"
+            "vidchopper.cli-version" = $productVersion
             "vidchopper.chapterfile-schema-version" = "1"
             "vidchopper.export-manifest-schema-version" = "1"
         }
@@ -98,7 +99,7 @@ $skills = [ordered]@{
         )
         Metadata = [ordered]@{
             "vidchopper.skill-contract-version" = "2"
-            "vidchopper.mcp-version" = "1.4.0"
+            "vidchopper.mcp-version" = $productVersion
             "vidchopper.tool-contract-version" = "1"
             "vidchopper.chapterfile-schema-version" = "1"
             "vidchopper.export-manifest-schema-version" = "1"
@@ -774,13 +775,14 @@ function Write-GeneratedArtifacts {
         $manifest = [ordered]@{
             skillName = $skill
             skillContractVersion = $skillContractVersion
-            productVersion = $skillVersion
+            skillVersion = $skillVersion
+            productVersion = $productVersion
         }
         if ($skill -eq "vidchopper-cli") {
-            $manifest["cliVersion"] = $skillVersion
+            $manifest["cliVersion"] = $productVersion
         }
         if ($skill -eq "vidchopper-mcp") {
-            $manifest["mcpVersion"] = $skillVersion
+            $manifest["mcpVersion"] = $productVersion
             $manifest["toolContractVersion"] = 1
         }
         if ($skill -ne "vidchopper") {
@@ -831,7 +833,8 @@ function Write-GeneratedArtifacts {
     $packageManifest = [ordered]@{
         packageName = $packageName
         skillContractVersion = $skillContractVersion
-        productVersion = $skillVersion
+        skillVersion = $skillVersion
+        productVersion = $productVersion
         sourceCommit = $Commit
         packageArchiveSha256 = Get-LowerSha256 -Path $packageArchive
         stableManifestUrl = "$siteOrigin/agents/$packageName/manifest.json"
@@ -963,7 +966,8 @@ function Assert-GeneratedArtifacts {
     foreach ($skill in $skillNames) {
         $manifest = Read-JsonFile -Path (Join-Path $artifactRoot "$skill/manifest.json")
         if ($manifest.skillName -ne $skill -or $manifest.skillContractVersion -ne $skillContractVersion -or
-            $manifest.productVersion -ne $skillVersion -or $manifest.sourceCommit -ne $Commit) {
+            $manifest.skillVersion -ne $skillVersion -or $manifest.productVersion -ne $productVersion -or
+            $manifest.sourceCommit -ne $Commit) {
             throw "$skill manifest version tuple drifted."
         }
         $sourceSkillBlob = Get-GitBlobBytes "${Commit}:$skillsRepoRoot/$skill/SKILL.md"
@@ -983,7 +987,8 @@ function Assert-GeneratedArtifacts {
 
     $package = Read-JsonFile -Path (Join-Path $artifactRoot "manifest.json")
     if ($package.packageName -ne $packageName -or $package.skillContractVersion -ne $skillContractVersion -or
-        $package.productVersion -ne $skillVersion -or $package.sourceCommit -ne $Commit -or
+        $package.skillVersion -ne $skillVersion -or $package.productVersion -ne $productVersion -or
+        $package.sourceCommit -ne $Commit -or
         $package.packageArchiveSha256 -ne (Get-LowerSha256 -Path (Join-Path $artifactRoot "$packageName.zip"))) {
         throw "Agent skill package manifest drifted."
     }
