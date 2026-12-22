@@ -2,7 +2,9 @@
 #include "services/probe_service.hpp"
 #include "test_support.hpp"
 
+#include <clocale>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <sstream>
 #include <stop_token>
@@ -106,6 +108,41 @@ auto main() -> int {
     test_support::expect_eq(dimensions.metadata.streams[1].width, u32 {0}, "a negative width should be ignored");
     test_support::expect_eq(dimensions.metadata.streams[1].height, u32 {0}, "a non-numeric height should be ignored");
     test_support::expect_eq(dimensions.metadata.streams[2].width, u32 {0}, "audio streams have no dimensions");
+
+    const auto with_duration = [](const std::string_view duration) -> ProcessResult {
+        return ProcessResult {
+            .state = ProcessExitState::Success,
+            .standard_output = std::format(R"({{"format":{{"duration":{}}},"streams":[]}})", duration),
+        };
+    };
+    for (const std::string_view unusable : {"1e999", "1e300", "\"1e300\"", "\"nan\"", "\"inf\"", "\"12.5x\"", "\"\""}) {
+        test_support::expect_true(!parse_probe_output(executable, source, with_duration(unusable)).ok(),
+            "a duration no file can have should be refused, not converted");
+    }
+    // Qt applies the user's locale to the whole process on Linux and macOS, and many use a decimal comma.
+    for (const char* const locale : {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8"}) {
+        if (std::setlocale(LC_ALL, locale) != nullptr) {
+            break;
+        }
+    }
+    const ProbeResult decimal_comma = parse_probe_output(executable, source, with_duration("\"12.345000\""));
+    static_cast<void>(std::setlocale(LC_ALL, "C"));
+    test_support::expect_true(decimal_comma.ok(), "ffprobe's decimal point should parse in every locale");
+    test_support::expect_eq(decimal_comma.metadata.duration_ms, u64 {12345}, "the duration keeps its milliseconds");
+
+    const auto with_markers = ProcessResult {
+        .state = ProcessExitState::Success,
+        .standard_output = R"({"format":{"duration":"9"},"streams":[],"chapters":[)"
+                           R"({"start_time":"0","end_time":"4","tags":{"title":""}},)"
+                           R"({"start_time":"4","end_time":"4","tags":{"title":"Marker"}},)"
+                           R"({"start_time":"4","end_time":"9","tags":{"title":"End"}}]})",
+    };
+    const ProbeResult markers = parse_probe_output(executable, source, with_markers);
+    test_support::expect_true(markers.ok(), "a chapter with no length should not make the video unreadable");
+    test_support::expect_eq(markers.metadata.embedded_chapters,
+        std::vector<ChapterSegment> {
+            {.name = "Chapter 1", .start_ms = 0, .end_ms = 4000}, {.name = "End", .start_ms = 4000, .end_ms = 9000}},
+        "an untitled chapter should get a name and a marker should be left out");
 
     const auto oversized =
         ProcessResult {.state = ProcessExitState::Success, .standard_output = oversized_stream_output()};
