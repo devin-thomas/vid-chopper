@@ -1,0 +1,39 @@
+{
+ "streams": [
+  {
+   "index": 0,
+   "codec_name": "h264",
+   "codec_type": "video",
+   "width": 1920,
+   "height": 1080,
+   "r_frame_rate": "30000/1001",
+   "avg_frame_rate": "0/0"
+  },
+  {
+   "index": 1,
+   "codec_name": "aac",
+   "codec_type": "audio"
+  }
+ ],
+ "chapters": [
+  {
+   "id": 0,
+   "time_base": "1/1000",
+   "start": 0,
+   "start_time": "0.000000",
+   "end": 5000,
+   "end_time": "5.000000",
+   "tags": {
+    "title": "One"
+   }
+  },
+  {
+   "start_time": 5,
+   "end_time": 9.5
+  }
+ ],
+ "format": {
+  "filename": "a",
+  "duration": "10.005000"
+ }
+}

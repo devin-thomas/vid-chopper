@@ -1,0 +1,20 @@
+# mine
+model = "x"
+notes = """
+[mcp_servers.fake]
+"""
+[mcp_servers.other]
+command = 'a'
+args = [
+  "b", # c
+]
+[mcp_servers.other.env]
+K = "v"
+[[list]]
+a = {b = 1}
+
+[mcp_servers.vidchopper]
+command = "a\u0041"
+args = ["x", 'y']
+[mcp_servers."vidchopper".env]
+A = 1

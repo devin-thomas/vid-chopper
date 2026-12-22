@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_chapter_file","arguments":{"path":"/tmp/vidchopper-fuzz/event.json","source":"/tmp/vidchopper-fuzz/event.mp4"}}}

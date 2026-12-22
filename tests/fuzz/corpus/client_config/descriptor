@@ -1,0 +1,1 @@
+{"name": "vidchopper", "version": "1.4.0", "transport": "stdio", "tool_contract_version": 1, "protocol": {"current": "2026-07-28", "handshake": ["2025-11-25"]}, "tools": [{"name": "a"}], "requires": {"ffmpeg": "6.1"}}

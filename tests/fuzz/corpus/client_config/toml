@@ -1,0 +1,14 @@
+# mine
+model = "x"
+notes = """
+[mcp_servers.fake]
+"""
+[mcp_servers.other]
+command = 'a'
+args = [
+  "b", # c
+]
+[mcp_servers.other.env]
+K = "v"
+[[list]]
+a = {b = 1}

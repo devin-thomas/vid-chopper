@@ -15,6 +15,9 @@ option(VIDCHOPPER_BUILD_MCP "Build the no-Qt stdio MCP server target" ON)
 option(VIDCHOPPER_BUILD_GUI "Build the Qt GUI target" ON)
 option(VIDCHOPPER_BUILD_TESTS "Build the test targets" ON)
 option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
+option(VIDCHOPPER_STATIC_RUNTIME "Link the C++ runtime into the executables, for the Linux package" OFF)
+option(VIDCHOPPER_BUILD_FUZZERS "Build the libFuzzer targets in tests/fuzz (Clang only)" OFF)
+set(VIDCHOPPER_SANITIZERS "" CACHE STRING "Sanitizers for every target, in the form -fsanitize takes (Clang and GCC)")
 set(VIDCHOPPER_DISPLAY_VERSION "1.4.0" CACHE STRING "User-facing version string")
 
 if(APPLE)
@@ -30,11 +33,24 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(VIDCHOPPER_STATIC_RUNTIME)
+    # Leaves glibc as the only library the package needs from the system.
+    add_link_options(-static-libstdc++ -static-libgcc)
+endif()
+
+if(VIDCHOPPER_SANITIZERS)
+    add_compile_options("-fsanitize=${VIDCHOPPER_SANITIZERS}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    add_link_options("-fsanitize=${VIDCHOPPER_SANITIZERS}")
+endif()
+
 function(apply_vidchopper_warnings target_name)
     if(MSVC)
         target_compile_options("${target_name}" PRIVATE /W4 /permissive- /EHsc /MP /utf-8 /Zc:__cplusplus)
     else()
         target_compile_options("${target_name}" PRIVATE -Wall -Wextra -Wpedantic)
+        # Leaving out members that keep their default is how designated initializers are used throughout.
+        target_compile_options("${target_name}" PRIVATE -Wno-missing-field-initializers)
     endif()
 endfunction()
 
@@ -49,8 +65,6 @@ add_library(vidchopper_core
     src/core/command_builder.hpp
     src/core/encoder_model.cpp
     src/core/encoder_model.hpp
-        # Leaving out members that keep their default is how designated initializers are used throughout.
-        target_compile_options("${target_name}" PRIVATE -Wno-missing-field-initializers)
     src/core/enum_utils.hpp
     src/core/models.hpp
     src/core/process_arguments.cpp
@@ -361,6 +375,13 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_dependencies(vidchopper_test_mcp_runs_e2e VidChopperMCP)
         target_compile_definitions(vidchopper_test_mcp_runs_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
     endif()
+    if(TARGET VidChopperCLI)
+        add_vidchopper_test(vidchopper_test_cli_e2e tests/test_cli_e2e.cpp slow vidchopper_services)
+        add_dependencies(vidchopper_test_cli_e2e VidChopperCLI)
+        target_compile_definitions(
+            vidchopper_test_cli_e2e PRIVATE VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>"
+        )
+    endif()
     if(TARGET vidchopper_mcp AND TARGET VidChopperCLI)
         add_vidchopper_test(vidchopper_test_agent_e2e tests/test_agent_e2e.cpp slow vidchopper_acquisition)
         add_dependencies(vidchopper_test_agent_e2e VidChopperMCP VidChopperCLI)
@@ -375,13 +396,23 @@ if(VIDCHOPPER_BUILD_TESTS)
             nlohmann_json::nlohmann_json
         )
     endif()
-    if(TARGET VidChopperCLI)
-        add_vidchopper_test(vidchopper_test_cli_e2e tests/test_cli_e2e.cpp slow vidchopper_services)
-        add_dependencies(vidchopper_test_cli_e2e VidChopperCLI)
-        target_compile_definitions(
-            vidchopper_test_cli_e2e PRIVATE VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>"
-        )
-    endif()
+endif()
+
+if(VIDCHOPPER_BUILD_FUZZERS)
+    # Clang's libFuzzer. The preset linux-fuzz instruments every target with fuzzer-no-link; these link its main().
+    function(add_vidchopper_fuzzer name)
+        add_executable("vidchopper_fuzz_${name}" "tests/fuzz/fuzz_${name}.cpp")
+        target_link_libraries("vidchopper_fuzz_${name}" PRIVATE ${ARGN})
+        target_link_options("vidchopper_fuzz_${name}" PRIVATE -fsanitize=fuzzer)
+        apply_vidchopper_warnings("vidchopper_fuzz_${name}")
+    endfunction()
+
+    add_vidchopper_fuzzer(timecode vidchopper_core)
+    add_vidchopper_fuzzer(chapter_file vidchopper_request nlohmann_json::nlohmann_json)
+    add_vidchopper_fuzzer(settings_file vidchopper_request)
+    add_vidchopper_fuzzer(ffprobe_output vidchopper_services nlohmann_json::nlohmann_json)
+    add_vidchopper_fuzzer(client_config vidchopper_acquisition)
+    add_vidchopper_fuzzer(mcp_request vidchopper_mcp)
 endif()
 
 if(VIDCHOPPER_BUILD_GUI)

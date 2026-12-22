@@ -1,0 +1,20 @@
+[encoding]
+x264Crf=20
+nvencCq=22
+x264Preset=slow
+preset=medium
+ffmpegThreads=4
+[tools]
+ffmpegPath=/usr/bin/ffmpeg
+ffprobePath=
+[output]
+folderPattern=%source%_clips
+namingPattern=%index% %name%
+overwriteMode=2
+copySourceMetadata=no
+[execution]
+stopOnFirstError=true
+writeJsonManifest=1
+writeCsvManifest=on
+verifyOutputDurations=off
+; note

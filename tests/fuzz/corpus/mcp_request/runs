@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_export_jobs","arguments":{}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_export_status","arguments":{"run_id":"x","wait_seconds":0}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_export_result","arguments":{"run_id":"x"}}}
+{"jsonrpc":"2.0","id":"s","method":"tools/call","params":{"name":"verify_outputs","arguments":{"run_id":"x"}}}
