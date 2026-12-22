@@ -123,6 +123,7 @@ QRadioButton::indicator { border-radius: {9}px; }
 QCheckBox::indicator:checked { background-color: @accent; border-color: @accent; image: url(:/icons/ui/check.png); }
 QRadioButton::indicator:checked { border: {5}px solid @accent; width: {8}px; height: {8}px; background-color: white; }
 QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: @accentText; }
+QSlider:horizontal { min-height: {18}px; }
 QSlider::groove:horizontal { height: {4}px; border-radius: {2}px; background: @hover; }
 QSlider::handle:horizontal { width: {16}px; height: {16}px; margin: -{6}px 0; border-radius: {8}px; background: @accentText; }
 
