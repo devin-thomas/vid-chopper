@@ -4,6 +4,8 @@
 set -euo pipefail
 
 VERSION=""
+# The product version the packaged agent skills were released with.
+SKILL_PRODUCT_VERSION="1.4.0"
 CLI_ARCHIVE_PATH=""
 EVIDENCE_PATH=""
 BARE=0
@@ -162,7 +164,7 @@ while IFS=$'\t' read -r relative expected; do
     [[ "$(sha256sum "$PACKAGE/skills/$relative" | cut -d ' ' -f 1)" == "$expected" ]] \
         || fail "skills/$relative does not match skills/manifest.json."
 done < <(jq -r '.files[] | [.path, .sha256] | @tsv' "$PACKAGE/skills/manifest.json")
-jq -e --arg version "$VERSION" '.productVersion == $version and (.skills | length == 3)' \
+jq -e --arg version "$SKILL_PRODUCT_VERSION" '.productVersion == $version and (.skills | length == 3)' \
     "$PACKAGE/skills/manifest.json" >/dev/null || fail "The skills manifest is for another version."
 jq -e --arg version "$VERSION" '
     .manifest_version == 1 and .product == "VidChopper" and .version == $version and

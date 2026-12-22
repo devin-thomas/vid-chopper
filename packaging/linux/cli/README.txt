@@ -1,4 +1,4 @@
-VidChopperCLI 1.4.0 Linux x86-64 package
+VidChopperCLI 1.5.0 Linux x86-64 package
 ========================================
 
 This archive contains the Qt-free VidChopperCLI and VidChopperMCP executables
@@ -13,8 +13,8 @@ both on PATH, or set their paths in the CLI settings. On Ubuntu:
 
 Check the download and run the programs from the extracted folder:
 
-    sha256sum -c VidChopper-1.4.0-linux-x64-cli.tar.gz.sha256
-    tar -xzf VidChopper-1.4.0-linux-x64-cli.tar.gz
+    sha256sum -c VidChopper-1.5.0-linux-x64-cli.tar.gz.sha256
+    tar -xzf VidChopper-1.5.0-linux-x64-cli.tar.gz
     ./VidChopperCLI/VidChopperCLI --version
     ./VidChopperCLI/VidChopperMCP --version
 

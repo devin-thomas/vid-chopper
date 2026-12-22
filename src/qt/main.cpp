@@ -47,6 +47,8 @@ auto main(int argc, char* argv[]) -> int {
     QApplication::setOrganizationName("Devin Thomas");
     QApplication::setOrganizationDomain("github.com/devin-thomas");
     QApplication::setApplicationVersion(QStringLiteral(VIDCHOPPER_DISPLAY_VERSION));
+    // The name of the desktop entry in the Linux packages, which is how a Wayland desktop finds the window's icon.
+    QApplication::setDesktopFileName("vidchopper");
     QApplication::setWindowIcon(QIcon(":/icons/app_icon.png"));
     app.setStyle(QStyleFactory::create("Fusion"));
 

@@ -45,6 +45,12 @@ constexpr auto manifest_size_limit = u64 {1024 * 1024};
     return error ? path : canonical;
 }
 
+[[nodiscard]] auto is_inside(const Path& path, const Path& directory) -> bool {
+    const Path inner = canonical_or(path);
+    const Path outer = canonical_or(directory);
+    return std::ranges::mismatch(outer, inner).in1 == outer.end();
+}
+
 [[nodiscard]] auto find_executable(
     const Path& directory, const std::vector<std::string>& names) -> std::optional<Path> {
     for (const std::string& name : names) {
@@ -320,9 +326,9 @@ auto search_below(const DiscoveryEnvironment& environment,
         return "Extract the VidChopper ZIP from https://github.com/devin-thomas/vid-chopper/releases to a folder, then run "
                "this again with --search <that folder> if it is not in Downloads, Desktop or Documents.";
     case ConfigPlatform::Linux:
-        return "Extract the Linux command-line archive from https://github.com/devin-thomas/vid-chopper/releases and run "
-               "its install.sh, or build from source (docs/build-from-source.md), then run this again. If it is in an "
-               "unusual folder, name that folder with --search <folder>.";
+        return "Install the VidChopper .deb package from https://github.com/devin-thomas/vid-chopper/releases, or extract "
+               "the Linux command-line archive and run its install.sh, then run this again. If it is in an unusual "
+               "folder, name that folder with --search <folder>.";
     }
     return {};
 }
@@ -351,6 +357,9 @@ auto current_discovery_environment(const Path& running_executable) -> DiscoveryE
             environment.application_directories.push_back(*config.home_directory / "Applications");
         }
     }
+    if (config.platform == ConfigPlatform::Linux && environment_path("APPIMAGE").has_value()) {
+        environment.temporary_mount = environment_path("APPDIR");
+    }
     if (const std::optional<Path> path = environment_path("PATH"); path.has_value()) {
         const std::string text = path_to_utf8(*path);
         const char separator = config.platform == ConfigPlatform::Windows ? ';' : ':';
@@ -375,7 +384,9 @@ auto discover_installation(const DiscoveryEnvironment& environment) -> Discovery
     auto roots = std::vector<RootToInspect> {};
     auto seen = std::set<std::string> {};
 
-    if (!environment.running_executable.empty() && environment.running_executable.has_parent_path()) {
+    if (!environment.running_executable.empty() && environment.running_executable.has_parent_path()
+        && !(environment.temporary_mount.has_value()
+            && is_inside(environment.running_executable, *environment.temporary_mount))) {
         add_root(roots, seen, install_root_of(canonical_or(environment.running_executable)), "running_executable");
     }
     for (const Path& root : environment.search_roots) {

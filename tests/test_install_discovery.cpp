@@ -271,6 +271,22 @@ auto reports_a_cli_only_install() -> void {
         acq_test::contains(report.next_step, "no MCP server"), "the next step says the MCP server is missing");
 }
 
+auto a_running_appimage_is_not_an_install() -> void {
+    const World world;
+    const Path mount = world.dir.path() / ".mount_VidChoAbCdEf";
+    make_package(mount, mount / path_from_utf8(install_manifest_file_name), true);
+    auto environment = world.discovery_environment();
+    environment.running_executable = mount / "VidChopper";
+    test_support::expect_true(
+        discover_installation(environment).selected.has_value(), "an ordinary folder is an install when run from");
+    environment.temporary_mount = mount;
+    test_support::expect_true(
+        discover_installation(environment).candidates.empty(), "a folder that disappears with the app is not");
+    environment.temporary_mount = world.dir.path() / ".mount_VidCho";
+    test_support::expect_true(discover_installation(environment).selected.has_value(),
+        "a folder whose name only starts the same is a different folder");
+}
+
 auto names() -> void {
     test_support::expect_eq(
         mcp_executable_names(ConfigPlatform::Windows).front(), std::string {"VidChopperMCP.exe"}, "Windows MCP name");
@@ -289,6 +305,7 @@ auto main() -> int {
     the_search_does_not_follow_links();
     searches_known_places_only_when_needed();
     reports_a_cli_only_install();
+    a_running_appimage_is_not_an_install();
     names();
     return test_links::exit_code();
 }

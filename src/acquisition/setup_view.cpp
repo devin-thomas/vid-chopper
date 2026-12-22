@@ -26,8 +26,8 @@ constexpr auto releases_url = std::string_view {"https://github.com/devin-thomas
                            "Refresh.",
             releases_url);
     case ConfigPlatform::Linux:
-        return std::format("Extract the Linux command-line archive from {} and run its "
-                           "install.sh, then choose Refresh.",
+        return std::format("Install the VidChopper .deb package from {}, or extract the Linux "
+                           "command-line archive and run its install.sh, then choose Refresh.",
             releases_url);
     }
     return {};

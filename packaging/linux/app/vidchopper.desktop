@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=VidChopper
+GenericName=Video Splitter
+Comment=Cut a video into chapters
+Exec=/opt/vidchopper/VidChopper
+Icon=vidchopper
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+Keywords=video;chapters;cut;split;ffmpeg;
+StartupNotify=true
+StartupWMClass=VidChopper

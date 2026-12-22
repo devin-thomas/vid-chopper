@@ -4,13 +4,15 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.4.0"
+VERSION="1.5.0"
+# The agent skills have their own version, and a release that does not change them keeps the latest one.
+SKILL_VERSION="1.4.1"
 BUILD_DIR="$ROOT_DIR/build/linux-package"
 CLI_BINARY="$BUILD_DIR/VidChopperCLI"
 MCP_BINARY="$BUILD_DIR/VidChopperMCP"
 PORT_LICENSES="$BUILD_DIR/vcpkg_installed/x64-linux/share"
 GCC_LICENSE="${VIDCHOPPER_GCC_LICENSE:-/usr/share/doc/gcc-13-base/copyright}"
-SKILLS_DIR="$ROOT_DIR/packaging/releases/agent-skills/v$VERSION"
+SKILLS_DIR="$ROOT_DIR/packaging/releases/agent-skills/v$SKILL_VERSION"
 OUTPUT_DIR="${VIDCHOPPER_OUTPUT_DIR:-$ROOT_DIR/dist/linux}"
 # Every file in the archive gets this time, so packaging the same programs twice gives the same bytes.
 SOURCE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$ROOT_DIR" log -1 --format=%ct)}"

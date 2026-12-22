@@ -66,6 +66,8 @@ struct DiscoveryEnvironment {
     std::vector<Path> application_directories;
     // The executable that is running discovery; its own folder is looked at first.
     Path running_executable;
+    // The folder a running AppImage is mounted on. It is gone when the app closes, so nothing in it can be registered.
+    std::optional<Path> temporary_mount;
     // Folders the user named.
     std::vector<Path> search_roots;
     // Commands that client configurations already use for a vidchopper entry.
