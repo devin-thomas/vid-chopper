@@ -1,5 +1,6 @@
 #include "mcp/json_rpc.hpp"
 
+#include <format>
 #include <string>
 #include <utility>
 
@@ -18,6 +19,35 @@ namespace {
         .error_code = code,
         .error_message = std::move(message),
     };
+}
+
+// Copying a document and checking it against a schema recurse once per level, so a message of nothing but brackets
+// would run the server out of stack. No request this server takes nests more than a few levels.
+constexpr auto maximum_nesting = size_t {128};
+
+// `text` is known to be valid JSON.
+[[nodiscard]] auto nests_too_deeply(const std::string_view text) -> bool {
+    auto depth = size_t {0};
+    auto in_string = false;
+    for (auto index = size_t {0}; index < text.size(); ++index) {
+        const char character = text[index];
+        if (in_string) {
+            if (character == '\\') {
+                ++index;
+            } else if (character == '"') {
+                in_string = false;
+            }
+        } else if (character == '"') {
+            in_string = true;
+        } else if (character == '[' || character == '{') {
+            if (++depth > maximum_nesting) {
+                return true;
+            }
+        } else if (character == ']' || character == '}') {
+            --depth;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -41,6 +71,11 @@ auto parse_message(const std::string_view line) -> IncomingMessage {
             return invalid(JsonRpcCode::InvalidRequest, "Invalid Request: id must be a string or an integer.");
         }
         id = document["id"];
+    }
+    if (nests_too_deeply(line)) {
+        return invalid(JsonRpcCode::InvalidRequest,
+            std::format("Invalid Request: the message nests deeper than {} levels.", maximum_nesting),
+            id);
     }
     if (!document.contains("jsonrpc") || document["jsonrpc"] != "2.0") {
         return invalid(JsonRpcCode::InvalidRequest, "Invalid Request: jsonrpc must be \"2.0\".", id);

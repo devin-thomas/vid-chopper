@@ -195,10 +195,28 @@ auto test_logger() -> void {
     test_support::expect_true(!parse_log_level("loud").has_value(), "an unknown level is refused");
 }
 
+auto test_nesting_bound() -> void {
+    const auto nested = [](const size_t levels) -> std::string {
+        return R"({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"[[\\\"[[","arguments":{"a":)"
+            + std::string(levels, '[') + std::string(levels, ']') + "}}}";
+    };
+    const IncomingMessage usual = parse_message(nested(20));
+    test_support::expect_true(usual.kind == MessageKind::Request, "ordinary nesting is accepted");
+    // Deep enough to overflow the stack of a parser or a copy that recurses once per level.
+    for (const size_t levels : {size_t {126}, size_t {1000000}}) {
+        const IncomingMessage deep = parse_message(nested(levels));
+        test_support::expect_true(deep.kind == MessageKind::Invalid, "a message of nothing but brackets is refused");
+        test_support::expect_eq(deep.id, Json(7), "the refusal names the request");
+        test_support::expect_true(
+            deep.error_message.find("128 levels") != std::string::npos, "the refusal says what the limit is");
+    }
+}
+
 } // namespace
 
 auto main() -> int {
     test_request_parsing();
+    test_nesting_bound();
     test_malformed_messages();
     test_serialization();
     test_line_reader();
