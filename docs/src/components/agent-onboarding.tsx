@@ -33,7 +33,7 @@ export function AgentOnboarding() {
   };
   return (
     <div className="rounded-lg border bg-panel px-5 pt-5 pb-3">
-      <ul aria-label="Agents this prompt is for" className="flex flex-wrap gap-x-5 gap-y-3">
+      <ul aria-label="Agents this prompt is for" className="grid w-fit grid-cols-2 gap-x-8 gap-y-3 lg:flex lg:gap-x-5">
         {agents.map((agent) => (
           <li key={agent.name} className="flex items-center gap-2 font-medium">
             <img src={agent.mark} alt="" width={24} height={24} className="size-6" />
