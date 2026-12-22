@@ -34,8 +34,8 @@ struct StillResult {
 [[nodiscard]] auto split_bmp_stream(const std::string& stream) -> std::vector<std::string>;
 
 // Reads still pictures out of a video with the FFmpeg the user installed. The frame at a chapter's start time is the
-// first frame of the clip that an export of that chapter writes. Several threads may read at once. FFmpeg is checked
-// before the first read only, because on some computers starting a program takes longer than reading a picture.
+// first frame of the clip that an export of that chapter writes. Several threads may read at once. Once FFmpeg
+// has been found it is not checked again, because starting a program can take longer than reading a picture.
 class StillService final {
 public:
     explicit StillService(Path configured_ffmpeg, ProcessExecutor executor = run_process);
@@ -43,9 +43,11 @@ public:
     [[nodiscard]] auto read(const StillRequest& request, std::stop_token stop_token = {}) -> StillResult;
 
 private:
+    [[nodiscard]] auto find_ffmpeg() -> ToolResolution;
+
     Path configured_ffmpeg_;
     ProcessExecutor executor_;
-    std::once_flag checked_;
+    std::mutex check_mutex_;
     ToolResolution ffmpeg_;
 };
 

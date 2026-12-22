@@ -33,6 +33,9 @@ using namespace vidchopper;
 
 namespace {
 
+// For children that must succeed. A busy computer with a virus scanner can take many seconds to start one.
+constexpr auto patient = std::chrono::seconds {60};
+
 [[nodiscard]] auto executable_path() -> Path {
 #ifdef _WIN32
     auto buffer = std::wstring(32768, L'\0');
@@ -270,8 +273,8 @@ auto main(const int argument_count, char** arguments) -> int {
 #else
     const auto spaced_argument = std::string {"path with spaces \"quotes\" \\\\ "} + "\xE6\x96\x87";
 #endif
-    const ProcessResult quoted =
-        run_process(ProcessRequest {.executable = copied_self, .arguments = {"--echo-argument", spaced_argument}});
+    const ProcessResult quoted = run_process(ProcessRequest {
+        .executable = copied_self, .arguments = {"--echo-argument", spaced_argument}, .timeout = patient});
     test_support::expect_eq(quoted.state, ProcessExitState::Success, "a spaced executable path should start");
     test_support::expect_eq(quoted.standard_output, spaced_argument, "a complex process argument should round-trip");
 
@@ -294,7 +297,7 @@ auto main(const int argument_count, char** arguments) -> int {
         const ProcessResult isolated_input = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--read-stdin"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
         });
         test_support::expect_eq(
             isolated_input.state, ProcessExitState::Success, "a child must not wait on the parent's standard input");
@@ -311,7 +314,7 @@ auto main(const int argument_count, char** arguments) -> int {
         const ProcessResult from_file = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--read-stdin"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
             .standard_input_file = input_file,
         });
         auto cleanup_error = std::error_code {};
@@ -329,11 +332,13 @@ auto main(const int argument_count, char** arguments) -> int {
             missing.state, ProcessExitState::FailedStart, "a missing input file stops the child from starting");
     }
 
-    const ProcessResult crash = run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}});
+    const ProcessResult crash =
+        run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}, .timeout = patient});
     test_support::expect_eq(crash.state, ProcessExitState::Crashed, "aborted child should be reported as a crash");
     test_support::expect_eq(crash.exit_code, i32 {0}, "a crash should not expose an ordinary process exit code");
 
-    const ProcessResult nonzero = run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}});
+    const ProcessResult nonzero =
+        run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}, .timeout = patient});
     test_support::expect_eq(nonzero.state, ProcessExitState::NonzeroExit, "ordinary failure should be nonzero exit");
     test_support::expect_eq(nonzero.exit_code, i32 {7}, "nonzero exit code should be preserved");
     test_support::expect_eq(process_failure_reason(nonzero),
@@ -410,7 +415,7 @@ auto main(const int argument_count, char** arguments) -> int {
             cancelled_descendant = run_process(ProcessRequest {
                 .executable = self,
                 .arguments = {"--spawn-descendant", cancellation_pid_file.string()},
-                .timeout = std::chrono::seconds {5},
+                .timeout = patient,
                 .stop_token = descendant_stop_source.get_token(),
             });
         }};
@@ -438,7 +443,7 @@ auto main(const int argument_count, char** arguments) -> int {
         cancelled = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--sleep"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
             .stop_token = stop_source.get_token(),
         });
     }};

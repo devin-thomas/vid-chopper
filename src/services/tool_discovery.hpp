@@ -68,7 +68,8 @@ struct ToolDiscoveryOptions {
     std::vector<Path> additional_homebrew_paths;
     std::vector<Path> additional_standard_paths;
     bool use_platform_defaults {true};
-    std::chrono::milliseconds version_timeout {5000};
+    // The first start on a busy computer, with a virus scanner looking at the program, can take many seconds.
+    std::chrono::milliseconds version_timeout {15000};
 };
 
 class MediaToolResolver final {

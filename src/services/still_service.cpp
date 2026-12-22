@@ -80,23 +80,27 @@ StillService::StillService(Path configured_ffmpeg, ProcessExecutor executor)
     , executor_ {std::move(executor)} {
 }
 
-auto StillService::read(const StillRequest& request, const std::stop_token stop_token) -> StillResult {
-    std::call_once(checked_, [this]() {
-        if (is_default_process_executor(executor_)) {
-            ffmpeg_ = MediaToolResolver {ToolDiscoveryOptions {.executor = executor_}}.resolve(
-                ToolKind::Ffmpeg, configured_ffmpeg_);
-        } else {
-            ffmpeg_ = ToolResolution {.success = true, .selected_path = configured_ffmpeg_};
-        }
-    });
-    auto result = StillResult {};
+auto StillService::find_ffmpeg() -> ToolResolution {
+    if (!is_default_process_executor(executor_)) {
+        return ToolResolution {.success = true, .selected_path = configured_ffmpeg_};
+    }
+    const auto lock = std::scoped_lock {check_mutex_};
     if (!ffmpeg_.ok()) {
-        result.error_message = ffmpeg_.failure_reason;
+        ffmpeg_ = MediaToolResolver {}.resolve(ToolKind::Ffmpeg, configured_ffmpeg_);
+    }
+    return ffmpeg_;
+}
+
+auto StillService::read(const StillRequest& request, const std::stop_token stop_token) -> StillResult {
+    auto result = StillResult {};
+    const ToolResolution ffmpeg = find_ffmpeg();
+    if (!ffmpeg.ok()) {
+        result.error_message = ffmpeg.failure_reason;
         return result;
     }
 
     result.process = executor_(ProcessRequest {
-        .executable = ffmpeg_.selected_path,
+        .executable = ffmpeg.selected_path,
         .arguments = still_arguments(request),
         .timeout = std::chrono::seconds {60},
         .stdout_limit_bytes = stream_limit_bytes_per_picture * request.count,
