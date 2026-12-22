@@ -26,7 +26,8 @@ class FrameView final : public QWidget {
 public:
     explicit FrameView(QWidget* parent);
 
-    auto show_picture(const QImage& image, double shape, const QString& message) -> void;
+    // `waiting` fades a picture that stands in for one still being read.
+    auto show_picture(const QImage& image, double shape, const QString& message, bool waiting = false) -> void;
     [[nodiscard]] auto shows_picture() const noexcept -> bool;
 
     [[nodiscard]] auto sizeHint() const -> QSize override;
@@ -41,6 +42,7 @@ private:
     QImage image_;
     QString message_;
     double shape_ {16.0 / 9.0};
+    bool waiting_ {false};
 };
 
 // The frames beside the cut. A click puts the cut in front of that frame.

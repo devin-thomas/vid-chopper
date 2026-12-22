@@ -216,6 +216,7 @@ auto StartPage::set_error(const QString& message) -> void {
 auto StartPage::show_reading(const QString& file_name) -> void {
     reading_->set_text(QStringLiteral("Reading %1…").arg(file_name));
     setCurrentIndex(1);
+    setFocus();
 }
 
 auto StartPage::show_tools_missing(const QString& detail) -> void {

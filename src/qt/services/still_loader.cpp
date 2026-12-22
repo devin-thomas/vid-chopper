@@ -19,6 +19,8 @@ namespace {
 constexpr auto picture_width = u32 {720};
 constexpr auto thumbnail_width = u32 {160};
 constexpr auto thumbnails_at_once = 2;
+// How long a run may go on after the cut has moved away from it. Most are done well before this.
+constexpr auto patience_ms = 400;
 // Four cuts' worth. At 720 pixels wide that is about 150 MB for widescreen video.
 constexpr auto pictures_kept = qsizetype {4 * 2 * StillLoader::frames_each_side};
 
@@ -41,6 +43,13 @@ StillLoader::StillLoader(QObject* parent)
 StillLoader::StillLoader(ProcessExecutor executor, QObject* parent)
     : QObject(parent)
     , executor_ {std::move(executor)} {
+    patience_.setSingleShot(true);
+    patience_.setInterval(patience_ms);
+    connect(&patience_, &QTimer::timeout, this, [this]() {
+        if (session_ != nullptr && next_center_.has_value()) {
+            session_->pictures.request_stop();
+        }
+    });
 }
 
 StillLoader::~StillLoader() {
@@ -76,6 +85,12 @@ auto StillLoader::close() -> void {
     failure_.clear();
     thumbnails_running_ = 0;
     running_center_.reset();
+    last_read_cut_.reset();
+    patience_.stop();
+}
+
+auto StillLoader::last_read_cut() const noexcept -> std::optional<u64> {
+    return last_read_cut_;
 }
 
 auto StillLoader::picture(const u64 frame) const -> QImage {
@@ -118,7 +133,9 @@ auto StillLoader::request_around(const u64 frame) -> void {
             return;
         }
         next_center_ = frame;
-        session_->pictures.request_stop();
+        if (!patience_.isActive()) {
+            session_->pictures.request_stop();
+        }
         return;
     }
     start_pictures(frame);
@@ -128,6 +145,7 @@ auto StillLoader::start_pictures(const u64 frame) -> void {
     next_center_.reset();
     running_center_ = frame;
     session_->pictures = std::stop_source {};
+    patience_.start();
     const u64 first = frame > frames_each_side ? frame - frames_each_side : 0;
     run(first, static_cast<u32>(frame + frames_each_side - first), picture_width, true);
 }
@@ -191,7 +209,8 @@ auto StillLoader::run(const u64 first_frame, const u32 count, const u32 maximum_
 }
 
 auto StillLoader::finish_pictures(const u64 first_frame, const StillResult& result) -> void {
-    running_center_.reset();
+    const std::optional<u64> cut = std::exchange(running_center_, std::nullopt);
+    patience_.stop();
     const bool stopped = result.process.state == ProcessExitState::Cancelled;
     // A stopped run still delivers the frames it had finished.
     for (auto index = size_t {0}; index < result.pictures.size(); ++index) {
@@ -207,6 +226,9 @@ auto StillLoader::finish_pictures(const u64 first_frame, const StillResult& resu
     }
     while (picture_order_.size() > pictures_kept) {
         pictures_.remove(picture_order_.takeFirst());
+    }
+    if (cut.has_value() && (pictures_.contains(*cut) || (*cut > 0 && pictures_.contains(*cut - 1)))) {
+        last_read_cut_ = cut;
     }
     if (!stopped) {
         failure_ = result.ok() ? QString {} : utf8_to_qstring(result.error_message);

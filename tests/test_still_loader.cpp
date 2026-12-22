@@ -125,16 +125,31 @@ auto main(int argc, char* argv[]) -> int {
         wait_until([&]() { return !loader.picture(3001).isNull(); }), "the run is left to finish");
     test_support::expect_eq(ffmpeg.large_run_count(), size_t {2}, "and one run was enough");
 
-    // Dragging across the video reads only the place where it stops.
+    // Dragging across the video reads where it began, then only the place where it stops.
     ffmpeg.hold = true;
     for (auto frame = u64 {5000}; frame <= 9000; frame += 500) {
         loader.request_around(frame);
         QCoreApplication::processEvents();
     }
+    test_support::expect_eq(loader.last_read_cut().value(), u64 {3000}, "the pictures from before stand in meanwhile");
     ffmpeg.hold = false;
     test_support::expect_true(wait_until([&]() { return !loader.picture(9000).isNull(); }), "the last place arrives");
     test_support::expect_true(loader.picture(7000).isNull(), "places passed on the way are not read");
     test_support::expect_eq(ffmpeg.most_at_once.load(), 1, "and only one large run is ever going");
+
+    test_support::expect_eq(loader.last_read_cut().value(), u64 {9000}, "and its pictures are the newest");
+    test_support::expect_true(!loader.picture(5000).isNull(), "a short run may finish after the cut has moved on");
+
+    // A run that takes too long gives way.
+    ffmpeg.hold = true;
+    const size_t runs_before = ffmpeg.large_run_count();
+    loader.request_around(14000);
+    loader.request_around(16000);
+    test_support::expect_true(wait_until([&]() { return ffmpeg.large_run_count() == runs_before + 2; }),
+        "a slow run is stopped for the newest place");
+    ffmpeg.hold = false;
+    test_support::expect_true(wait_until([&]() { return !loader.picture(16000).isNull(); }), "which then arrives");
+    test_support::expect_true(loader.picture(14000).isNull(), "without the place that was given up");
 
     loader.request_thumbnails({10, 20, 10, 30});
     test_support::expect_true(wait_until([&]() {

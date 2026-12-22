@@ -177,10 +177,15 @@ void InlineEdit::keyPressEvent(QKeyEvent* event) {
         return;
     }
     QLineEdit::keyPressEvent(event);
+    // Done after a click. Someone who came with Tab stays, to go on from here.
+    if (clicked_ && (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)) {
+        clearFocus();
+    }
 }
 
 void InlineEdit::focusInEvent(QFocusEvent* event) {
     QLineEdit::focusInEvent(event);
+    clicked_ = event->reason() == Qt::MouseFocusReason;
     emit focused();
 }
 

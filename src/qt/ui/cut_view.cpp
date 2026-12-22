@@ -26,6 +26,8 @@ namespace {
 
 // Steps that follow each other this closely are one undo step.
 constexpr auto step_run_ms = 800;
+// How strongly a picture shows while it stands in for the right one.
+constexpr auto waiting_opacity = 0.45;
 
 [[nodiscard]] auto fitted(const QRectF& space, const double shape) -> QRectF {
     auto size = QSizeF {space.width(), space.width() / shape};
@@ -44,8 +46,10 @@ FrameView::FrameView(QWidget* parent)
     setSizePolicy(policy);
 }
 
-auto FrameView::show_picture(const QImage& image, const double shape, const QString& message) -> void {
+auto FrameView::show_picture(
+    const QImage& image, const double shape, const QString& message, const bool waiting) -> void {
     image_ = image;
+    waiting_ = waiting;
     message_ = message;
     if (shape != shape_) {
         shape_ = shape;
@@ -82,6 +86,7 @@ void FrameView::paintEvent(QPaintEvent* event) {
     const QRectF space = fitted(rect(), shape_);
     if (!image_.isNull()) {
         // Halving steps would be sharper still, but these pictures are at most about twice the space.
+        painter.setOpacity(waiting_ ? waiting_opacity : 1.0);
         painter.drawImage(space, image_);
         return;
     }
@@ -179,13 +184,20 @@ void FrameRow::paintEvent(QPaintEvent* event) {
         const QRectF space = tile_rect(tile);
         const bool before = tile < frames_each_side;
         const bool dimmed = before == dim_before_;
-        painter.setOpacity(locked_ ? 0.4 : (dimmed && tile != hovered_ ? 0.55 : 1.0));
+        const double opacity = locked_ ? 0.4 : (dimmed && tile != hovered_ ? 0.55 : 1.0);
+        painter.setOpacity(opacity);
         auto outline = QPainterPath {};
         outline.addRoundedRect(space, radius, radius);
         painter.save();
         painter.setClipPath(outline);
         painter.fillRect(space, theme::raised);
-        if (const QPixmap picture = small_picture(*frame, space.size().toSize()); !picture.isNull()) {
+        QPixmap picture = small_picture(*frame, space.size().toSize());
+        if (const std::optional<u64> cut = loader_.last_read_cut(); picture.isNull() && cut.has_value()) {
+            const i64 stand_in = static_cast<i64>(*cut) + tile - frames_each_side;
+            picture = stand_in < 0 ? QPixmap {} : small_picture(static_cast<u64>(stand_in), space.size().toSize());
+            painter.setOpacity(opacity * waiting_opacity);
+        }
+        if (!picture.isNull()) {
             const auto shown = QSizeF {picture.size()}.scaled(space.size(), Qt::KeepAspectRatioByExpanding);
             painter.drawPixmap(
                 QRectF {
@@ -422,13 +434,26 @@ auto CutView::refresh() -> void {
     const double shape = loader_.picture_shape();
 
     const bool has_before = frame > 0;
-    before_->show_picture(has_before ? loader_.picture(frame - 1) : QImage {},
-        shape,
-        has_before ? waiting : QStringLiteral("The video starts here"));
+    const auto show_frame = [this, shape, &waiting](FrameView& view, const u64 wanted, const bool before_cut) -> void {
+        const QImage picture = loader_.picture(wanted);
+        const std::optional<u64> cut = loader_.last_read_cut();
+        if (!picture.isNull() || !loader_.failure().isEmpty() || !cut.has_value() || (before_cut && *cut == 0)) {
+            view.show_picture(picture, shape, waiting);
+            return;
+        }
+        view.show_picture(loader_.picture(before_cut ? *cut - 1 : *cut), shape, waiting, true);
+    };
+    if (has_before) {
+        show_frame(*before_, frame - 1, true);
+    } else {
+        before_->show_picture({}, shape, QStringLiteral("The video starts here"));
+    }
     const bool has_after = frame < count;
-    after_->show_picture(has_after ? loader_.picture(frame) : QImage {},
-        shape,
-        has_after ? waiting : QStringLiteral("The video ends here"));
+    if (has_after) {
+        show_frame(*after_, frame, false);
+    } else {
+        after_->show_picture({}, shape, QStringLiteral("The video ends here"));
+    }
 
     const auto neighbour_name = [&chapters, index](const int offset) -> QString {
         return utf8_to_qstring(chapters[static_cast<size_t>(static_cast<i64>(index) + offset)].name);

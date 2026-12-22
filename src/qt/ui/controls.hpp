@@ -89,6 +89,7 @@ private:
     auto commit() -> void;
 
     QString value_;
+    bool clicked_ {false};
 };
 
 } // namespace vidchopper

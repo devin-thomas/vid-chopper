@@ -8,6 +8,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 
 #include <memory>
 #include <optional>
@@ -19,7 +20,8 @@ struct StillResult;
 // Reads the pictures the cut view and the filmstrip show, off the UI thread, and keeps the recent ones.
 //
 // Large pictures are read in one run around a cut, so stepping frame by frame does not wait. When the cut moves away
-// before a run is done, that run is stopped and only the newest place is read. Small pictures for the filmstrip are
+// before a run is done, only the newest place is read next. The run gets a moment to finish first, so a cut that is
+// being dragged has pictures following it. Small pictures for the filmstrip are
 // read one by one, a few at a time, and wait while a large one is being read.
 class StillLoader final : public QObject {
     Q_OBJECT
@@ -39,6 +41,8 @@ public:
     // The picture of a frame, or a null image that arrives later with pictures_changed().
     [[nodiscard]] auto picture(u64 frame) const -> QImage;
     auto request_around(u64 frame) -> void;
+    // The cut whose pictures arrived last. They can stand in while the ones for a new place are read.
+    [[nodiscard]] auto last_read_cut() const noexcept -> std::optional<u64>;
 
     [[nodiscard]] auto thumbnail(u64 frame) const -> QImage;
     // Replaces the thumbnails still waiting to be read. Ones that are already here are kept.
@@ -71,6 +75,8 @@ private:
     // The cut the running read is for, and the one to read next.
     std::optional<u64> running_center_;
     std::optional<u64> next_center_;
+    std::optional<u64> last_read_cut_;
+    QTimer patience_;
     QString failure_;
     double shape_ {16.0 / 9.0};
     int thumbnails_running_ {0};
