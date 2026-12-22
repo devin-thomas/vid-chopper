@@ -20,7 +20,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 // Releases that publish the macOS DMG and standalone CLI archive beside the Windows ZIP.
-const macReleaseVersions = ["1.2.0", "1.4.0"];
+const macReleaseVersions = ["1.2.0", "1.4.0", "1.5.0"];
 
 const argumentsList = process.argv.slice(2);
 let remoteOrigin = null;

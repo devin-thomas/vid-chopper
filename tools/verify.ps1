@@ -170,7 +170,7 @@ function Invoke-VersionChecks {
     $windowsAsset = "VidChopper-$displayVersion-windows-x64.zip"
     $expectedAssets = @($windowsAsset, "${windowsAsset}.sha256")
     # The macOS DMG and standalone CLI archive joined the release set in 1.2.0.
-    if ($displayVersion -in @("1.2.0", "1.4.0")) {
+    if ($displayVersion -in @("1.2.0", "1.4.0", "1.5.0")) {
         $macDmg = "VidChopper-$displayVersion-macos-arm64.dmg"
         $macCli = "VidChopper-$displayVersion-macos-arm64-cli.tar.gz"
         $expectedAssets += @($macDmg, "${macDmg}.sha256", $macCli, "${macCli}.sha256")

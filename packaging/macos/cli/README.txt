@@ -1,4 +1,4 @@
-VidChopperCLI 1.4.0 macOS arm64 package
+VidChopperCLI 1.5.0 macOS arm64 package
 =======================================
 
 This archive contains the Qt-free VidChopperCLI and VidChopperMCP executables

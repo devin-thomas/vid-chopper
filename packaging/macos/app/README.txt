@@ -1,8 +1,8 @@
-VidChopper 1.4.0 for macOS
+VidChopper 1.5.0 for macOS
 ==========================
 
 This disk image contains the Apple Silicon VidChopper application and the
-standalone command-line package for the 1.4.0 release.
+standalone command-line package for the 1.5.0 release.
 
 Install
 -------

@@ -7,10 +7,9 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "verification-common.ps1")
 
 $repoRoot = Get-RepoRoot
-# The three agent skills have their own immutable artifact version. The package carries the artifacts that
-# match this release (v1.4.0 for VidChopper 1.4.0); a later application release that does not change the skills
-# keeps bundling the same artifacts.
-$skillVersion = "1.4.0"
+# The three agent skills have their own immutable artifact version. The package carries the latest artifacts, and
+# an application release that does not change the skills keeps bundling the same ones.
+$skillVersion = "1.4.1"
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot "artifacts\release"
 }

@@ -3,11 +3,13 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_HOME="${HOME:?HOME must be set}"
-VERSION="1.4.0"
+VERSION="1.5.0"
+# The agent skills have their own version, and a release that does not change them keeps the latest one.
+SKILL_VERSION="1.4.1"
 ARCHITECTURE="arm64"
 CLI_BINARY="${VIDCHOPPER_CLI:-$ROOT_DIR/build/macos-gui-release/VidChopperCLI}"
 MCP_BINARY="${VIDCHOPPER_MCP:-$ROOT_DIR/build/macos-gui-release/VidChopperMCP}"
-SKILLS_DIR="$ROOT_DIR/packaging/releases/agent-skills/v$VERSION"
+SKILLS_DIR="$ROOT_DIR/packaging/releases/agent-skills/v$SKILL_VERSION"
 OUTPUT_DIR="${VIDCHOPPER_OUTPUT_DIR:-$ROOT_DIR/dist/macos}"
 INSTALL_DIR="${VIDCHOPPER_CLI_INSTALL_DIR:-$USER_HOME/.local/bin}"
 DO_BUILD=0
