@@ -137,6 +137,25 @@ auto main() -> int {
     const bool drops_head = failed_text.find("HEADMARKER") == std::string::npos;
     test_support::expect_true(drops_head, "stderrTail should stay short");
 
+    // Bytes that are not UTF-8: a file name from an old Linux disk, and FFmpeg output whose tail starts inside a
+    // character.
+    ResolvedExportJob byte_job = make_job(root / "bytes");
+    byte_job.metadata.source_path = path_from_utf8("/videos/caf\xE9.mp4");
+    ExportRunResult byte_run = successful_run(byte_job);
+    RenderedSegment& byte_segment = byte_run.jobs.front().segments.front();
+    byte_segment.process.state = ProcessExitState::NonzeroExit;
+    byte_segment.process.exit_code = 1;
+    byte_segment.process.standard_error = "\xC3\xA9" + std::string(511, 'z');
+    const ManifestWriteResult bytes = write_manifests({byte_job}, byte_run);
+    test_support::expect_true(bytes.ok(), "a manifest is written whatever bytes a name or a message holds");
+    auto byte_stream = std::ifstream {byte_job.output_directory / "vidchopper-manifest.json", std::ios::binary};
+    const std::string byte_text {std::istreambuf_iterator<char> {byte_stream}, std::istreambuf_iterator<char> {}};
+    byte_stream.close();
+    test_support::expect_true(
+        byte_text.find("/videos/caf\xEF\xBF\xBD.mp4") != std::string::npos, "an unreadable byte is replaced");
+    test_support::expect_true(
+        byte_text.find("\"stderrTail\": \"zzz") != std::string::npos, "a stderr tail starts at a whole character");
+
     ResolvedExportJob blocked_job = make_job(root / "blocked");
     std::filesystem::create_directories(blocked_job.output_directory / "vidchopper-manifest.json.tmp");
     const ManifestWriteResult blocked = write_manifests({blocked_job}, successful_run(blocked_job));
