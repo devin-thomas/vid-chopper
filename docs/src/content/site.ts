@@ -88,8 +88,8 @@ export const linuxCommandLinePackage: Package = {
   size: sizeOf(releaseLinuxCliUrl),
 };
 
-/** A step with `ffmpeg` also says where else FFmpeg can come from. */
-export type Step = { title: string; text: string; code?: string; ffmpeg?: true };
+/** A step with `ffmpeg` also says where else FFmpeg can come from. An `otherwise` step replaces the numbered ones. */
+export type Step = { title: string; text: string; code?: string; ffmpeg?: true; otherwise?: true };
 
 export const installSteps: Record<SystemId, readonly Step[]> = {
   windows: [
@@ -129,6 +129,7 @@ export const installSteps: Record<SystemId, readonly Step[]> = {
       title: "On other Linux systems, use the AppImage",
       text: "Install FFmpeg 6.1 or newer from your system’s packages. Then allow the AppImage to run, and open it.",
       code: `chmod +x ${releaseLinuxAppImageUrl.split("/").at(-1)}`,
+      otherwise: true,
     },
   ],
 };

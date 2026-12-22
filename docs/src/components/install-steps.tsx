@@ -49,13 +49,15 @@ export function InstallSteps({ system, onSystem }: { system: SystemId; onSystem:
         <ol className="grid gap-7">
           {installSteps[shown].map((step, index) => (
             <li key={step.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
-              <span
-                aria-hidden
-                className="grid size-8 place-items-center rounded-full bg-raised text-sm tabular-nums"
-              >
-                {index + 1}
-              </span>
-              <div className="pt-1">
+              {!step.otherwise && (
+                <span
+                  aria-hidden
+                  className="grid size-8 place-items-center rounded-full bg-raised text-sm tabular-nums"
+                >
+                  {index + 1}
+                </span>
+              )}
+              <div className="col-start-2 pt-1">
                 <h3 className="font-semibold">{step.title}</h3>
                 <p className="mt-1 max-w-prose text-dim">{step.text}</p>
                 {step.code !== undefined && (
