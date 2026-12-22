@@ -95,7 +95,7 @@ auto move_edge(
         (side == ChapterEdge::Start ? chapter.start_ms : chapter.end_ms) = milliseconds;
     };
     assign(chapters[index], edge);
-    if (shared) {
+    if (neighbour.has_value() && shared) {
         assign(chapters[*neighbour], opposite(edge));
     }
 }

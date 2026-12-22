@@ -53,6 +53,48 @@
       "sha256": null,
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz.sha256",
       "status": "pending-macos-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64.deb",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb",
+      "status": "pending-linux-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64.deb.sha256",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb.sha256",
+      "status": "pending-linux-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64.AppImage",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage",
+      "status": "pending-linux-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64.AppImage.sha256",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage.sha256",
+      "status": "pending-linux-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64-cli.tar.gz",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz",
+      "status": "pending-linux-qualification"
+    },
+    {
+      "name": "VidChopper-1.5.0-linux-x64-cli.tar.gz.sha256",
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz.sha256",
+      "status": "pending-linux-qualification"
     }
   ]
 }
