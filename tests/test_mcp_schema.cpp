@@ -1,6 +1,8 @@
 #include "mcp/json_schema.hpp"
 #include "mcp_test_support.hpp"
 
+#include <chrono>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -227,9 +229,27 @@ auto test_tool_schemas() -> void {
     }
 }
 
+// A request may hold as many unknown properties as fit in one message. Checking them must not take time that grows with
+// the square of their number: the call runs on a worker and cannot be cancelled while it is being checked.
+auto test_many_unknown_properties() -> void {
+    const Json closed = schema::object_type({{"source", schema::string_type("s"), true}});
+    auto instance = Json::object();
+    constexpr auto count = size_t {200000};
+    for (auto index = size_t {0}; index < count; ++index) {
+        instance[std::format("s{}", index)] = 1;
+    }
+    const auto started = std::chrono::steady_clock::now();
+    const SchemaValidation result = validate_against_schema(closed, instance);
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    test_support::expect_eq(result.violations.size() + result.omitted_count, count + 1, "every violation is counted");
+    test_support::expect_true(
+        elapsed < std::chrono::seconds {20}, "many unknown properties are checked in linear time");
+}
+
 } // namespace
 
 auto main() -> int {
+    test_many_unknown_properties();
     test_scalar_keywords();
     test_objects_and_arrays();
     test_unknown_property_suggestions();
