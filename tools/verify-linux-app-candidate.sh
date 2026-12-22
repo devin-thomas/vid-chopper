@@ -148,7 +148,7 @@ pass "libraries, and the app opens without FFmpeg"
 
 # ---- The app on X11 and Wayland --------------------------------------------------------------------------------------
 
-apt-get install -y -qq --no-install-recommends ffmpeg jq xvfb weston grim openbox x11-apps x11-utils imagemagick \
+apt-get install -y -qq --no-install-recommends ffmpeg jq xvfb weston openbox fuse3 x11-utils imagemagick \
     desktop-file-utils libglib2.0-bin file > "$WORK_DIR/tools.txt" 2>&1 \
     || fail "apt could not install the test tools." "$(tail -n 20 "$WORK_DIR/tools.txt")"
 SOURCE_VIDEO="$MEDIA_DIR/Übung 01 🎬.mp4"
@@ -221,10 +221,11 @@ mkdir -p "$APPIMAGE_DIR"
 APPIMAGE="$APPIMAGE_DIR/$(basename "$APPIMAGE_PATH")"
 install -m 755 "$APPIMAGE_PATH" "$APPIMAGE"
 chown -R "$TEST_USER" "$APPIMAGE_DIR"
-# A container has no FUSE. The runtime then unpacks itself to a temporary folder instead of mounting.
+# Ubuntu desktops can mount an AppImage. Many containers cannot, and the runtime then unpacks itself to a temporary folder.
 appimage_mode="mounted"
 appimage_environment=()
-if [[ ! -c /dev/fuse ]]; then
+mounted_at="$(as_user timeout 3 "$APPIMAGE" --appimage-mount 2>/dev/null || true)"
+if [[ "$mounted_at" != */.mount_* ]]; then
     appimage_mode="unpacked"
     appimage_environment=(APPIMAGE_EXTRACT_AND_RUN=1)
 fi
