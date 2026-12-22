@@ -288,6 +288,8 @@ auto AgentDialog::add_card(const ClientKind client) -> AgentCard* {
         refresh_view();
     });
     cards_layout_->insertWidget(cards_layout_->count() - 1, card);
+    // The layout of an open window would show it only on a later pass.
+    card->show();
     cards_.push_back(card);
     return card;
 }

@@ -64,7 +64,17 @@ namespace {
 
 // Presses a button the way a keyboard user does: focus it and press Space.
 auto press(const QWidget& parent, const QString& text) -> void {
-    test_support::expect_true(offered(parent, text), "the button can be pressed: " + text.toStdString());
+    if (!offered(parent, text)) {
+        auto shown = QStringList {};
+        for (const QLabel* label : parent.window()->findChildren<QLabel*>()) {
+            if (label->isVisible()) {
+                shown.push_back(label->text());
+            }
+        }
+        test_support::expect_true(false,
+            "the button can be pressed: " + text.toStdString()
+                + ". The window says: " + shown.join(" | ").toStdString());
+    }
     QPushButton* button = button_in(parent, text);
     button->setFocus();
     QTest::keyClick(button, Qt::Key_Space);
