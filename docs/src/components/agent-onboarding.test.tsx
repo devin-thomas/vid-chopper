@@ -10,7 +10,6 @@ import {
   docsUrl,
   releasePageUrl,
 } from "../content/site";
-import { HomePage } from "../pages/home-page";
 
 afterEach(() => {
   cleanup();
@@ -30,55 +29,35 @@ describe("AgentOnboarding", () => {
     expect(agentOnboardingPrompt).toContain(agentSkillUrl);
     expect(agentOnboardingPrompt).toContain("discover my local VidChopper installation");
     expect(agentOnboardingPrompt).toContain("connect the appropriate interface");
+    expect(agentOnboardingPrompt.length).toBeLessThanOrEqual(300);
     for (const upload of ["upload", "send", "share"]) {
       expect(agentOnboardingPrompt).not.toContain(upload);
     }
   });
 
-  it("keeps download, human docs, and agent onboarding at equal hierarchy", () => {
-    render(<HomePage />);
+  it("names each agent beside its mark", () => {
+    render(<AgentOnboarding />);
 
-    const region = screen.getByRole("region", { name: "Choose how to start" });
-    expect(region.closest(".hero-panel")).not.toBeNull();
-    const cards = within(region).getAllByRole("article");
-    expect(cards).toHaveLength(3);
-    expect(within(cards[0]!).getByRole("link", { name: /download/i })).toHaveAttribute(
-      "href",
-      releasePageUrl,
-    );
-    expect(within(cards[1]!).getByRole("link", { name: /read the docs/i })).toHaveAttribute(
-      "href",
-      docsUrl,
-    );
-    expect(within(cards[2]!).getByRole("button", { name: /copy agent prompt/i })).toBeVisible();
+    const agents = within(screen.getByRole("list", { name: "Agents this prompt is for" })).getAllByRole("listitem");
+    expect(agents.map((agent) => agent.textContent)).toEqual(["ChatGPT", "Claude", "Grok Bot", "Muse"]);
+    for (const agent of agents) {
+      expect(agent.querySelector("img")?.getAttribute("src")).toMatch(/svg/);
+    }
   });
 
-  it("tabs through the three equal actions and activates copy from the keyboard", async () => {
+  it("copies the exact prompt from the keyboard and says so", async () => {
     const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
+    const storageWrite = vi.spyOn(Storage.prototype, "setItem");
+    const initialUrl = window.location.href;
     const user = userEvent.setup();
     setClipboard(writeText);
     render(<AgentOnboarding />);
 
     await user.tab();
-    expect(screen.getByRole("link", { name: /download/i })).toHaveFocus();
+    expect(screen.getByLabelText("Agent starter prompt")).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("link", { name: /read the docs/i })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("button", { name: /copy agent prompt/i })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Copy agent prompt" })).toHaveFocus();
     await user.keyboard("{Enter}");
-
-    expect(writeText).toHaveBeenCalledWith(agentOnboardingPrompt);
-    expect(screen.getByRole("status")).toHaveTextContent("Prompt copied");
-  });
-
-  it("copies the exact safe prompt and announces success", async () => {
-    const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
-    const storageWrite = vi.spyOn(Storage.prototype, "setItem");
-    const initialUrl = window.location.href;
-    setClipboard(writeText);
-    render(<AgentOnboarding />);
-
-    await userEvent.click(screen.getByRole("button", { name: /copy agent prompt/i }));
 
     expect(writeText).toHaveBeenCalledWith(agentOnboardingPrompt);
     expect(screen.getByRole("status")).toHaveTextContent("Prompt copied");
@@ -87,41 +66,27 @@ describe("AgentOnboarding", () => {
     expect(window.location.href).toBe(initialUrl);
   });
 
-  it("shows a manual fallback and focuses the prompt when copying fails", async () => {
-    setClipboard(vi.fn().mockRejectedValue(new Error("permission denied")));
+  it.each([
+    ["is refused", vi.fn().mockRejectedValue(new Error("permission denied"))],
+    ["is unavailable", undefined],
+  ])("selects the prompt when copying %s", async (_reason, writeText) => {
+    const user = userEvent.setup();
+    setClipboard(writeText);
     render(<AgentOnboarding />);
 
-    await userEvent.click(screen.getByRole("button", { name: /copy agent prompt/i }));
+    await user.click(screen.getByRole("button", { name: "Copy agent prompt" }));
 
-    const prompt = screen.getByLabelText("Agent starter prompt");
-    expect(screen.getByRole("status")).toHaveTextContent("Copy failed");
+    const prompt = screen.getByLabelText<HTMLTextAreaElement>("Agent starter prompt");
+    expect(screen.getByRole("status")).toHaveTextContent("copy it yourself");
     expect(prompt).toHaveFocus();
-    expect(prompt).toHaveValue(agentOnboardingPrompt);
-    expect(screen.getByRole("link", { name: /inspect the full skill/i })).toHaveAttribute(
-      "href",
-      agentSkillUrl,
-    );
-  });
-
-  it("uses the same manual fallback when the Clipboard API is unavailable", async () => {
-    setClipboard();
-    render(<AgentOnboarding />);
-
-    await userEvent.click(screen.getByRole("button", { name: /copy agent prompt/i }));
-
-    const prompt = screen.getByLabelText("Agent starter prompt");
-    expect(screen.getByRole("status")).toHaveTextContent("Copy failed");
-    expect(prompt).toHaveFocus();
-    expect(prompt).toHaveValue(agentOnboardingPrompt);
+    expect(prompt.value.slice(prompt.selectionStart, prompt.selectionEnd)).toBe(agentOnboardingPrompt);
   });
 
   it("uses the same prompt and direct navigation in the no-JavaScript fallback", () => {
     const html = readFileSync(path.join(process.cwd(), "index.html"), "utf8");
 
     expect(html).toContain("<noscript>");
-    expect(html.indexOf("<noscript>")).toBeLessThan(
-      html.indexOf('<div id="root"></div>'),
-    );
+    expect(html.indexOf("<noscript>")).toBeLessThan(html.indexOf('<div id="root"></div>'));
     expect(html).toContain(agentOnboardingPrompt);
     expect(html).toContain(`href="${agentSkillUrl}"`);
     expect(html).toContain(`href="${docsUrl}"`);

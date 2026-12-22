@@ -66,8 +66,6 @@ function parseRoute(routeSnapshot: string): SiteLocation {
   if (pathname === "/features") {
     pathname = "/";
     search.set("section", "features");
-  } else if (pathname === "/download") {
-    pathname = "/releases";
   } else if (pathname === "/docs" && search.has("section")) {
     const legacySection = search.get("section");
     if (legacySection !== null) {
@@ -151,6 +149,12 @@ export function useCanonicalLocation(location: SiteLocation) {
 
 export function useSiteSearchParams() {
   return parsedSearchParams(useSiteLocation().search);
+}
+
+/** Open one of the site's own pages. */
+export function goTo(path: string) {
+  if (pushHistoryEntry(path)) notifyLocationChanged();
+  else window.location.assign(path);
 }
 
 type SiteLinkProps = Omit<ComponentPropsWithoutRef<"a">, "href"> & {

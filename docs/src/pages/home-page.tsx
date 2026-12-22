@@ -1,179 +1,153 @@
-import { useEffect, useRef } from "react";
-import heroMain from "../assets/vidchopper-real-main.png";
-import heroExport from "../assets/vidchopper-real-export.png";
+import { type ReactNode, useEffect } from "react";
+import appAgents from "../assets/app-agents.webp";
+import appCutClose from "../assets/app-cut-close.webp";
+import appCut from "../assets/app-cut.webp";
+import appExisting from "../assets/app-existing.webp";
+import appExportClose from "../assets/app-export-close.webp";
+import appExport from "../assets/app-export.webp";
 import { AgentOnboarding } from "../components/agent-onboarding";
-import { Icon } from "../components/icon";
-import { SectionHeading } from "../components/section-heading";
+import { TryACut } from "../components/try-a-cut";
+import { AppPicture, DownloadButtons, FactList, inlineLink, wrap } from "../components/ui";
+import { repositoryUrl } from "../content/site";
+import { cn } from "../lib/cn";
 import { scrollSectionIntoView } from "../lib/dom-safety";
 import { SiteLink, useSiteSearchParams } from "../router";
-import {
-  keyFeatures,
-  releasePageUrl,
-  releaseVersion,
-  releasesUrl,
-  roadmap,
-  workflowSteps,
-} from "../content/site";
+
+const sectionHeading = "text-2xl font-semibold tracking-[-0.015em] text-balance";
+const sideBySide = "grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] md:gap-12";
+
+const uses: readonly { title: string; text: string; picture: ReactNode }[] = [
+  {
+    title: "See both sides of every cut",
+    text: "VidChopper shows the last frame of one chapter next to the first frame of the next. Drag the cut, step through frames until it’s right, or type a time.",
+    picture: (
+      <AppPicture
+        src={appCut}
+        close={appCutClose}
+        alt="VidChopper with a filmstrip, a chapter list and the two frames on either side of a cut"
+        width={2213}
+        height={1425}
+      />
+    ),
+  },
+  {
+    title: "Follow the export clip by clip",
+    text: "Every chapter becomes its own numbered file. If an export stops, the finished clips stay saved and you can export only the rest.",
+    picture: (
+      <AppPicture
+        src={appExport}
+        close={appExportClose}
+        alt="VidChopper after a cancelled export: the first clip is saved, and one button exports the other seven"
+        width={2213}
+        height={1425}
+      />
+    ),
+  },
+  {
+    title: "Keep the files you already have",
+    text: "If a clip already exists, VidChopper asks once, before it starts, and offers a new folder.",
+    picture: (
+      <div className="mx-auto max-w-sm">
+        <AppPicture
+          src={appExisting}
+          alt="VidChopper asking what to do about eight clips that already exist, with a new folder chosen"
+          width={825}
+          height={995}
+        />
+      </div>
+    ),
+  },
+];
+
+const facts = [
+  ["Systems", "Windows 10 and 11 (64-bit), and Macs with Apple silicon and macOS 15 or newer"],
+  ["Opens", "MP4, MKV, MOV, M4V, AVI and WebM"],
+  ["Saves", "MP4, MKV, or the same type as the video"],
+  ["Needs", "FFmpeg 6.1 to 9, installed separately"],
+  [
+    "Price",
+    <>
+      Free, with the{" "}
+      <a href={repositoryUrl} className={inlineLink}>
+        source code on GitHub
+      </a>
+    </>,
+  ],
+] as const;
 
 export function HomePage() {
-  const searchParams = useSiteSearchParams();
-  const featuresRef = useRef<HTMLElement | null>(null);
-  const screenshotsRef = useRef<HTMLElement | null>(null);
-
+  const section = useSiteSearchParams().get("section");
   useEffect(() => {
-    const section = searchParams.get("section");
-    if (section === "features") {
-      if (featuresRef.current !== null) {
-        scrollSectionIntoView(featuresRef.current);
-      }
-    }
-    if (section === "screenshots") {
-      if (screenshotsRef.current !== null) {
-        scrollSectionIntoView(screenshotsRef.current);
-      }
-    }
-  }, [searchParams]);
+    if (section !== "features") return;
+    const target = document.getElementById("features");
+    if (target !== null) scrollSectionIntoView(target);
+  }, [section]);
 
   return (
-    <main className="page-stack">
-      <section className="hero-panel hero-panel-overview">
-        <div className="hero-copy">
-          <h1>Turn long-form video into clean chapter clips.</h1>
-          <p>
-            Import a source video, edit exact chapter ranges, and export clean
-            clips with ffmpeg from a focused native desktop workflow, or let a
-            local agent do it through the command line or the MCP server.
+    <>
+      <div className={cn(wrap, "grid items-end gap-x-12 gap-y-6 pt-12 pb-10 md:pt-16 lg:grid-cols-2")}>
+        <h1
+          tabIndex={-1}
+          data-route-focus
+          className="text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance focus:outline-none md:text-5xl"
+        >
+          Split a long video into chapter clips
+        </h1>
+        <div>
+          <p className="mb-5 max-w-prose text-dim">
+            Open a video, set where each chapter starts, and save every chapter as its own file. VidChopper is a desktop
+            app for Windows and Mac, and your videos never leave your computer.
           </p>
-          <div className="trust-line">
-            VidChopper sends no telemetry, and your videos stay on your computer.
-          </div>
-          <AgentOnboarding />
+          <DownloadButtons />
         </div>
-        <div className="hero-visual">
-          <div className="shot-stack">
-            <div className="product-shot product-shot-hero">
-              <img
-                src={heroMain}
-                alt="Real VidChopper desktop window showing the source, summary, chapter table, and export controls."
+      </div>
+      <div className={wrap}>
+        <TryACut />
+      </div>
+      <div className={cn(wrap, "mt-24 grid gap-24 md:mt-32")}>
+        <div id="features" className="grid scroll-mt-8 gap-16 md:gap-24">
+          {uses.map((use) => (
+            <section key={use.title} className={cn(sideBySide, "items-center")}>
+              <div>
+                <h2 className={sectionHeading}>{use.title}</h2>
+                <p className="mt-3 text-dim">{use.text}</p>
+              </div>
+              {use.picture}
+            </section>
+          ))}
+        </div>
+        <section className={sideBySide}>
+          <div>
+            <h2 className={sectionHeading}>Ask an agent to cut the video</h2>
+            <p className="mt-3 text-dim">
+              Copy this prompt into an agent that can run programs on your computer. It finds VidChopper, reads your
+              videos and creates the clips.
+            </p>
+            <p className="mt-3 text-dim">
+              VidChopper can also add itself to Claude Code, Claude Desktop and Codex. Connected that way, an agent can’t
+              replace or delete a file.
+            </p>
+            <SiteLink to="/docs/mcp-server" className={cn(inlineLink, "mt-3 inline-flex h-11 items-center")}>
+              Connect an agent
+            </SiteLink>
+          </div>
+          <div className="grid gap-6">
+            <AgentOnboarding />
+            <div className="hidden md:block">
+              <AppPicture
+                src={appAgents}
+                alt="VidChopper’s Connect an agent window, with Register buttons for Claude Code and Codex"
+                width={1200}
+                height={690}
               />
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="benefit-ribbon" aria-label="Core product benefits">
-        <div>
-          <Icon name="folder" />
-          <strong>Local first</strong>
-          <span>
-            No account flow, no browser dependency, no service round-trip.
-          </span>
-        </div>
-        <div>
-          <Icon name="terminal" />
-          <strong>FFmpeg powered</strong>
-          <span>
-            Import embedded metadata or seed a clean starter layout from one
-            source file.
-          </span>
-        </div>
-        <div>
-          <Icon name="list" />
-          <strong>Precise control</strong>
-          <span>
-            Keep the output path, settings, progress row, and logs in the same
-            native window.
-          </span>
-        </div>
-      </section>
-
-      <section ref={screenshotsRef} className="work-area">
-        <article className="workshot-frame">
-          <img
-            src={heroExport}
-            alt="VidChopper chapter table and export controls from the real desktop application."
-            loading="lazy"
-          />
-        </article>
-        <div className="workflow-column">
-          <SectionHeading
-            title="A focused workflow"
-            body="VidChopper keeps the edit-export loop small: one source video, exact chapter boundaries, reliable clip outputs."
-          />
-          <div className="workflow-list">
-            {workflowSteps.map((step, index) => (
-              <article key={step.title} className="workflow-card">
-                <span className="step-number">{index + 1}</span>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section ref={featuresRef} className="feature-layout">
-        <div className="feature-map-panel">
-          <SectionHeading
-            title="Features"
-            aside={
-              <SiteLink to="/releases?section=changelog">
-                Read the changelog <Icon name="arrow" />
-              </SiteLink>
-            }
-          />
-          <div className="feature-river-grid">
-            {keyFeatures.map((feature, index) => (
-              <article
-                key={feature.title}
-                className={`feature-panel feature-panel-${index % 3}`}
-              >
-                <Icon
-                  name={
-                    index % 3 === 0 ? "list" : index % 3 === 1 ? "code" : "map"
-                  }
-                />
-                <h3>{feature.title}</h3>
-                <p>{feature.detail}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-        <aside className="roadmap-panel">
-          <div className="roadmap-copy">
-            <h2>Roadmap</h2>
-            <p>
-              What is next is visible in the repo history and release gates.
-            </p>
-          </div>
-          <div className="roadmap-list">
-            {roadmap.map((entry) => (
-              <div key={entry.item} className="roadmap-row">
-                <strong>{entry.item}</strong>
-                <span>{entry.status}</span>
-              </div>
-            ))}
-          </div>
-        </aside>
-      </section>
-
-      <section className="download-band">
-        <div className="download-band-copy">
-          <h2>Download VidChopper</h2>
-          <p>
-            The release portal includes Windows and Mac packages, install guidance,
-            ffmpeg/ffprobe requirement notes, and changelog.
-          </p>
-        </div>
-        <div className="download-band-actions">
-          <a className="cta-primary" href={releasePageUrl}>
-            <Icon name="download" /> Download {releaseVersion}
-          </a>
-          <a className="cta-secondary" href={releasesUrl}>
-            <Icon name="github" /> View all GitHub releases
-          </a>
-        </div>
-      </section>
-    </main>
+        </section>
+        <section>
+          <h2 className={sectionHeading}>What it works with</h2>
+          <FactList facts={facts} />
+        </section>
+      </div>
+    </>
   );
 }

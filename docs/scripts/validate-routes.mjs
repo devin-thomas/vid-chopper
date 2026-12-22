@@ -570,11 +570,7 @@ try {
       `${route}: missing React root`,
     );
     const canonicalRoute =
-      route === "/features"
-        ? "/?section=features"
-        : route === "/download"
-          ? "/releases"
-          : route;
+      route === "/features" ? "/?section=features" : route;
     const canonicalUrl = new URL(canonicalRoute, routes.canonicalOrigin).href;
     assert(
       html.includes(`rel="canonical" href="${canonicalUrl}"`),
@@ -712,6 +708,7 @@ try {
     "components/shell.tsx",
     "lib/dom-safety.ts",
     "pages/docs-page.tsx",
+    "pages/download-page.tsx",
     "pages/home-page.tsx",
     "pages/release-page.tsx",
     "router.tsx",

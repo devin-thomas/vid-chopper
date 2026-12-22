@@ -1,283 +1,261 @@
+import { ChevronRight, Search } from "lucide-react";
+import { Select } from "radix-ui";
 import { useState } from "react";
-import appIcon from "../assets/app-icon.png";
-import { Icon } from "../components/icon";
+import { InstallSteps, SystemTabs } from "../components/install-steps";
+import { Code, inlineLink, pageHeading, useSystem, wrap } from "../components/ui";
 import {
-  agentSkillUrl,
+  type Guide,
+  type GuideSection,
+  type SystemId,
   docsGuideposts,
-  docsLinks,
-  docsQuickLinks,
-  repositoryUrl,
+  guideGroups,
 } from "../content/site";
-import { SiteLink, useSiteLocation } from "../router";
+import { cn } from "../lib/cn";
+import { SiteLink, goTo, useSiteLocation } from "../router";
 
-type Guidepost = (typeof docsGuideposts)[number];
+const guidesIn = (group: string, guides: readonly Guide[] = docsGuideposts) =>
+  guides.filter((guide) => guide.group === group);
 
-function GuideDetails({ section }: { section: Guidepost }) {
+/** Everything a guide says, so the search also finds an option or an exit code. */
+const searchText = new Map(
+  docsGuideposts.map((guide) => [
+    guide.slug,
+    JSON.stringify([guide.group, guide.title, guide.summary, guide.sections]).toLowerCase(),
+  ]),
+);
+
+function GuideIndex() {
+  const [query, setQuery] = useState("");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = docsGuideposts.filter((guide) => words.every((word) => searchText.get(guide.slug)?.includes(word)));
+  return (
+    <div className={cn(wrap, "pt-12 md:pt-16")}>
+      <h1 tabIndex={-1} data-route-focus className={pageHeading}>
+        VidChopper guides
+      </h1>
+      <div className="relative mt-6 max-w-lg">
+        <Search aria-hidden className="absolute top-3.5 left-3.5 size-5 text-faint" />
+        <input
+          type="search"
+          aria-label="Search the guides"
+          placeholder="Search the guides…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="h-12 w-full rounded-md border border-line-strong bg-window pr-4 pl-11 placeholder:text-faint"
+        />
+      </div>
+      {found.length === 0 && (
+        <p className="mt-10" role="status">
+          No guide matches “{query}”.{" "}
+          <button type="button" className={cn(inlineLink, "h-11")} onClick={() => setQuery("")}>
+            Show all guides
+          </button>
+        </p>
+      )}
+      <div className="mt-10 grid gap-x-16 gap-y-12 md:grid-cols-2">
+        {guideGroups
+          .filter((group) => guidesIn(group, found).length > 0)
+          .map((group) => (
+            <section key={group}>
+              <h2 className="text-xl font-semibold">{group}</h2>
+              <ul className="mt-2">
+                {guidesIn(group, found).map((guide) => (
+                  <li key={guide.slug} className="border-b last:border-b-0">
+                    <SiteLink to={guide.path} className="group flex items-center justify-between gap-4 py-4">
+                      <span>
+                        <span className="block font-medium group-hover:text-accent-text">{guide.title}</span>
+                        <span className="block text-sm text-dim">{guide.summary}</span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-5 shrink-0 text-faint" />
+                    </SiteLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+function GuideNav({ current }: { current: string }) {
+  return (
+    <nav aria-label="Guides" className="grid gap-6 text-sm">
+      {guideGroups.map((group) => (
+        <div key={group}>
+          <h2 className="font-semibold">{group}</h2>
+          <ul className="mt-1">
+            {guidesIn(group).map((guide) => (
+              <li key={guide.slug}>
+                <SiteLink
+                  to={guide.path}
+                  aria-current={guide.slug === current ? "page" : undefined}
+                  className="block border-l py-2 pl-3 text-dim hover:text-text aria-[current]:border-accent-text aria-[current]:text-text"
+                >
+                  {guide.title}
+                </SiteLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** On a phone the list of guides is one picker. */
+function GuidePicker({ current }: { current: Guide }) {
+  return (
+    <Select.Root value={current.path} onValueChange={goTo}>
+      <Select.Trigger
+        aria-label="Choose a guide"
+        className="flex h-12 w-full items-center justify-between rounded-md border border-line-strong bg-window px-4 lg:hidden"
+      >
+        <Select.Value>{current.title}</Select.Value>
+        <ChevronRight aria-hidden className="size-5 rotate-90 text-faint" />
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 max-h-96 w-(--radix-select-trigger-width) rounded-lg border bg-raised p-1 shadow-xl shadow-black/30"
+        >
+          <Select.Viewport>
+            {guideGroups.map((group) => (
+              <Select.Group key={group}>
+                <Select.Label className="px-3 pt-3 pb-1 text-sm text-faint">{group}</Select.Label>
+                {guidesIn(group).map((guide) => (
+                  <Select.Item
+                    key={guide.slug}
+                    value={guide.path}
+                    className="flex h-11 items-center rounded-md px-3 outline-none data-highlighted:bg-hover data-[state=checked]:text-accent-text"
+                  >
+                    <Select.ItemText>{guide.title}</Select.ItemText>
+                  </Select.Item>
+                ))}
+              </Select.Group>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
+
+const sectionId = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+type SystemChoice = { system: SystemId; onSystem: (system: SystemId) => void };
+
+function SectionBody({ section, system, onSystem }: { section: GuideSection } & SystemChoice) {
+  if (section.install) return <InstallSteps system={system} onSystem={onSystem} />;
+  const { command, macCommand } = section;
   return (
     <>
-      <p>{section.summary}</p>
-      <ul>
-        {section.points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-      {"command" in section ? (
-        <pre>
-          <code>{section.command}</code>
-        </pre>
-      ) : null}
-      {"links" in section ? (
-        <div className="docs-inline-links">
-          {section.links.map((link) => (
-            <a key={link.href} href={link.href}>
-              {link.label}
-            </a>
+      {section.text?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      {section.steps !== undefined && (
+        <ol className="list-decimal space-y-2 pl-6 marker:text-faint">
+          {section.steps.map((step) => (
+            <li key={step}>{step}</li>
           ))}
-        </div>
-      ) : null}
+        </ol>
+      )}
+      {section.points !== undefined && (
+        <ul className="list-disc space-y-2 pl-5 marker:text-faint">
+          {section.points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+      )}
+      {command !== undefined && macCommand !== undefined && (
+        <SystemTabs system={system} onSystem={onSystem}>
+          {(shown) => (
+            <>
+              <Code>{shown === "macos" ? macCommand : command}</Code>
+              {shown === "macos" && macCommand.startsWith("vidchopper ") && (
+                <p className="mt-2 text-sm text-dim">
+                  The{" "}
+                  <SiteLink to="/download" className={inlineLink}>
+                    Mac command-line download
+                  </SiteLink>{" "}
+                  adds the vidchopper command.
+                </p>
+              )}
+            </>
+          )}
+        </SystemTabs>
+      )}
+      {section.links !== undefined && (
+        <ul>
+          {section.links.map((link) => (
+            <li key={link.href}>
+              <a href={link.href} className={cn(inlineLink, "inline-flex min-h-11 items-center")}>
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
 
-export function DocsPage() {
-  const [query, setQuery] = useState("");
-  const { pathname } = useSiteLocation();
-  const activeGuidepost = docsGuideposts.find(
-    (section) => section.path === pathname,
-  );
-  const docsIndex = activeGuidepost === undefined;
-  const lowered = query.trim().toLowerCase();
-
-  const filteredLinks = docsLinks.filter((link) =>
-    lowered.length === 0
-      ? true
-      : `${link.title} ${link.description}`.toLowerCase().includes(lowered),
-  );
-
-  const filteredGuideposts = docsGuideposts.filter((section) => {
-    const searchable =
-      `${section.title} ${section.summary} ${section.points.join(" ")}`.toLowerCase();
-    return lowered.length === 0 || searchable.includes(lowered);
-  });
-  const hasIndexResults =
-    filteredLinks.length > 0 || filteredGuideposts.length > 0;
-
-  const docsNavigation = (
-    <nav className="docs-sidebar" aria-label="Documentation sections">
-      <div className="docs-sidebar-brand">
-        <img src={appIcon} alt="" />
-        <div>
-          <strong>VidChopper</strong>
-          <span>App, CLI and MCP docs</span>
-        </div>
-      </div>
-      {docsIndex ? (
-        <label className="docs-search">
-          <span className="sr-only">Filter docs</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter docs, guides, and links"
-          />
-        </label>
-      ) : (
-        <SiteLink className="docs-index-link" to="/docs">
-          Back to documentation home
-        </SiteLink>
-      )}
-      <div className="docs-sidebar-section">
-        <span>Guideposts</span>
-        <SiteLink
-          to="/docs"
-          aria-current={pathname === "/docs" ? "page" : undefined}
-        >
-          Documentation home
-        </SiteLink>
-        {docsGuideposts.map((section) => (
-          <SiteLink
-            key={section.title}
-            to={section.path}
-            aria-current={
-              activeGuidepost?.slug === section.slug ? "page" : undefined
-            }
-          >
-            {section.title}
-          </SiteLink>
-        ))}
-      </div>
-      <div className="docs-sidebar-section">
-        <span>Sources</span>
-        {docsLinks.map((link) => (
-          <a key={link.title} href={link.href}>
-            {link.title}
-          </a>
-        ))}
-      </div>
-    </nav>
-  );
-
+function GuideArticle({ guide }: { guide: Guide }) {
+  const [system, setSystem] = useState(useSystem());
+  const ordered = guideGroups.flatMap((group) => guidesIn(group));
+  const next = ordered[ordered.indexOf(guide) + 1];
   return (
-    <main className="page-stack docs-page-shell">
-      <section
-        className={`docs-layout docs-layout-full ${docsIndex ? "docs-layout-index" : "docs-layout-route"}`}
-      >
-        {docsIndex ? docsNavigation : null}
-        <div className="docs-content">
-          {docsIndex ? (
-            <>
-              <section className="docs-hero-grid">
-                <div className="docs-hero-copy">
-                  <h1 tabIndex={-1} data-route-focus>
-                    VidChopper product and CLI documentation
-                  </h1>
-                  <p>
-                    Move from a local video to verified chapter clips. Follow the released CLI contract from prerequisites and
-                    chapter discovery through a safe dry-run, confirmed export,
-                    and manifest verification. Stable routes work for both
-                    people and automation.
-                  </p>
-                  <div className="hero-actions">
-                    <SiteLink
-                      className="cta-primary"
-                      to="/docs/getting-started"
-                    >
-                      Start with setup
-                    </SiteLink>
-                    <a
-                      className="cta-secondary"
-                      href={`${repositoryUrl}/tree/main/docs`}
-                    >
-                      <Icon name="github" /> View repository
-                    </a>
-                  </div>
-                </div>
-                <aside className="docs-hero-art">
-                  <img src={appIcon} alt="" />
-                </aside>
-              </section>
-
-              {hasIndexResults ? (
-                <>
-                  <section className="docs-card-stack">
-                    {filteredLinks.map((link) => (
-                      <article key={link.title} className="doc-link-card">
-                        <h2>{link.title}</h2>
-                        <p>{link.description}</p>
-                        <a href={link.href}>Open source doc</a>
-                      </article>
-                    ))}
-                  </section>
-
-                  <section className="docs-guide-grid">
-                    {filteredGuideposts.map((section) => (
-                      <article
-                        key={section.title}
-                        id={section.slug}
-                        className="guide-card"
-                      >
-                        <h2>{section.title}</h2>
-                        <GuideDetails section={section} />
-                        <SiteLink className="guide-card-link" to={section.path}>
-                          Open stable section URL
-                        </SiteLink>
-                      </article>
-                    ))}
-                  </section>
-                </>
-              ) : (
-                <section className="docs-empty-state" role="status">
-                  <h2>No documentation matches "{query.trim()}".</h2>
-                  <p>
-                    Try a broader term or clear the filter to see every guide.
-                  </p>
-                  <button
-                    className="cta-secondary"
-                    type="button"
-                    onClick={() => setQuery("")}
-                  >
-                    Clear filter
-                  </button>
-                </section>
-              )}
-            </>
-          ) : (
-            <article
-              id={activeGuidepost.slug}
-              className="docs-section-page"
-              aria-labelledby={`${activeGuidepost.slug}-title`}
-            >
-              <h1
-                id={`${activeGuidepost.slug}-title`}
-                tabIndex={-1}
-                data-route-focus
-              >
-                {activeGuidepost.title}
-              </h1>
-              <GuideDetails section={activeGuidepost} />
-              <SiteLink className="guide-card-link" to="/docs">
-                Browse all documentation
-              </SiteLink>
-            </article>
-          )}
-
-          <section className="docs-callout">
-            <div>
-              <h2>Machine-readable contracts</h2>
-              <ul>
-                <li>Versioned ChapterFile schema and JSON/YAML samples.</li>
-                <li>Immutable stable release metadata with package checksum.</li>
-                <li>
-                  Strict not-found behavior for unpublished or unknown machine
-                  resources.
-                </li>
-                <li>
-                  The three first-party agent skills start at{" "}
-                  <a href={agentSkillUrl}>{agentSkillUrl}</a>.
-                </li>
-              </ul>
+    <div className={cn(wrap, "grid gap-x-12 gap-y-8 pt-8 md:pt-12 lg:grid-cols-[13rem_minmax(0,1fr)_11rem]")}>
+      <div className="hidden lg:block">
+        <GuideNav current={guide.slug} />
+      </div>
+      <GuidePicker current={guide} />
+      <article className="min-w-0">
+        <h1 tabIndex={-1} data-route-focus className={pageHeading}>
+          {guide.title}
+        </h1>
+        <p className="mt-3 text-dim">{guide.summary}</p>
+        {guide.sections.map((section) => (
+          <section key={section.title} id={sectionId(section.title)} className="mt-12 scroll-mt-6">
+            <h2 className="text-xl font-semibold">{section.title}</h2>
+            <div className="mt-4 max-w-prose space-y-4">
+              <SectionBody section={section} system={system} onSystem={setSystem} />
             </div>
-            <a
-              className="cta-secondary"
-              href={`${repositoryUrl}/tree/main/docs`}
-            >
-              Open source docs
-            </a>
           </section>
-        </div>
-        {docsIndex ? null : docsNavigation}
-        <aside className="docs-rail">
-          <div className="docs-rail-card">
-            <h2>On this page</h2>
-            <ul>
-              {docsGuideposts.map((section) => (
-                <li key={section.title}>
-                  <SiteLink
-                    to={section.path}
-                    aria-current={
-                      activeGuidepost?.slug === section.slug
-                        ? "page"
-                        : undefined
-                    }
-                  >
-                    {section.title}
-                  </SiteLink>
-                </li>
-              ))}
-            </ul>
+        ))}
+        {next !== undefined && (
+          <div className="mt-14 border-t pt-4">
+            <SiteLink to={next.path} className="group flex min-h-11 items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm text-dim">Next guide</span>
+                <span className="block font-medium group-hover:text-accent-text">{next.title}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 text-faint" />
+            </SiteLink>
           </div>
-          <div className="docs-rail-card">
-            <h2>Quick links</h2>
-            <ul>
-              {docsQuickLinks.map((link) => (
-                <li key={link.label}>
-                  <a href={link.href}>{link.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
-      </section>
-    </main>
+        )}
+      </article>
+      <nav aria-label="On this page" className="hidden text-sm lg:block">
+        <h2 className="font-semibold">On this page</h2>
+        <ul className="mt-1">
+          {guide.sections.map((section) => (
+            <li key={section.title}>
+              <a href={`#${sectionId(section.title)}`} className="block py-2 text-dim hover:text-text">
+                {section.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
   );
+}
+
+export function DocsPage() {
+  const { pathname } = useSiteLocation();
+  const guide = docsGuideposts.find((candidate) => candidate.path === pathname);
+  return guide === undefined ? <GuideIndex /> : <GuideArticle key={guide.slug} guide={guide} />;
 }

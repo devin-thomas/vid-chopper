@@ -41,7 +41,7 @@ describe("AppErrorBoundary", () => {
     expect(
       screen.getByRole("link", { name: /Download v1\.4\.0 for Windows/ }),
     ).toHaveAttribute("href", releaseZipUrl);
-    expect(screen.getByRole("link", { name: "Read the docs" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Read the guides" })).toHaveAttribute(
       "href",
       docsUrl,
     );

@@ -9,7 +9,6 @@ const sourceHtml = await readFile(
 
 function canonicalRoute(route) {
   if (route === "/features") return "/?section=features";
-  if (route === "/download") return "/releases";
   return route;
 }
 

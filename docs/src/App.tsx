@@ -1,6 +1,7 @@
 import { Shell } from "./components/shell";
 import { docsGuideposts } from "./content/site";
 import { DocsPage } from "./pages/docs-page";
+import { DownloadPage } from "./pages/download-page";
 import { HomePage } from "./pages/home-page";
 import { NotFoundPage } from "./pages/not-found-page";
 import { ReleasePage } from "./pages/release-page";
@@ -16,6 +17,8 @@ export default function App() {
   const page =
     pathname === "/" ? (
       <HomePage />
+    ) : pathname === "/download" ? (
+      <DownloadPage />
     ) : pathname === "/releases" ? (
       <ReleasePage />
     ) : docsRoute ? (

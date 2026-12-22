@@ -1,0 +1,5 @@
+These marks identify the products they belong to. Trademarks remain with their owners, and showing a mark does not mean its owner endorses VidChopper.
+
+chatgpt.svg, claude.svg: LobeHub Icons 1.95.1, MIT (LOBE-ICONS-LICENSE.txt). Source: https://github.com/lobehub/lobe-icons
+muse.svg: LobeHub Icons 1.104.0 (icons/muse-color.svg), MIT (LOBE-ICONS-LICENSE.txt). Muse is a trademark of Meta.
+grok-bot.svg: monochrome logomark from https://asvg.app/icons/grok-bot, identifying the product at https://x.ai/bot. The artwork's rights remain with its owner; it is not covered by this project's MIT license.
