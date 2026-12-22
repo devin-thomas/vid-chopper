@@ -375,6 +375,13 @@ if(VIDCHOPPER_BUILD_TESTS)
             nlohmann_json::nlohmann_json
         )
     endif()
+    if(TARGET VidChopperCLI)
+        add_vidchopper_test(vidchopper_test_cli_e2e tests/test_cli_e2e.cpp slow vidchopper_services)
+        add_dependencies(vidchopper_test_cli_e2e VidChopperCLI)
+        target_compile_definitions(
+            vidchopper_test_cli_e2e PRIVATE VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>"
+        )
+    endif()
 endif()
 
 if(VIDCHOPPER_BUILD_GUI)

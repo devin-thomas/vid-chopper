@@ -6,11 +6,12 @@
 
 namespace vidchopper {
 
-// Keeps the child processes of a long-lived server (FFmpeg and FFprobe) from outliving it.
+// Keeps the child processes (FFmpeg and FFprobe) of the MCP server and the command line from outliving them. "The
+// server" below is whichever of the two installed it.
 //
 // A normal shutdown cancels every run, and process_runner then terminates and reaps each child's process group.
-// This module covers the other ending: the server is killed (SIGKILL, a crash, a client that force-terminates it)
-// and cannot clean up.
+// This module covers the other ending: the server is killed (SIGKILL, a crash, a client that force-terminates it, or
+// Ctrl+C on the command line) and cannot clean up.
 //
 //   Windows  the server joins a job object that kills every process in it when the last handle closes. Children
 //            inherit the job, so the kernel ends them when the server's handle goes away, however it went away.
@@ -20,7 +21,7 @@ namespace vidchopper {
 //            guardian sends SIGKILL to every process group registered with it. A child does not exec until its
 //            group is registered, so there is no window in which it could escape.
 //
-// Nothing here is active unless install_child_containment() is called, so the CLI and the GUI are unaffected.
+// Nothing here is active unless install_child_containment() is called, so the GUI is unaffected.
 
 enum class ContainmentMethod : u8 {
     None = 0,

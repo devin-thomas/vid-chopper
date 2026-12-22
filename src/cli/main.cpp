@@ -1,7 +1,9 @@
 #include "cli/cli_app.hpp"
 
+#include "acquisition/agent_command.hpp"
 #include "core/path_utils.hpp"
 #include "core/process_arguments.hpp"
+#include "services/child_containment.hpp"
 
 #include <cstddef>
 #include <iostream>
@@ -16,6 +18,12 @@ auto main(int argc, char* argv[]) -> int {
     auto arguments = std::vector<std::string> {};
     if (process_arguments.size() > 1) {
         arguments.assign(process_arguments.begin() + 1, process_arguments.end());
+    }
+
+    // ffmpeg runs in a process group of its own, so Ctrl+C and a kill of this process do not reach it. The agent
+    // commands start other people's programs, which may leave something running on purpose.
+    if (!is_agent_command(arguments)) {
+        static_cast<void>(install_child_containment());
     }
 
     const auto request = CliRunRequest {
