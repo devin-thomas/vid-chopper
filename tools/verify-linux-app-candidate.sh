@@ -141,16 +141,9 @@ missing="$(find /opt/vidchopper -type f \( -name '*.so*' -o -name 'VidChopper*' 
 [[ -z "$missing" ]] || fail "A library is missing after install." "$missing"
 foreign="$(ldd /opt/vidchopper/VidChopper | grep libQt6 | grep -v '/opt/vidchopper/lib/' || true)"
 [[ -z "$foreign" ]] || fail "The app loads Qt from outside its folder." "$foreign"
-as_user env QT_QPA_PLATFORM=offscreen timeout 20 /opt/vidchopper/VidChopper --demo-ready-file="$WORK_DIR/run/bare" \
-    > "$WORK_DIR/bare.txt" 2>&1 &
-bare_pid=$!
-for _ in $(seq 1 100); do
-    [[ -s "$WORK_DIR/run/bare" ]] && break
-    sleep 0.2
-done
-[[ -s "$WORK_DIR/run/bare" ]] || fail "The app does not open without FFmpeg." "$(cat "$WORK_DIR/bare.txt")"
-kill "$bare_pid" 2>/dev/null || true
-wait "$bare_pid" 2>/dev/null || true
+as_user env QT_QPA_PLATFORM=offscreen timeout 6 /opt/vidchopper/VidChopper > "$WORK_DIR/bare.txt" 2>&1 && code=0 || code=$?
+# 124 is timeout's own code: the window was still open when the time was up.
+[[ "$code" == 124 && ! -s "$WORK_DIR/bare.txt" ]] || fail "The app does not stay open without FFmpeg (exit $code)." "$(cat "$WORK_DIR/bare.txt")"
 pass "libraries, and the app opens without FFmpeg"
 
 # ---- The app on X11 and Wayland --------------------------------------------------------------------------------------
