@@ -948,7 +948,7 @@ try {
   // The application release version and the agent-skill version are separate
   // streams. The skill set of a version is published once and then never
   // changes; earlier versions stay on their immutable routes.
-  const skillVersion = "1.4.1";
+  const skillVersion = "1.4.2";
   const skillProductVersion = "1.4.0";
   const skillContractVersion = 2;
   const skillNames = ["vidchopper", "vidchopper-cli", "vidchopper-mcp"];
