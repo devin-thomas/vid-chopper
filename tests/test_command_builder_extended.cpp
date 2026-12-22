@@ -382,6 +382,26 @@ auto main() -> int {
         test_support::expect_true(name_on != name_off, "sanitize on/off should differ for empty chapter name");
     }
 
+    // Subtitles go into Matroska clips only, and one on screen at the cut must not outlast the clip.
+    {
+        auto metadata = make_metadata();
+        metadata.streams = {StreamMetadata {.index = 0, .codec_type = "video"},
+            StreamMetadata {.index = 1, .codec_type = "subtitle", .codec_name = "subrip"}};
+        const auto chapter = ChapterSegment {.name = "Talk", .start_ms = 1000, .end_ms = 3540};
+        const auto command_for = [&](const Path& output) -> std::vector<std::string> {
+            return build_ffmpeg_command(metadata, chapter, output, ExportSettings {}, EncoderEnvironment {});
+        };
+        const std::vector<std::string> matroska = command_for("/output/clip.mkv");
+        const auto filter = std::ranges::find(matroska, "-bsf:s");
+        test_support::expect_true(filter != matroska.end(), "a Matroska clip should end its subtitles");
+        test_support::expect_eq(*std::next(filter),
+            std::string {"setts=duration='min(DURATION,2.540/TB-PTS)'"},
+            "a subtitle should end no later than the clip");
+        const std::vector<std::string> mp4 = command_for("/output/clip.mp4");
+        test_support::expect_true(
+            std::ranges::find(mp4, "-bsf:s") == mp4.end(), "an MP4 clip carries no subtitles to end");
+    }
+
     // output_path_for: custom naming pattern with %source%
     {
         auto metadata = make_metadata();

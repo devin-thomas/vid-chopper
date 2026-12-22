@@ -5,6 +5,8 @@
 #include "core/string_utils.hpp"
 #include "core/timecode.hpp"
 
+#include <algorithm>
+#include <format>
 #include <initializer_list>
 #include <string_view>
 #include <utility>
@@ -26,6 +28,7 @@ constexpr auto audio_bitrate = std::string_view {"-b:a"};
 constexpr auto threads = std::string_view {"-threads"};
 constexpr auto map_metadata = std::string_view {"-map_metadata"};
 constexpr auto metadata = std::string_view {"-metadata"};
+constexpr auto subtitle_filter = std::string_view {"-bsf:s"};
 constexpr auto movflags = std::string_view {"-movflags"};
 constexpr auto progress = std::string_view {"-progress"};
 constexpr auto protocol_whitelist = std::string_view {"-protocol_whitelist"};
@@ -61,6 +64,17 @@ auto safe_source_extension(const VideoMetadata& metadata) -> std::string {
     }
 
     return extension;
+}
+
+[[nodiscard]] auto has_subtitles(const VideoMetadata& metadata) -> bool {
+    return std::ranges::any_of(
+        metadata.streams, [](const StreamMetadata& stream) -> bool { return stream.codec_type == "subtitle"; });
+}
+
+// FFmpeg's -t drops the subtitles that start after the clip, but one that is on screen at the cut keeps its whole
+// length, and the clip then lasts as long as its last subtitle. The setts packet filter ends each one with the clip.
+[[nodiscard]] auto subtitles_end_with_clip(const u64 duration_ms) -> std::string {
+    return std::format("setts=duration='min(DURATION,{}.{:03}/TB-PTS)'", duration_ms / 1000, duration_ms % 1000);
 }
 
 auto append_audio_arguments(std::vector<std::string>& command, const ExportSettings& settings) -> void {
@@ -225,6 +239,10 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
 
     append(command, {ffmpeg_arg::map_metadata, settings.copy_source_metadata ? "0" : "-1"});
     append(command, {ffmpeg_arg::metadata, "title=" + trim_copy(chapter.name)});
+
+    if (output_path.extension() == ".mkv" && has_subtitles(metadata)) {
+        append(command, {ffmpeg_arg::subtitle_filter, subtitles_end_with_clip(duration_ms)});
+    }
 
     if (output_path.extension() == ".mp4") {
         append(command, {ffmpeg_arg::movflags, "+faststart"});
