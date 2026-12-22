@@ -4,8 +4,9 @@ import chatgpt from "../assets/brands/chatgpt.svg";
 import claude from "../assets/brands/claude.svg";
 import grokBot from "../assets/brands/grok-bot.svg";
 import muse from "../assets/brands/muse.svg";
-import { agentOnboardingPrompt, agentSkillUrl } from "../content/site";
-import { buttonStyle, inlineLink, useCopy } from "./ui";
+import { agentOnboardingPrompt } from "../content/site";
+import { cn } from "../lib/cn";
+import { buttonStyle, useCopy } from "./ui";
 
 const agents = [
   { name: "ChatGPT", mark: chatgpt },
@@ -47,15 +48,10 @@ export function AgentOnboarding() {
         value={agentOnboardingPrompt}
         className="mt-4 block field-sizing-content min-h-24 w-full resize-none rounded-md border bg-window p-3 wrap-anywhere text-dim md:text-sm"
       />
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <button type="button" onClick={() => void copyPrompt()} className={buttonStyle.secondary}>
-          {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
-          Copy agent prompt
-        </button>
-        <a href={agentSkillUrl} className={`${inlineLink} inline-flex h-11 items-center text-sm`}>
-          Read the skill it points to
-        </a>
-      </div>
+      <button type="button" onClick={() => void copyPrompt()} className={cn(buttonStyle.secondary, "mt-4")}>
+        {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+        Copy agent prompt
+      </button>
       <p role="status" className="mt-2 min-h-5 text-sm text-dim">
         {copyMessages[state]}
       </p>

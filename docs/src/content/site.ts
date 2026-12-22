@@ -56,7 +56,7 @@ export const macPackage: Package = {
 export const macCommandLinePackage: Package = {
   system: "macos",
   name: "Mac command line",
-  needs: "The command line and the agent server, without the app",
+  needs: "Only for the terminal and agents, without the app",
   href: releaseMacCliUrl,
   size: sizeOf(releaseMacCliUrl),
 };
@@ -197,10 +197,6 @@ export const docsGuideposts: readonly Guide[] = [
         text: ["VidChopper can add itself to Claude Code, Claude Desktop and Codex."],
         links: [
           { label: "Full support table", href: `${repositoryUrl}/blob/main/docs/support-matrix.md` },
-          {
-            label: "What was tested for 1.4.0",
-            href: `${repositoryUrl}/blob/main/docs/1.4.0-release-evidence.md`,
-          },
         ],
       },
     ],
@@ -457,10 +453,6 @@ vidchopper chop source.mp4 chapters.json --aggregate-json source_chapters/run-ma
           { label: "vidchopper", href: agentSkillUrl },
           { label: "vidchopper-cli", href: agentCliSkillUrl },
           { label: "vidchopper-mcp", href: agentMcpSkillUrl },
-          {
-            label: "The skill for VidChopper 1.2.0",
-            href: `${siteUrl}/agents/vidchopper-cli/v1.2.0/SKILL.md`,
-          },
         ],
       },
     ],
@@ -475,7 +467,7 @@ vidchopper chop source.mp4 chapters.json --aggregate-json source_chapters/run-ma
       {
         title: "Connect from the app",
         steps: [
-          "Choose Help, Connect an agent.",
+          "In VidChopper, choose Help, Connect an agent.",
           "Choose Register next to your agent app. VidChopper shows the exact change first.",
           "Confirm it, then start a new session in Claude Code or Codex. Quit and reopen Claude Desktop.",
         ],

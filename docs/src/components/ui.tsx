@@ -113,27 +113,6 @@ export function Code({ children }: { children: string }) {
   );
 }
 
-/** A picture of the app. On a phone, `close` shows the part the text is about in place of the whole window. */
-export function AppPicture(props: { src: string; close?: string; alt: string; width: number; height: number }) {
-  const image = (
-    <img
-      src={props.src}
-      alt={props.alt}
-      width={props.width}
-      height={props.height}
-      loading="lazy"
-      className="block h-auto w-full rounded-lg outline -outline-offset-1 outline-line"
-    />
-  );
-  if (props.close === undefined) return image;
-  return (
-    <picture>
-      <source media="(max-width: 767px)" srcSet={props.close} />
-      {image}
-    </picture>
-  );
-}
-
 export function FactList({ facts }: { facts: readonly (readonly [string, ReactNode])[] }) {
   return (
     <dl className="mt-4">

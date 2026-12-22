@@ -1,4 +1,3 @@
-import { FileVideo } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import filmstrip from "../assets/demo-strip.webp";
 import { cn } from "../lib/cn";
@@ -101,7 +100,8 @@ export function TryACut() {
   return (
     <figure>
       <figcaption className="mb-4 text-sm text-dim">
-        Drag a white line to move a cut. Below it are the two frames on either side.
+        Try it here with a two-minute game video in eight chapters. Drag a white line to move a cut, and see the frame
+        on each side of it.
       </figcaption>
       <div ref={strip} className="relative mb-5 touch-pan-y select-none" style={{ height }}>
         <div className="absolute inset-0 overflow-hidden rounded-md bg-panel">
@@ -173,7 +173,7 @@ export function TryACut() {
           </div>
         ))}
       </div>
-      <h2 className="mt-10 font-medium">The {chapterNames.length} files VidChopper would save</h2>
+      <h2 className="mt-10 font-medium">VidChopper would save these {chapterNames.length} clips</h2>
       <ol className="mt-3 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
         {chapterNames.map((chapter, index) => (
           <li
@@ -183,7 +183,6 @@ export function TryACut() {
               index === selected || index === selected + 1 ? "text-text" : "text-dim",
             )}
           >
-            <FileVideo aria-hidden className="size-4 shrink-0 text-faint" />
             <span className="min-w-0 flex-1 truncate">{`${String(index + 1).padStart(2, "0")} - ${chapter}.mp4`}</span>
             <span className="tabular-nums">{formatTime(edge(index + 1) - edge(index), false)}</span>
           </li>

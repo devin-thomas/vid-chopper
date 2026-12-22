@@ -1,68 +1,34 @@
-import { type ReactNode, useEffect } from "react";
-import appAgents from "../assets/app-agents.webp";
-import appCutClose from "../assets/app-cut-close.webp";
-import appCut from "../assets/app-cut.webp";
-import appExisting from "../assets/app-existing.webp";
-import appExportClose from "../assets/app-export-close.webp";
-import appExport from "../assets/app-export.webp";
+import { useEffect } from "react";
+import appWindow from "../assets/app-window.webp";
 import { AgentOnboarding } from "../components/agent-onboarding";
 import { TryACut } from "../components/try-a-cut";
-import { AppPicture, DownloadButtons, FactList, inlineLink, wrap } from "../components/ui";
+import { DownloadButtons, FactList, inlineLink, wrap } from "../components/ui";
 import { repositoryUrl } from "../content/site";
 import { cn } from "../lib/cn";
 import { scrollSectionIntoView } from "../lib/dom-safety";
 import { SiteLink, useSiteSearchParams } from "../router";
 
 const sectionHeading = "text-2xl font-semibold tracking-[-0.015em] text-balance";
-const sideBySide = "grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] md:gap-12";
 
-const uses: readonly { title: string; text: string; picture: ReactNode }[] = [
+const uses = [
   {
-    title: "See both sides of every cut",
-    text: "VidChopper shows the last frame of one chapter next to the first frame of the next. Drag the cut, step through frames until it’s right, or type a time.",
-    picture: (
-      <AppPicture
-        src={appCut}
-        close={appCutClose}
-        alt="VidChopper with a filmstrip, a chapter list and the two frames on either side of a cut"
-        width={2213}
-        height={1425}
-      />
-    ),
+    title: "Get every cut right",
+    text: "The last frame of one chapter sits next to the first frame of the next. Step one frame at a time, or type a time.",
   },
   {
-    title: "Follow the export clip by clip",
+    title: "Export the clips",
     text: "Every chapter becomes its own numbered file. If an export stops, the finished clips stay saved and you can export only the rest.",
-    picture: (
-      <AppPicture
-        src={appExport}
-        close={appExportClose}
-        alt="VidChopper after a cancelled export: the first clip is saved, and one button exports the other seven"
-        width={2213}
-        height={1425}
-      />
-    ),
   },
   {
     title: "Keep the files you already have",
-    text: "If a clip already exists, VidChopper asks once, before it starts, and offers a new folder.",
-    picture: (
-      <div className="mx-auto max-w-sm">
-        <AppPicture
-          src={appExisting}
-          alt="VidChopper asking what to do about eight clips that already exist, with a new folder chosen"
-          width={825}
-          height={995}
-        />
-      </div>
-    ),
+    text: "If a clip already exists, VidChopper asks before it starts and offers a new folder.",
   },
-];
+] as const;
 
 const facts = [
   ["Systems", "Windows 10 and 11 (64-bit), and Macs with Apple silicon and macOS 15 or newer"],
-  ["Opens", "MP4, MKV and MOV. The app also opens M4V, AVI and WebM"],
-  ["Saves", "MP4 or MKV. MOV videos can stay MOV"],
+  ["Opens", "MP4, MKV, MOV, M4V, AVI and WebM"],
+  ["Saves", "MP4, MKV or MOV"],
   ["Needs", "FFmpeg 6.1 to 9, installed separately"],
   [
     "Price",
@@ -105,43 +71,40 @@ export function HomePage() {
         <TryACut />
       </div>
       <div className={cn(wrap, "mt-24 grid gap-24 md:mt-32")}>
-        <div id="features" className="grid scroll-mt-8 gap-16 md:gap-24">
-          {uses.map((use) => (
-            <section key={use.title} className={cn(sideBySide, "items-center")}>
-              <div>
-                <h2 className={sectionHeading}>{use.title}</h2>
-                <p className="mt-3 text-dim">{use.text}</p>
+        <section id="features" className="scroll-mt-8">
+          <h2 className={sectionHeading}>What the app does</h2>
+          <figure className="mt-2">
+            <figcaption className="mb-4 text-dim">This is a screenshot of VidChopper on Windows.</figcaption>
+            <img
+              src={appWindow}
+              alt="The VidChopper window, with a filmstrip, a list of eight chapters and the two frames on either side of a cut"
+              width={2213}
+              height={1425}
+              loading="lazy"
+              className="block h-auto w-full rounded-lg outline -outline-offset-1 outline-line"
+            />
+          </figure>
+          <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-3">
+            {uses.map((use) => (
+              <div key={use.title}>
+                <h3 className="font-semibold">{use.title}</h3>
+                <p className="mt-1 text-dim">{use.text}</p>
               </div>
-              {use.picture}
-            </section>
-          ))}
-        </div>
-        <section className={sideBySide}>
+            ))}
+          </div>
+        </section>
+        <section className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] md:gap-12">
           <div>
-            <h2 className={sectionHeading}>Ask an agent to cut the video</h2>
+            <h2 className={sectionHeading}>Have an AI agent do it</h2>
             <p className="mt-3 text-dim">
-              Copy this prompt into an agent that can run programs on your computer. It finds VidChopper, reads your
-              videos and creates the clips.
-            </p>
-            <p className="mt-3 text-dim">
-              VidChopper can also add itself to Claude Code, Claude Desktop and Codex. Connected that way, an agent can’t
-              replace or delete a file.
+              You don’t need an agent to use VidChopper. If you have one that can run programs on your computer, install
+              VidChopper, then paste this prompt into the agent.
             </p>
             <SiteLink to="/docs/mcp-server" className={cn(inlineLink, "mt-3 inline-flex h-11 items-center")}>
-              Connect an agent
+              Read the agent guide
             </SiteLink>
           </div>
-          <div className="grid gap-6">
-            <AgentOnboarding />
-            <div className="hidden md:block">
-              <AppPicture
-                src={appAgents}
-                alt="VidChopper’s Connect an agent window, with Register buttons for Claude Code and Codex"
-                width={1200}
-                height={690}
-              />
-            </div>
-          </div>
+          <AgentOnboarding />
         </section>
         <section>
           <h2 className={sectionHeading}>What it works with</h2>
