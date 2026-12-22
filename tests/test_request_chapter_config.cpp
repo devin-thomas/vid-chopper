@@ -80,6 +80,15 @@ auto main() -> int {
         RequestErrorCode::InvalidChapterSource,
         "version must be 1");
     expect_rejected(parse_json_text("{not json"), RequestErrorCode::InvalidChapterSource, "malformed JSON");
+    expect_rejected(parse_json_text(R"({"version":1,"chapters":[{"name":"A","start":0,"end":1e999}]})"),
+        RequestErrorCode::InvalidChapterSource,
+        "malformed JSON");
+    const auto repeated_list = std::string_view {
+        "chapters:\n  - {name: A, start: 0, end: 2000}\nchapters:\n  - {name: B, start: 2000, end: 4000}\n"};
+    expect_rejected(
+        parse_chapter_config(repeated_list, ChapterFileFormat::Yaml, "inline chapters", 5000, ExportSettings {}),
+        RequestErrorCode::InvalidChapterSource,
+        "top-level field 'chapters' appears more than once");
     expect_rejected(parse_json_text(R"({"version":1,"chapters":[{"name":"A","start":0,"end":20000}]})", 5000),
         RequestErrorCode::InvalidChapterSource,
         "exceeds the source duration");

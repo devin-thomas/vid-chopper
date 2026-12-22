@@ -14,3 +14,5 @@ packaging/agent-skills/*.md text eol=lf
 .agents/skills/**/*.yml text eol=lf
 .agents/skills/**/*.zip -text
 tools/agent-qualification/** text eol=lf
+tests/fuzz/corpus/** -text
+tools/triplets/** text eol=lf

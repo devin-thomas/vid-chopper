@@ -20,7 +20,17 @@ inline constexpr auto stderr_tail_limit = size_t {512};
     if (value.size() <= limit) {
         return value;
     }
-    return value.substr(value.size() - limit);
+    auto begin = value.size() - limit;
+    while (begin < value.size() && (static_cast<unsigned char>(value[begin]) & 0xC0U) == 0x80U) {
+        ++begin;
+    }
+    return value.substr(begin);
+}
+
+// File names on Linux and FFmpeg's messages can hold bytes that are not UTF-8. They are written as U+FFFD: the strict
+// default throws, which lost the manifest of an export that had finished.
+[[nodiscard]] auto manifest_text(const Json& value) -> std::string {
+    return value.dump(2, ' ', false, Json::error_handler_t::replace);
 }
 
 [[nodiscard]] auto segment_error_text(const RenderedSegment& rendered) -> std::string {
@@ -299,7 +309,7 @@ auto atomic_write(const Path& target, const std::string& text, std::vector<std::
 auto render_job_manifest_json(const ResolvedExportJob& job,
     const ExportJobResult* result,
     const ManifestExecutionInfo* execution) -> std::string {
-    return job_json(job, result, execution).dump(2, ' ', false);
+    return manifest_text(job_json(job, result, execution));
 }
 
 auto render_job_manifest_csv(const ResolvedExportJob& job, const ExportJobResult* result) -> std::string {
@@ -309,7 +319,7 @@ auto render_job_manifest_csv(const ResolvedExportJob& job, const ExportJobResult
 auto render_aggregate_manifest_json(const std::vector<ResolvedExportJob>& jobs,
     const ExportRunResult& run_result,
     const std::string* execution_id) -> std::string {
-    return aggregate_json(jobs, run_result, execution_id).dump(2, ' ', false);
+    return manifest_text(aggregate_json(jobs, run_result, execution_id));
 }
 
 auto render_aggregate_manifest_csv(
@@ -349,7 +359,7 @@ auto write_manifests(const std::vector<ResolvedExportJob>& planned_jobs,
         }
         if (job.settings.write_json_manifest) {
             const Path target = job.output_directory / "vidchopper-manifest.json";
-            if (atomic_write(target, job_json(job, export_job).dump(2, ' ', false), manifest_job.errors)) {
+            if (atomic_write(target, manifest_text(job_json(job, export_job)), manifest_job.errors)) {
                 manifest_job.written_paths.push_back(target);
                 result.written_paths.push_back(target);
             }
@@ -370,7 +380,7 @@ auto write_manifests(const std::vector<ResolvedExportJob>& planned_jobs,
     }
     if (aggregate_json_path.has_value()) {
         if (atomic_write(*aggregate_json_path,
-                aggregate_json(planned_jobs, run_result, nullptr).dump(2, ' ', false),
+                manifest_text(aggregate_json(planned_jobs, run_result, nullptr)),
                 result.errors)) {
             result.written_paths.push_back(*aggregate_json_path);
         }

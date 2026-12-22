@@ -320,7 +320,9 @@ auto search_below(const DiscoveryEnvironment& environment,
         return "Extract the VidChopper ZIP from https://github.com/devin-thomas/vid-chopper/releases to a folder, then run "
                "this again with --search <that folder> if it is not in Downloads, Desktop or Documents.";
     case ConfigPlatform::Linux:
-        return "Build VidChopper from source (docs/build-from-source.md) and name the build folder with --search <folder>.";
+        return "Extract the Linux command-line archive from https://github.com/devin-thomas/vid-chopper/releases and run "
+               "its install.sh, or build from source (docs/build-from-source.md), then run this again. If it is in an "
+               "unusual folder, name that folder with --search <folder>.";
     }
     return {};
 }

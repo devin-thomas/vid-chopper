@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vidchopper {
@@ -51,5 +52,8 @@ struct CliParseResult {
 
 [[nodiscard]] auto parse_cli_arguments(const std::vector<std::string>& tokens) -> CliParseResult;
 [[nodiscard]] auto cli_usage() -> std::string;
+
+// The program's file name on this platform, for text that tells a person what to type.
+[[nodiscard]] auto cli_program_name() -> std::string_view;
 
 } // namespace vidchopper

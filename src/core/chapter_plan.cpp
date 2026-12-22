@@ -115,14 +115,18 @@ namespace {
     return upper || lower;
 }
 
+// The pattern alone decides whether the setting is usable. A file may be called "Q: notes.mp4" or hold a backslash on
+// Linux and macOS, and default_output_directory replaces what a folder name cannot hold.
+constexpr auto any_source_name = std::string_view {"source"};
+
 [[nodiscard]] auto resolved_output_folder_name(const Path& source_path, const ExportSettings& settings) -> std::string {
     return replace_all_copy(settings.output_folder_pattern, "%source%", path_to_utf8(source_path.stem()));
 }
 
 } // namespace
 
-auto output_folder_pattern_error(const Path& source_path, const ExportSettings& settings) -> std::string {
-    const std::string folder_name = resolved_output_folder_name(source_path, settings);
+auto output_folder_pattern_error(const ExportSettings& settings) -> std::string {
+    const std::string folder_name = replace_all_copy(settings.output_folder_pattern, "%source%", any_source_name);
     const std::string folder = trim_copy(folder_name);
     const bool blank = folder.empty() || folder == "." || folder == "..";
     const bool has_separator = folder.find('/') != std::string::npos || folder.find('\\') != std::string::npos;
@@ -135,7 +139,7 @@ auto output_folder_pattern_error(const Path& source_path, const ExportSettings& 
 }
 
 auto default_output_directory(const Path& source_path, const ExportSettings& settings) -> Path {
-    if (!output_folder_pattern_error(source_path, settings).empty()) {
+    if (!output_folder_pattern_error(settings).empty()) {
         return {};
     }
 

@@ -194,7 +194,11 @@ public:
             && text_[end] != '}' && text_[end] != '/') {
             ++end;
         }
-        if (end == position || !parse_token(text_.substr(position, end - position), position).has_value()) {
+        if (end == position) {
+            fail(position, "a value is missing");
+            return std::nullopt;
+        }
+        if (!parse_token(text_.substr(position, end - position), position).has_value()) {
             return std::nullopt;
         }
         return end;

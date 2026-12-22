@@ -95,6 +95,11 @@ auto main() -> int {
     std::filesystem::remove_all(root);
 
     const auto executable_path = Path {root / "bin" / "VidChopperCLI.exe"};
+#ifdef _WIN32
+    const auto program = std::string {"VidChopperCLI.exe"};
+#else
+    const auto program = std::string {"VidChopperCLI"};
+#endif
     const std::string input_path = (root / "input.mp4").string();
     const std::string json_config_path = (root / "chapters.json").string();
     const std::string yaml_config_path = (root / "chapters.yaml").string();
@@ -181,8 +186,7 @@ auto main() -> int {
         "missing config should report discovered embedded chapters without selecting them");
     test_support::expect_true(!contains(missing_config.output, "VidChopperCLI phase 1 skeleton"),
         "missing config should not enter command execution path");
-    test_support::expect_true(
-        contains(missing_config.error_output, "VidChopperCLI.exe \"" + input_path + "\" --embedded"),
+    test_support::expect_true(contains(missing_config.error_output, program + " \"" + input_path + "\" --embedded"),
         "missing config should preserve the source path in a safe exact rerun command");
 
     const CliRunSnapshot missing_without_embedded = run_with({input_path}, executable_path, probe_without_chapters);
@@ -196,7 +200,7 @@ auto main() -> int {
     touch(spaced_input_path);
     const CliRunSnapshot spaced_missing_config = run_with({spaced_input_path}, executable_path);
     test_support::expect_true(
-        contains(spaced_missing_config.error_output, "VidChopperCLI.exe \"" + spaced_input_path + "\" --embedded"),
+        contains(spaced_missing_config.error_output, program + " \"" + spaced_input_path + "\" --embedded"),
         "embedded rerun guidance should quote source paths containing spaces");
 
     const Path invalid_source_directory = root / "invalid-batch" / "videos";
@@ -314,6 +318,18 @@ auto main() -> int {
     test_support::expect_true(
         contains(export_failure.error_output, "exit code 9"), "ffmpeg failure should retain the process exit code");
 
+    // A file where the clips folder should go: the job fails before ffmpeg starts, and has to say so.
+    const Path blocked_input = root / "blocked.mp4";
+    touch(blocked_input);
+    std::ofstream {root / "blocked_chapters"} << "in the way";
+    const CliRunSnapshot blocked =
+        run_with({blocked_input.string(), json_config_path}, executable_path, probe_with_chapters);
+    test_support::expect_eq(blocked.exit_code, CliExitCode::ExportFailure, "a blocked folder should use exit code 2");
+    test_support::expect_true(contains(blocked.error_output, "Failed to create output directory"),
+        "a job that fails before its first chapter should say why");
+    test_support::expect_true(
+        contains(blocked.output, "Summary: exported=0, failed=1"), "and its chapters should count as failed");
+
     auto duration_mismatch_call = size_t {0};
     const ProcessExecutor duration_mismatch_executor = [&duration_mismatch_call](
                                                            const ProcessRequest& request) -> ProcessResult {
@@ -340,8 +356,8 @@ auto main() -> int {
     const CliRunSnapshot help = run_with({"--help"}, executable_path);
     test_support::expect_eq(help.exit_code, CliExitCode::Success, "help should succeed");
     test_support::expect_true(
-        contains(help.output, "VidChopperCLI.exe <input-video>"), "help should show direct syntax");
-    test_support::expect_true(contains(help.output, "VidChopperCLI.exe chop"), "help should show chop syntax");
+        contains(help.output, "  " + program + " <input-video>"), "help should show direct syntax");
+    test_support::expect_true(contains(help.output, "  " + program + " chop"), "help should show chop syntax");
     test_support::expect_true(help.error_output.empty(), "help should not print errors");
 
     const CliRunSnapshot version = run_with({"--version"}, executable_path);

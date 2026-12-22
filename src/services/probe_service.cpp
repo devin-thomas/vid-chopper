@@ -1,6 +1,7 @@
 #include "services/probe_service.hpp"
 
 #include "core/path_utils.hpp"
+#include "core/string_utils.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -8,11 +9,12 @@
 #include <charconv>
 #include <cctype>
 #include <cmath>
-#include <cstdlib>
 #include <format>
 #include <limits>
+#include <locale>
 #include <optional>
 #include <ranges>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +25,10 @@ namespace vidchopper {
 namespace {
 
 using Json = nlohmann::json;
+
+// FFmpeg counts time in signed 64-bit microseconds, so no real file reports more. It also keeps every later
+// calculation in milliseconds inside 64 bits.
+constexpr auto maximum_media_seconds = f64 {9223372036854.0};
 
 [[nodiscard]] auto bounded_context(std::string context) -> std::string {
     constexpr auto maximum_bytes = size_t {4096};
@@ -61,9 +67,13 @@ using Json = nlohmann::json;
     } else {
         return std::nullopt;
     }
-    char* end = nullptr;
-    const double seconds = std::strtod(text.c_str(), &end);
-    if (end != text.c_str() + text.size() || !std::isfinite(seconds) || seconds < 0.0) {
+    // Not strtod: it reads the decimal point of the user's locale, which Qt applies to the whole process on Linux.
+    auto stream = std::istringstream {text};
+    stream.imbue(std::locale::classic());
+    auto seconds = f64 {0.0};
+    stream >> seconds;
+    const bool whole_text = !stream.fail() && stream.peek() == std::istringstream::traits_type::eof();
+    if (!whole_text || !std::isfinite(seconds) || seconds < 0.0 || seconds > maximum_media_seconds) {
         return std::nullopt;
     }
     return static_cast<u64>((seconds * 1000.0) + 0.5);
@@ -198,15 +208,23 @@ using Json = nlohmann::json;
         }
         const std::optional<u64> start = parse_seconds(chapter["start_time"]);
         const std::optional<u64> end = parse_seconds(chapter["end_time"]);
-        if (!start.has_value() || !end.has_value() || *end <= *start) {
+        if (!start.has_value() || !end.has_value()) {
             return std::nullopt;
+        }
+        // Editors write markers as chapters with no length. There is nothing in them to cut, and they are no reason to
+        // refuse the video.
+        if (*end <= *start) {
+            continue;
         }
         auto title = std::format("Chapter {}", index + 1);
         if (chapter.contains("tags") && chapter["tags"].is_object() && chapter["tags"].contains("title")) {
             if (!chapter["tags"]["title"].is_string()) {
                 return std::nullopt;
             }
-            title = chapter["tags"]["title"].get<std::string>();
+            // MP4 files hold an empty title where a chapter has none.
+            if (std::string text = chapter["tags"]["title"].get<std::string>(); !trim_copy(text).empty()) {
+                title = std::move(text);
+            }
         }
         metadata.embedded_chapters.push_back(
             ChapterSegment {.name = std::move(title), .start_ms = *start, .end_ms = *end});
@@ -271,7 +289,8 @@ auto parse_probe_output(const Path& executable, const Path& source_path, Process
     Json root;
     try {
         root = Json::parse(process.standard_output);
-    } catch (const Json::parse_error& error) {
+    } catch (const Json::exception& error) {
+        // Also catches out_of_range, which a number too large for a double (1e999) raises instead of parse_error.
         return failure(executable, source_path, std::move(process), error.what());
     }
     const std::optional<VideoMetadata> metadata = parse_metadata(root, source_path);

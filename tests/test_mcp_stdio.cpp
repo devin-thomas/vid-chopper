@@ -46,7 +46,8 @@ auto main() -> int {
     test_support::expect_true(::pipe(to_server) == 0 && ::pipe(from_server) == 0, "pipes should be created");
     test_support::expect_true(::dup2(to_server[0], STDIN_FILENO) >= 0, "stdin should be redirected");
     test_support::expect_true(::dup2(from_server[1], STDOUT_FILENO) >= 0, "stdout should be redirected");
-    static_cast<void>(::write(to_server[1], "client bytes\n", 13));
+    test_support::expect_eq(
+        ::write(to_server[1], "client bytes\n", 13), static_cast<ssize_t>(13), "the client writes its bytes");
     ::close(to_server[1]);
     ::close(to_server[0]);
     ::close(from_server[1]);
@@ -67,7 +68,8 @@ auto main() -> int {
         "the channel reads the client's bytes");
 
     // A stray write to stdout goes to stderr; only the channel writes to the client.
-    static_cast<void>(::write(STDOUT_FILENO, "stray text\n", 11));
+    test_support::expect_eq(
+        ::write(STDOUT_FILENO, "stray text\n", 11), static_cast<ssize_t>(11), "stray text can be written");
     test_support::expect_true(channel->write_bytes("protocol line\n"), "the channel writes to the client");
     channel.reset();
     test_support::expect_eq(

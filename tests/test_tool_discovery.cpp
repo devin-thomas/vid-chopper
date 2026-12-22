@@ -228,9 +228,25 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_true(!unparseable_result.ok(), "unparseable versions should be blocked");
 
 #ifndef _WIN32
+    // Snap, busybox and similar launchers are one program behind many links, and pick what to do by the name they were
+    // started with, so the link has to be run and not the file it leads to.
+    const Path launcher = copy_fixture(self, root, "launcher-unparseable");
+    const Path launcher_links = root / "launcher-links";
+    std::filesystem::create_directories(launcher_links);
+    std::filesystem::create_symlink(launcher, launcher_links / "ffmpeg");
+    const auto launcher_options = ToolDiscoveryOptions {
+        .executor = fake_executor(),
+        .path_environment = path_to_utf8(launcher_links),
+        .use_platform_defaults = false,
+    };
+    const ToolResolution launched = discover_tool(ToolKind::Ffmpeg, Path {"ffmpeg"}, launcher_options);
+    test_support::expect_true(launched.ok(), "a tool behind a multi-program launcher should be found");
+    test_support::expect_eq(launched.selected_path.filename(), Path {"ffmpeg"}, "the link itself should be run");
+
     const Path non_executable = copy_fixture(self, root, "non-executable-ffmpeg");
-    static_cast<void>(std::filesystem::permissions(
-        non_executable, std::filesystem::perms::owner_exec, std::filesystem::perm_options::remove));
+    static_cast<void>(std::filesystem::permissions(non_executable,
+        std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
+        std::filesystem::perm_options::remove));
     const ToolResolution non_executable_result = discover_tool(ToolKind::Ffmpeg, non_executable, deterministic_options);
     test_support::expect_true(!non_executable_result.ok(), "non-executable tools should be blocked");
 #endif

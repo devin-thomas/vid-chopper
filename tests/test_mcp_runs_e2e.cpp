@@ -514,7 +514,10 @@ auto make_video(const Path& target, const std::string& size, const int seconds_l
 #else
 // How many processes carry this marker in their command line (the encode of one test's output folder).
 [[nodiscard]] auto count_processes(const std::string& marker) -> int {
-    auto* const pipe = ::popen(("pgrep -f -- '" + marker + "' 2>/dev/null").c_str(), "r");
+    // The first character goes in brackets, so the pattern does not match the shell that carries it: pgrep leaves out
+    // its ancestors on macOS but not on Linux.
+    const std::string pattern = "[" + marker.substr(0, 1) + "]" + marker.substr(1);
+    auto* const pipe = ::popen(("pgrep -f -- '" + pattern + "' 2>/dev/null").c_str(), "r");
     if (pipe == nullptr) {
         return -1;
     }

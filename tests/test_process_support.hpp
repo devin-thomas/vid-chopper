@@ -64,11 +64,12 @@ inline auto write_file(const Path& path, const std::string& content) -> void {
     stream << content;
 }
 
+// Waits until the file has content: a file another process is writing exists before its text does.
 [[nodiscard]] inline auto wait_for_file(const Path& path, const std::chrono::milliseconds limit) -> bool {
     const auto deadline = std::chrono::steady_clock::now() + limit;
     while (std::chrono::steady_clock::now() < deadline) {
         auto error = std::error_code {};
-        if (std::filesystem::exists(path, error)) {
+        if (std::filesystem::exists(path, error) && std::filesystem::file_size(path, error) > 0 && !error) {
             return true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds {2});

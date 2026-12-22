@@ -175,6 +175,9 @@ struct World {
         if (platform == ConfigPlatform::Windows) {
             return roaming_app_data() / "Claude" / "claude_desktop_config.json";
         }
+        if (platform == ConfigPlatform::Linux) {
+            return home / ".config" / "Claude" / "claude_desktop_config.json";
+        }
         return home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json";
     }
 
@@ -196,10 +199,17 @@ struct World {
     }
 
     // The standard install of the fake machine's platform, as install discovery finds it without being told where it
-    // is: the app bundle on a Mac, the extracted ZIP folder under %LOCALAPPDATA%\Programs on Windows.
+    // is: the app bundle on a Mac, the extracted ZIP folder under %LOCALAPPDATA%\Programs on Windows, and what the
+    // archive's install.sh puts in ~/.local/bin on Linux.
     auto install_package() const -> Path {
-        if (platform != ConfigPlatform::Windows) {
+        if (platform == ConfigPlatform::MacOS) {
             return install_bundle();
+        }
+        if (platform == ConfigPlatform::Linux) {
+            const Path folder = home / ".local" / "bin";
+            make_executable(folder / "vidchopper", "cli bytes");
+            make_executable(folder / "vidchopper-mcp", "mcp bytes");
+            return folder / "vidchopper-mcp";
         }
         const Path folder = local_app_data() / "Programs" / "VidChopper";
         make_executable(folder / "VidChopperCLI.exe", "cli bytes");

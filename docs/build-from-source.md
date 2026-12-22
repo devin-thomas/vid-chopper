@@ -120,6 +120,39 @@ tier, the release-metadata checks and the docs lane stay in `tools/verify.ps1`. 
 time, and the script ends with a stage summary. Set `VIDCHOPPER_VERIFY_JOBS` to limit build parallelism and
 `VCPKG_DEFAULT_BINARY_CACHE` to choose the vcpkg binary cache directory.
 
+On Linux the Full tier also opens a generated video in the real window, drawn off screen. Run the tests as an ordinary
+user: root can write to folders and run files that the tests expect to be refused, so those scenarios are skipped or fail.
+
+## Sanitizers, fuzzing and media checks on Linux
+
+Three presets build the core, the command line and the MCP server with Clang 18 and instrumented dependencies
+(`tools/triplets`):
+
+```sh
+cmake --preset linux-asan && cmake --build --preset linux-asan --parallel     # addresses and undefined behavior
+ctest --test-dir build/linux-asan --output-on-failure
+cmake --preset linux-tsan && cmake --build --preset linux-tsan --parallel     # data races
+ctest --test-dir build/linux-tsan --output-on-failure
+cmake --preset linux-fuzz && cmake --build --preset linux-fuzz --parallel     # libFuzzer targets
+build/linux-fuzz/vidchopper_fuzz_mcp_request -fork=8 -max_total_time=600 /tmp/corpus tests/fuzz/corpus/mcp_request
+```
+
+`tests/fuzz` has one target for each kind of text that comes from outside: `timecode`, `chapter_file`, `settings_file`,
+`ffprobe_output`, `client_config` (the configuration files of the agent clients and the install manifest) and
+`mcp_request`. Each target also checks what the reader promises about the data it accepts, and `tests/fuzz/corpus` holds
+its first inputs. libFuzzer adds what it finds to the first folder it is given.
+
+`tools/media-matrix.py build/unix-core-release/VidChopperCLI` cuts generated videos that are awkward in one way each
+(variable frame rate, one key frame, audio layouts, subtitles, path names, 255 chapters and more) and compares every
+clip with its source, picture by picture. `--large` adds a source of more than 4 GiB.
+
+## Linux command-line archive
+
+`tools/package-linux-cli.sh --build` makes `dist/linux/VidChopper-<version>-linux-x64-cli.tar.gz` and its checksum. Build
+it on Ubuntu 24.04, so that it also runs on newer releases. The programs need only glibc. Packaging the same programs
+twice gives the same bytes. `tools/verify-linux-candidate.sh` checks an archive on a clean machine, first with `--bare`
+before FFmpeg is installed and then in full, and writes the evidence as JSON.
+
 ## GUI compile and smoke evidence
 
 With Qt 6.9 installed, configure a GUI build by pointing CMake at the Qt installation that contains
@@ -173,5 +206,5 @@ changes the stored preference.
 Record the source commit, OS/version/architecture, compiler, Qt version, FFmpeg and ffprobe paths and
 versions, lane outcome, and any failure or retest note in the [1.4.0 release evidence record](1.4.0-release-evidence.md).
 
-Linux package installation remains intentionally absent because public Linux packages are out of scope
-until 1.3.0.
+No Linux package is published yet. The checks of the first Linux command-line archive are in the
+[Linux command-line evidence record](linux-command-line-evidence.md).

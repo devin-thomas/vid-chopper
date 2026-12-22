@@ -97,9 +97,10 @@ auto verification() -> void {
     test_support::expect_true(acq_test::contains(tampered.problems.front(), "SHA-256"), "and the problem says why");
 
     const Package missing;
+    const InstallManifest complete = missing.manifest();
     std::filesystem::remove(missing.cli);
     test_support::expect_true(
-        !verify_install_manifest(missing.directory.path() / "m.json", missing.manifest()).ok, "a missing file fails");
+        !verify_install_manifest(missing.directory.path() / "m.json", complete).ok, "a missing file fails");
 
     // A link inside the package that leads outside it is not inside the package.
     test_links::scenario("a symbolic link to a file outside the package", []() -> void {

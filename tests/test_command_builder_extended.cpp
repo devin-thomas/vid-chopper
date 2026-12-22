@@ -382,6 +382,47 @@ auto main() -> int {
         test_support::expect_true(name_on != name_off, "sanitize on/off should differ for empty chapter name");
     }
 
+    // Subtitles go into Matroska clips only. They have to start at their time in the clip and end no later than the
+    // clip.
+    {
+        auto metadata = make_metadata();
+        metadata.streams = {StreamMetadata {.index = 0, .codec_type = "video"},
+            StreamMetadata {.index = 1, .codec_type = "subtitle", .codec_name = "subrip"}};
+        const auto chapter = ChapterSegment {.name = "Talk", .start_ms = 1000, .end_ms = 3540};
+        const auto option = [&](const Path& output, const SeekMode seek, const std::string_view name) -> std::string {
+            auto settings = ExportSettings {};
+            settings.seek_mode = seek;
+            const std::vector<std::string> command =
+                build_ffmpeg_command(metadata, chapter, output, settings, EncoderEnvironment {});
+            const auto found = std::ranges::find(command, name);
+            return found == command.end() ? std::string {} : *std::next(found);
+        };
+        const auto in_clip =
+            std::string {"setts=ts='max(PTS,0)':duration='max(min(PTS+DURATION,2.540/TB)-max(PTS,0),0)'"};
+        test_support::expect_eq(option("/output/clip.mkv", SeekMode::Accurate, "-c:s"),
+            std::string {"copy"},
+            "text that Matroska can hold should be copied");
+        test_support::expect_eq(option("/output/clip.mkv", SeekMode::Accurate, "-bsf:s"),
+            in_clip,
+            "copied subtitles should be cut to the clip");
+        test_support::expect_eq(option("/output/clip.mkv", SeekMode::Fast, "-bsf:s"),
+            in_clip,
+            "a fast cut should cut subtitles to the clip");
+        test_support::expect_true(option("/output/clip.mp4", SeekMode::Accurate, "-bsf:s").empty(),
+            "an MP4 clip carries no subtitles to cut");
+
+        metadata.streams.back().codec_name = "mov_text";
+        test_support::expect_true(option("/output/clip.mkv", SeekMode::Accurate, "-c:s").empty(),
+            "text that Matroska cannot hold should be converted");
+        test_support::expect_eq(option("/output/clip.mkv", SeekMode::Accurate, "-bsf:s"),
+            std::string {"setts=ts='max((PTS-1.000/TB),0)':"
+                         "duration='max(min((PTS-1.000/TB)+DURATION,2.540/TB)-max((PTS-1.000/TB),0),0)'"},
+            "converted subtitles should also be moved to their time in the clip");
+        test_support::expect_eq(option("/output/clip.mkv", SeekMode::Fast, "-bsf:s"),
+            in_clip,
+            "a fast cut moves converted subtitles itself");
+    }
+
     // output_path_for: custom naming pattern with %source%
     {
         auto metadata = make_metadata();
