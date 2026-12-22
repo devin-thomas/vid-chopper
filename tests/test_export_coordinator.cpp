@@ -11,6 +11,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
@@ -40,6 +41,68 @@ namespace {
 
 [[nodiscard]] auto chapters() -> std::vector<ChapterSegment> {
     return {{.name = "Match", .start_ms = 0, .end_ms = 2000}};
+}
+
+// Three chapters, where FFmpeg fails halfway through the second one, the way it does when the disk is full.
+auto continuing_a_failed_export(const Path& root) -> void {
+    const Path folder = root / "continued";
+    const auto three = std::vector<ChapterSegment> {
+        {.name = "One", .start_ms = 0, .end_ms = 1000},
+        {.name = "Two", .start_ms = 1000, .end_ms = 2000},
+        {.name = "Three", .start_ms = 2000, .end_ms = 3000},
+    };
+    auto video = metadata(root / "source.mp4");
+    video.duration_ms = 3000;
+    auto settings = ExportSettings {};
+    settings.verify_output_durations = false;
+
+    auto written = std::vector<std::string> {};
+    auto disk_full = std::atomic_bool {true};
+    const auto ffmpeg = [&written, &disk_full](const ProcessRequest& request) -> ProcessResult {
+        const auto output = Path {request.arguments.back()};
+        written.push_back(output.filename().string());
+        std::ofstream {output} << "clip";
+        if (disk_full && output.filename() == "02 - Two.mp4") {
+            return ProcessResult {
+                .state = ProcessExitState::NonzeroExit, .exit_code = 1, .standard_error = "No space left on device"};
+        }
+        return ProcessResult {.state = ProcessExitState::Success};
+    };
+    auto coordinator = ExportCoordinator {ffmpeg};
+    auto finished = QSignalSpy {&coordinator, &ExportCoordinator::finished};
+    test_support::expect_true(!coordinator.continue_export(), "there is nothing to continue before an export");
+    coordinator.start_export(video, three, folder, settings, EncoderEnvironment {});
+    test_support::expect_true(finished.wait(2000), "the failed export ends");
+
+    const auto after_failure = std::vector {ClipState::Saved, ClipState::Failed, ClipState::NotSaved};
+    test_support::expect_true(coordinator.clip_states() == after_failure, "each clip says how it ended");
+    test_support::expect_eq(
+        coordinator.failure_summary(), QString {"The disk is full."}, "the reason is in plain words");
+    test_support::expect_true(std::filesystem::exists(folder / "01 - One.mp4"), "the finished clip stays");
+    test_support::expect_true(!std::filesystem::exists(folder / "02 - Two.mp4"), "the half-written clip is removed");
+
+    disk_full = false;
+    written.clear();
+    test_support::expect_true(coordinator.continue_export(), "the rest can be exported");
+    test_support::expect_true(finished.wait(2000), "the second run ends");
+    const auto rest = std::vector<std::string> {"02 - Two.mp4", "03 - Three.mp4"};
+    test_support::expect_true(written == rest, "only the missing clips are written, under their own numbers");
+    const auto all_saved = std::vector {ClipState::Saved, ClipState::Saved, ClipState::Saved};
+    test_support::expect_true(coordinator.clip_states() == all_saved, "every clip is saved");
+    auto manifest = std::ifstream {folder / "vidchopper-manifest.json"};
+    const auto text = std::string {std::istreambuf_iterator<char> {manifest}, {}};
+    test_support::expect_true(
+        text.find("\"processState\": \"planned\"") == std::string::npos, "the manifest covers both runs");
+    test_support::expect_true(!coordinator.continue_export(), "nothing is left to continue");
+
+    // A file nobody was asked about is never replaced or removed.
+    written.clear();
+    coordinator.start_export(video, three, folder, settings, EncoderEnvironment {});
+    test_support::expect_true(finished.wait(2000), "the refused export ends");
+    test_support::expect_true(written.empty(), "nothing is written over existing clips");
+    test_support::expect_true(std::filesystem::exists(folder / "01 - One.mp4"), "and they are still there");
+    coordinator.forget_run();
+    test_support::expect_true(coordinator.clip_states().empty(), "an edit clears the last run");
 }
 
 } // namespace
@@ -163,6 +226,8 @@ auto main(int argc, char* argv[]) -> int {
         "coordinator destruction should cancel shared execution");
     QCoreApplication::processEvents();
     test_support::expect_eq(late_deliveries, 0, "destroyed coordinator should not receive late completion");
+
+    continuing_a_failed_export(root);
 
     std::filesystem::remove_all(root, cleanup_error);
     static_cast<void>(application);

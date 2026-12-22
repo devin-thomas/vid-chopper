@@ -453,6 +453,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/still_loader.hpp
         src/qt/theme.cpp
         src/qt/theme.hpp
+        src/qt/ui/agent_dialog.cpp
+        src/qt/ui/agent_dialog.hpp
         src/qt/ui/chapter_list.cpp
         src/qt/ui/chapter_list.hpp
         src/qt/ui/controls.cpp
@@ -465,15 +467,12 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/dialogs.hpp
         src/qt/ui/export_bar.cpp
         src/qt/ui/export_bar.hpp
-        src/qt/ui/fact_rows.hpp
         src/qt/ui/filmstrip.cpp
         src/qt/ui/filmstrip.hpp
         src/qt/ui/log_view_controller.cpp
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
-        src/qt/ui/mcp_setup_dialog.cpp
-        src/qt/ui/mcp_setup_dialog.hpp
         src/qt/ui/notice.cpp
         src/qt/ui/notice.hpp
         src/qt/ui/presentation_controller.cpp
@@ -555,6 +554,50 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_warnings(vidchopper_test_app_settings)
         add_test(NAME qt.vidchopper_test_app_settings COMMAND vidchopper_test_app_settings)
         set_tests_properties(qt.vidchopper_test_app_settings PROPERTIES LABELS "qt")
+
+        add_executable(vidchopper_test_chapter_document
+            tests/test_chapter_document.cpp
+            src/qt/services/chapter_document.cpp
+            src/qt/services/chapter_document.hpp
+        )
+        target_include_directories(vidchopper_test_chapter_document PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_chapter_document PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            Qt6::Test
+            vidchopper_core
+        )
+        apply_vidchopper_display_version(vidchopper_test_chapter_document)
+        apply_vidchopper_warnings(vidchopper_test_chapter_document)
+        add_test(NAME qt.vidchopper_test_chapter_document COMMAND vidchopper_test_chapter_document)
+        set_tests_properties(qt.vidchopper_test_chapter_document PROPERTIES
+            LABELS "qt"
+        )
+
+        add_executable(vidchopper_test_still_loader
+            tests/test_still_loader.cpp
+            src/qt/services/still_loader.cpp
+            src/qt/services/still_loader.hpp
+        )
+        target_include_directories(vidchopper_test_still_loader PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_still_loader PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            vidchopper_services
+        )
+        apply_vidchopper_display_version(vidchopper_test_still_loader)
+        apply_vidchopper_warnings(vidchopper_test_still_loader)
+        add_test(NAME qt.vidchopper_test_still_loader COMMAND vidchopper_test_still_loader)
+        set_tests_properties(qt.vidchopper_test_still_loader PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
 
         add_executable(vidchopper_test_log_view_controller
             tests/test_log_view_controller.cpp
@@ -659,33 +702,34 @@ if(VIDCHOPPER_BUILD_GUI)
         add_test(NAME qt.vidchopper_test_mcp_setup_controller COMMAND vidchopper_test_mcp_setup_controller)
         set_tests_properties(qt.vidchopper_test_mcp_setup_controller PROPERTIES LABELS "qt")
 
-        add_executable(vidchopper_test_mcp_setup_dialog
-            tests/test_mcp_setup_dialog.cpp
+        add_executable(vidchopper_test_agent_dialog
+            tests/test_agent_dialog.cpp
             src/qt/theme.cpp
             src/qt/theme.hpp
             resources/app_icon.qrc
             src/qt/services/mcp_setup_controller.cpp
             src/qt/services/mcp_setup_controller.hpp
-            src/qt/ui/mcp_setup_dialog.cpp
-            src/qt/ui/mcp_setup_dialog.hpp
-            src/qt/ui/fact_rows.hpp
+            src/qt/ui/agent_dialog.cpp
+            src/qt/ui/agent_dialog.hpp
+            src/qt/ui/controls.cpp
+            src/qt/ui/controls.hpp
         )
-        target_include_directories(vidchopper_test_mcp_setup_dialog PRIVATE
+        target_include_directories(vidchopper_test_agent_dialog PRIVATE
             "${PROJECT_SOURCE_DIR}/src"
             "${PROJECT_SOURCE_DIR}/tests"
         )
-        target_link_libraries(vidchopper_test_mcp_setup_dialog PRIVATE
+        target_link_libraries(vidchopper_test_agent_dialog PRIVATE
             Qt6::Core
             Qt6::Gui
             Qt6::Widgets
             Qt6::Test
             vidchopper_acquisition
         )
-        apply_vidchopper_display_version(vidchopper_test_mcp_setup_dialog)
-        apply_vidchopper_warnings(vidchopper_test_mcp_setup_dialog)
-        add_test(NAME qt.vidchopper_test_mcp_setup_dialog COMMAND vidchopper_test_mcp_setup_dialog)
+        apply_vidchopper_display_version(vidchopper_test_agent_dialog)
+        apply_vidchopper_warnings(vidchopper_test_agent_dialog)
+        add_test(NAME qt.vidchopper_test_agent_dialog COMMAND vidchopper_test_agent_dialog)
         # The screen is drawn off screen, so the test never opens a window on the machine running it.
-        set_tests_properties(qt.vidchopper_test_mcp_setup_dialog PROPERTIES
+        set_tests_properties(qt.vidchopper_test_agent_dialog PROPERTIES
             LABELS "qt"
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         )

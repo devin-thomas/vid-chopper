@@ -62,7 +62,7 @@ private slots:
     void split_selected_chapter();
     void remove_chapter(int index);
     void open_settings();
-    void open_mcp_setup();
+    void open_agent_dialog();
     void open_command_box();
     void show_about();
     void start_export();

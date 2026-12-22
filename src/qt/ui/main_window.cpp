@@ -12,6 +12,7 @@
 #include "qt/services/session_controller.hpp"
 #include "qt/services/still_loader.hpp"
 #include "qt/theme.hpp"
+#include "qt/ui/agent_dialog.hpp"
 #include "qt/ui/chapter_list.hpp"
 #include "qt/ui/controls.hpp"
 #include "qt/ui/cut_view.hpp"
@@ -20,7 +21,6 @@
 #include "qt/ui/export_bar.hpp"
 #include "qt/ui/filmstrip.hpp"
 #include "qt/ui/log_view_controller.hpp"
-#include "qt/ui/mcp_setup_dialog.hpp"
 #include "qt/ui/notice.hpp"
 #include "qt/ui/presentation_controller.hpp"
 #include "qt/ui/settings_dialog.hpp"
@@ -285,7 +285,7 @@ auto MainWindow::create_actions() -> void {
     }
 
     auto* help_menu = menuBar()->addMenu("&Help");
-    add(help_menu, "Connect an &agent…", {}, &MainWindow::open_mcp_setup);
+    add(help_menu, "Connect an &agent…", {}, &MainWindow::open_agent_dialog);
     add(help_menu, "VidChopper &guide", {}, []() {
         QDesktopServices::openUrl(QUrl {QStringLiteral("https://vidchopper.app/docs")});
     });
@@ -894,9 +894,9 @@ auto MainWindow::format_summary() const -> QString {
     return type;
 }
 
-void MainWindow::open_mcp_setup() {
+void MainWindow::open_agent_dialog() {
     const Path running = qstring_to_path(QApplication::applicationFilePath());
-    auto dialog = McpSetupDialog {current_discovery_environment(running), current_client_environment(), this};
+    auto dialog = AgentDialog {current_discovery_environment(running), current_client_environment(), this};
     dialog.exec();
 }
 
