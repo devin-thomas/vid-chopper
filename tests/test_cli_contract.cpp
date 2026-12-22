@@ -318,6 +318,18 @@ auto main() -> int {
     const ProcessExecutor duration_mismatch_executor = [&duration_mismatch_call](
                                                            const ProcessRequest& request) -> ProcessResult {
         ++duration_mismatch_call;
+    // A file where the clips folder should go: the job fails before ffmpeg starts, and has to say so.
+    const Path blocked_input = root / "blocked.mp4";
+    touch(blocked_input);
+    std::ofstream {root / "blocked_chapters"} << "in the way";
+    const CliRunSnapshot blocked =
+        run_with({blocked_input.string(), json_config_path}, executable_path, probe_with_chapters);
+    test_support::expect_eq(blocked.exit_code, CliExitCode::ExportFailure, "a blocked folder should use exit code 2");
+    test_support::expect_true(contains(blocked.error_output, "Failed to create output directory"),
+        "a job that fails before its first chapter should say why");
+    test_support::expect_true(
+        contains(blocked.output, "Summary: exported=0, failed=1"), "and its chapters should count as failed");
+
         if (duration_mismatch_call == 1) {
             return probe_with_chapters(request);
         }
