@@ -1,4 +1,5 @@
 #include "cli/chapter_source_policy.hpp"
+#include "cli/cli_arguments.hpp"
 #include "test_support.hpp"
 
 #include <string>
@@ -29,7 +30,8 @@ auto main() -> int {
     const std::string guidance = chapter_source_guidance(embedded);
     test_support::expect_true(
         contains(guidance, "Embedded chapters were found"), "embedded metadata should produce explicit rerun guidance");
-    test_support::expect_true(contains(guidance, R"(VidChopperCLI.exe "C:\match clips\round \"one\".mkv" --embedded)"),
+    test_support::expect_true(
+        contains(guidance, std::string {cli_program_name()} + R"( "C:\match clips\round \"one\".mkv" --embedded)"),
         "rerun guidance should preserve spaces and quotes using Windows argument escaping");
 
     const auto without_embedded = metadata(Path {"plain.mkv"}, false);
