@@ -14,6 +14,7 @@
 #endif
 #endif
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -390,6 +391,34 @@ auto main(const int argument_count, char** arguments) -> int {
         .arguments = {"--spawn-descendant", descendant_pid_file.string()},
         .timeout = std::chrono::milliseconds {250},
     });
+    // Children started at the same time on several threads. One that inherited another's output pipe would keep it
+    // open, and the short run would not end before the long one does.
+    {
+        auto stop = std::atomic<bool> {false};
+        auto long_runs = std::vector<std::thread> {};
+        for (auto thread = 0; thread < 8; ++thread) {
+            long_runs.emplace_back([&self, &stop]() -> void {
+                while (!stop.load()) {
+                    static_cast<void>(run_process(ProcessRequest {.executable = self, .arguments = {"--sleep"}}));
+                }
+            });
+        }
+        auto slowest = std::chrono::steady_clock::duration::zero();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds {8};
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto started = std::chrono::steady_clock::now();
+            const ProcessResult quick = run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}});
+            test_support::expect_eq(quick.exit_code, i32 {7}, "a short run should finish");
+            slowest = (std::max)(slowest, std::chrono::steady_clock::now() - started);
+        }
+        stop.store(true);
+        for (std::thread& thread : long_runs) {
+            thread.join();
+        }
+        test_support::expect_true(
+            slowest < std::chrono::milliseconds {1000}, "a short run should not wait for another run's child");
+    }
+
     test_support::expect_eq(descendant.state, ProcessExitState::TimedOut, "timeout should terminate the process group");
     auto descendant_pid = pid_t {0};
     for (auto attempt = 0; attempt < 50 && descendant_pid == 0; ++attempt) {

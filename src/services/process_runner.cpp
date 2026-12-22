@@ -23,6 +23,7 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <string_view>
 #include <thread>
@@ -291,7 +292,14 @@ inline constexpr auto process_termination_grace = std::chrono::milliseconds {250
     }
     read_end.reset(descriptors[0]);
     write_end.reset(descriptors[1]);
-    return true;
+    return set_close_on_exec(descriptors[0]) && set_close_on_exec(descriptors[1]);
+}
+
+// Held from the first pipe to the fork, so no other thread forks between a pipe's creation and its close-on-exec mark
+// (macOS has no pipe2 to do both at once).
+[[nodiscard]] auto child_start_mutex() -> std::mutex& {
+    static auto mutex = std::mutex {};
+    return mutex;
 }
 
 auto report_child_start_error(
@@ -299,6 +307,8 @@ auto report_child_start_error(
     const auto error = ChildStartError {.operation = operation, .error_number = error_number};
     const auto* bytes = reinterpret_cast<const char*>(&error);
     size_t written = size_t {0};
+// Both ends close when a child executes. A child that inherited the write end of another child's pipe would keep that
+// pipe open, and the runner that reads it would wait for the wrong process to end.
     while (written < sizeof(error)) {
         const ssize_t count = ::write(descriptor, bytes + written, sizeof(error) - written);
         if (count > 0) {
@@ -559,14 +569,9 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
             .error_message = posix_error_message("Could not create process pipes", errno),
         };
     }
-    if (!set_close_on_exec(startup_error_write.get())) {
-        return ProcessResult {
-            .state = ProcessExitState::FailedStart,
-            .error_message = posix_error_message("Could not configure startup pipe", errno),
-        };
-    }
     if (!set_nonblocking(stdout_read.get()) || !set_nonblocking(stderr_read.get())) {
         return ProcessResult {
+    auto start_lock = std::unique_lock<std::mutex> {child_start_mutex()};
             .state = ProcessExitState::FailedStart,
             .error_message = posix_error_message("Could not configure output pipes", errno),
         };
@@ -590,7 +595,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     auto go_read = FileDescriptor {};
     auto go_write = FileDescriptor {};
     if (containment_requires_registration()) {
-        if (!create_pipe(go_read, go_write) || !set_close_on_exec(go_write.get())) {
+        if (!create_pipe(go_read, go_write)) {
             return ProcessResult {
                 .state = ProcessExitState::FailedStart,
                 .error_message = posix_error_message("Could not create the containment pipe", errno),
@@ -696,6 +701,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         // Without a registered group the child is not released: closing the pipe makes it exit before exec.
         group_registered = contain_process_group(child);
         if (group_registered) {
+    start_lock.unlock();
             const char go = 1;
             while (::write(go_write.get(), &go, 1) < 0 && errno == EINTR) {
             }
