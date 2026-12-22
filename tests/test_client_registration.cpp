@@ -198,6 +198,15 @@ auto windows_and_linux_paths() -> void {
         test_support::expect_eq(
             status.config_path, world.home / ".config" / "Claude" / "claude_desktop_config.json", "~/.config/Claude");
         test_support::expect_true(!status.installed, "not installed");
+
+        auto moved = world.client_environment();
+        moved.xdg_config_home = world.home / "settings";
+        std::filesystem::create_directories(*moved.xdg_config_home / "Claude");
+        const ClientStatus elsewhere = inspect_client(ClientKind::ClaudeDesktop, moved, std::nullopt);
+        test_support::expect_true(elsewhere.installed, "found by its folder under XDG_CONFIG_HOME");
+        test_support::expect_eq(elsewhere.config_path,
+            *moved.xdg_config_home / "Claude" / "claude_desktop_config.json",
+            "$XDG_CONFIG_HOME/Claude");
     }
 }
 

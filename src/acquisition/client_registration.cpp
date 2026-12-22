@@ -309,7 +309,8 @@ struct FileView {
     if (environment.platform == ConfigPlatform::MacOS) {
         return *environment.home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json";
     }
-    return *environment.home / ".config" / "Claude" / "claude_desktop_config.json";
+    return environment.xdg_config_home.value_or(*environment.home / ".config") / "Claude"
+        / "claude_desktop_config.json";
 }
 
 [[nodiscard]] auto inspect_desktop(
@@ -705,6 +706,10 @@ auto current_client_environment() -> ClientEnvironment {
     if (config.platform == ConfigPlatform::Windows) {
         environment.roaming_app_data = environment_path("APPDATA");
         environment.local_app_data = environment_path("LOCALAPPDATA");
+    }
+    if (config.platform == ConfigPlatform::Linux && config.xdg_config_home.has_value()
+        && config.xdg_config_home->is_absolute()) {
+        environment.xdg_config_home = config.xdg_config_home;
     }
     if (const std::optional<Path> path = environment_path("PATH"); path.has_value()) {
         const std::string text = path_to_utf8(*path);

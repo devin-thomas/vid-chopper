@@ -46,6 +46,8 @@ struct ClientEnvironment {
     // Windows %APPDATA% and %LOCALAPPDATA%.
     std::optional<Path> roaming_app_data;
     std::optional<Path> local_app_data;
+    // Linux $XDG_CONFIG_HOME, when it is an absolute path as its specification requires.
+    std::optional<Path> xdg_config_home;
     // CLAUDE_CONFIG_DIR and CODEX_HOME when set.
     std::optional<Path> claude_config_dir;
     std::optional<Path> codex_home;
