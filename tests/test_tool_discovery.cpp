@@ -229,8 +229,9 @@ auto main(const int argument_count, char** arguments) -> int {
 
 #ifndef _WIN32
     const Path non_executable = copy_fixture(self, root, "non-executable-ffmpeg");
-    static_cast<void>(std::filesystem::permissions(
-        non_executable, std::filesystem::perms::owner_exec, std::filesystem::perm_options::remove));
+    static_cast<void>(std::filesystem::permissions(non_executable,
+        std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
+        std::filesystem::perm_options::remove));
     const ToolResolution non_executable_result = discover_tool(ToolKind::Ffmpeg, non_executable, deterministic_options);
     test_support::expect_true(!non_executable_result.ok(), "non-executable tools should be blocked");
 #endif

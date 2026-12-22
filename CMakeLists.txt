@@ -49,6 +49,8 @@ add_library(vidchopper_core
     src/core/command_builder.hpp
     src/core/encoder_model.cpp
     src/core/encoder_model.hpp
+        # Leaving out members that keep their default is how designated initializers are used throughout.
+        target_compile_options("${target_name}" PRIVATE -Wno-missing-field-initializers)
     src/core/enum_utils.hpp
     src/core/models.hpp
     src/core/process_arguments.cpp
