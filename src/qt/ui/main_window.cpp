@@ -50,6 +50,7 @@
 #include <QSettings>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QStringList>
 #include <QTimer>
 #include <QToolButton>
 #include <QUndoStack>
@@ -139,6 +140,38 @@ constexpr auto quit_wait_ms = 5000;
             return candidate;
         }
     }
+}
+
+// What is wrong with one of the two programs, or empty when there is only the fact that it was not found.
+[[nodiscard]] auto tool_problem(const ToolResolution& tool) -> QString {
+    if (tool.ok()) {
+        return {};
+    }
+    const QString name = tool.kind == ToolKind::Ffmpeg ? QStringLiteral("FFmpeg") : QStringLiteral("ffprobe");
+    const auto present = std::ranges::find_if(tool.diagnostics, &ToolCandidateDiagnostic::exists);
+    if (present != tool.diagnostics.end()) {
+        const QString path = path_to_display(present->candidate);
+        if (tool.version != ToolVersion {} && !is_supported_tool_version(tool.version)) {
+            return QStringLiteral("The %1 at %2 is version %3. VidChopper works with versions 6.1 through 9.")
+                .arg(name, path, utf8_to_qstring(format_tool_version(tool.version)));
+        }
+        return QStringLiteral("The %1 at %2 doesn't run.").arg(name, path);
+    }
+    if (!tool.diagnostics.empty() && tool.diagnostics.back().source == ToolDiscoverySource::ConfiguredPath) {
+        return QStringLiteral("%1 is not at %2, the location in Settings.")
+            .arg(name, path_to_display(tool.diagnostics.back().candidate));
+    }
+    return {};
+}
+
+[[nodiscard]] auto missing_tools_text(const ToolDiscoveryResult& result) -> QString {
+    auto problems = QStringList {tool_problem(result.ffmpeg), tool_problem(result.ffprobe)};
+    problems.removeAll(QString {});
+    if (!problems.isEmpty()) {
+        return problems.join(QLatin1Char('\n'));
+    }
+    return result.ffmpeg.ok() ? QStringLiteral("FFmpeg was found, but not ffprobe, which comes with it.")
+                              : QStringLiteral("FFmpeg was not found on this computer.");
 }
 
 } // namespace
@@ -583,11 +616,12 @@ auto MainWindow::handle_tools_checked(const ToolDiscoveryResult& result) -> void
     const QString status = result.ok() ? QStringLiteral("FFmpeg %1 and ffprobe %2 found.")
                                              .arg(utf8_to_qstring(format_tool_version(result.ffmpeg.version)),
                                                  utf8_to_qstring(format_tool_version(result.ffprobe.version)))
-                                       : utf8_to_qstring(result.failure_reason);
+                                       : missing_tools_text(result);
     if (settings_dialog_ != nullptr) {
         settings_dialog_->set_ffmpeg_status(status);
     }
-    log_->append(result.ok() ? LogCategory::App : LogCategory::Error, status);
+    log_->append(result.ok() ? LogCategory::App : LogCategory::Error,
+        result.ok() ? status : utf8_to_qstring(result.failure_reason));
     if (result.ok()) {
         static_cast<void>(gpu_detector_->detect(path_to_qstring(path_from_utf8(settings_.ffmpeg_path))));
     }

@@ -47,6 +47,10 @@ Filmstrip::Filmstrip(ChapterDocument& document, StillLoader& loader, QWidget* pa
 }
 
 auto Filmstrip::set_locked(const bool locked) -> void {
+    // Every edit asks for this, also the ones a drag makes. Only a change may end the drag.
+    if (locked == locked_) {
+        return;
+    }
     locked_ = locked;
     drag_.reset();
     unsetCursor();

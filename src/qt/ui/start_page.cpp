@@ -223,6 +223,8 @@ auto StartPage::show_tools_missing(const QString& detail) -> void {
     tools_detail_->setVisible(!detail.isEmpty());
     copy_button_->setText(" Copy");
     setCurrentIndex(2);
+    // Otherwise the first button has the focus, and looks chosen before Tab is pressed.
+    setFocus();
 }
 
 auto StartPage::set_drop_target(const bool over) -> void {

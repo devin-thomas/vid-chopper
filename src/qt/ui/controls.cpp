@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QPainter>
 #include <QStyle>
+#include <QStyleOptionFrame>
 
 #include <utility>
 
@@ -181,6 +182,25 @@ void InlineEdit::keyPressEvent(QKeyEvent* event) {
 void InlineEdit::focusInEvent(QFocusEvent* event) {
     QLineEdit::focusInEvent(event);
     emit focused();
+}
+
+void InlineEdit::paintEvent(QPaintEvent* event) {
+    auto option = QStyleOptionFrame {};
+    initStyleOption(&option);
+    // QLineEdit keeps this much room beside its text.
+    constexpr auto text_margin = 2;
+    const QRect space =
+        style()->subElementRect(QStyle::SE_LineEditContents, &option, this).adjusted(text_margin, 0, -text_margin, 0);
+    if (hasFocus() || fontMetrics().horizontalAdvance(text()) <= space.width()) {
+        QLineEdit::paintEvent(event);
+        return;
+    }
+    auto painter = QPainter {this};
+    style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, this);
+    painter.setPen(palette().color(QPalette::Text));
+    painter.drawText(space,
+        static_cast<int>(Qt::AlignLeft | Qt::AlignVCenter) | Qt::TextSingleLine,
+        fontMetrics().elidedText(text(), Qt::ElideRight, space.width()));
 }
 
 auto InlineEdit::commit() -> void {

@@ -259,11 +259,14 @@ CutView::CutView(ChapterDocument& document, StillLoader& loader, QWidget* parent
     top->addWidget(segments);
     layout->addLayout(top);
 
-    auto* pictures = new QHBoxLayout {};
-    pictures->setSpacing(theme::scaled(8));
-    const auto add_side = [this, pictures](FrameView*& view, TextLabel*& name, TextLabel*& time) -> void {
-        auto* side = new QVBoxLayout {};
-        side->setSpacing(theme::scaled(6));
+    // One grid, so the two captions stay on one line when the pictures differ by a pixel.
+    auto* pictures = new QGridLayout {};
+    pictures->setHorizontalSpacing(theme::scaled(8));
+    pictures->setVerticalSpacing(theme::scaled(6));
+    pictures->setRowStretch(0, 1);
+    pictures->setRowStretch(3, 1);
+    const auto add_side = [this, pictures](
+                              const int column, FrameView*& view, TextLabel*& name, TextLabel*& time) -> void {
         view = new FrameView {this};
         name = new TextLabel {{}, {.size = 0.92, .tone = "dim", .elide = Qt::ElideRight}, this};
         time = new TextLabel {{}, {.size = 0.92, .tone = "faint"}, this};
@@ -271,14 +274,12 @@ CutView::CutView(ChapterDocument& document, StillLoader& loader, QWidget* parent
         caption->setSpacing(theme::scaled(8));
         caption->addWidget(name, 1);
         caption->addWidget(time);
-        side->addStretch(1);
-        side->addWidget(view);
-        side->addLayout(caption);
-        side->addStretch(1);
-        pictures->addLayout(side, 1);
+        pictures->addWidget(view, 1, column);
+        pictures->addLayout(caption, 2, column);
+        pictures->setColumnStretch(column, 1);
     };
-    add_side(before_, before_name_, before_time_);
-    add_side(after_, after_name_, after_time_);
+    add_side(0, before_, before_name_, before_time_);
+    add_side(1, after_, after_name_, after_time_);
     layout->addLayout(pictures, 1);
 
     failure_ = new TextLabel {{}, {.size = 0.92, .tone = "dim"}, this};

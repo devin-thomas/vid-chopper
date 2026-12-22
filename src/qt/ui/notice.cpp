@@ -22,7 +22,7 @@ Notice::Notice(QWidget& window, QWidget& anchor)
     , anchor_ {anchor} {
     setObjectName("Notice");
     auto* layout = new QHBoxLayout {this};
-    layout->setContentsMargins(theme::scaled(12), theme::scaled(6), theme::scaled(6), theme::scaled(6));
+    layout->setContentsMargins(theme::scaled(12), theme::scaled(4), theme::scaled(4), theme::scaled(4));
     text_ = new TextLabel {{}, {.elide = Qt::ElideMiddle}, this};
     layout->addWidget(text_);
     undo_ = make_button("Undo", ButtonKind::Normal, this);

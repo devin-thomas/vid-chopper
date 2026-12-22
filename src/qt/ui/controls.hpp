@@ -82,6 +82,8 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
+    // Text that does not fit ends in "…" until it is being edited.
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     auto commit() -> void;
