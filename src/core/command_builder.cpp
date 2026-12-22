@@ -28,6 +28,7 @@ constexpr auto audio_bitrate = std::string_view {"-b:a"};
 constexpr auto threads = std::string_view {"-threads"};
 constexpr auto map_metadata = std::string_view {"-map_metadata"};
 constexpr auto metadata = std::string_view {"-metadata"};
+constexpr auto subtitle_codec = std::string_view {"-c:s"};
 constexpr auto subtitle_filter = std::string_view {"-bsf:s"};
 constexpr auto movflags = std::string_view {"-movflags"};
 constexpr auto progress = std::string_view {"-progress"};
@@ -66,15 +67,36 @@ auto safe_source_extension(const VideoMetadata& metadata) -> std::string {
     return extension;
 }
 
-[[nodiscard]] auto has_subtitles(const VideoMetadata& metadata) -> bool {
-    return std::ranges::any_of(
-        metadata.streams, [](const StreamMetadata& stream) -> bool { return stream.codec_type == "subtitle"; });
+[[nodiscard]] auto seconds_text(const u64 milliseconds) -> std::string {
+    return std::format("{}.{:03}", milliseconds / 1000, milliseconds % 1000);
 }
 
-// FFmpeg's -t drops the subtitles that start after the clip, but one that is on screen at the cut keeps its whole
-// length, and the clip then lasts as long as its last subtitle. The setts packet filter ends each one with the clip.
-[[nodiscard]] auto subtitles_end_with_clip(const u64 duration_ms) -> std::string {
-    return std::format("setts=duration='min(DURATION,{}.{:03}/TB-PTS)'", duration_ms / 1000, duration_ms % 1000);
+// FFmpeg picks the first subtitles it can use. Text that Matroska can hold as it is gets copied: encoding it again
+// leaves its times unmoved by an -ss after the input, and FFmpeg 6.1 then also loses the last one before the cut.
+auto append_subtitle_arguments(std::vector<std::string>& command,
+    const VideoMetadata& metadata,
+    const ChapterSegment& chapter,
+    const ExportSettings& settings) -> void {
+    const auto subtitles = std::ranges::find(metadata.streams, "subtitle", &StreamMetadata::codec_type);
+    if (subtitles == metadata.streams.end()) {
+        return;
+    }
+    const bool copied =
+        subtitles->codec_name == "subrip" || subtitles->codec_name == "ass" || subtitles->codec_name == "webvtt";
+    if (copied) {
+        append(command, {ffmpeg_arg::subtitle_codec, "copy"});
+    }
+
+    // A subtitle on screen at either cut keeps its whole length, and the clip then lasts as long as its subtitles. The
+    // setts packet filter cuts each one to the clip.
+    const std::string time = copied || settings.seek_mode == SeekMode::Fast
+        ? std::string {"PTS"}
+        : std::format("(PTS-{}/TB)", seconds_text(chapter.start_ms));
+    append(command,
+        {ffmpeg_arg::subtitle_filter,
+            std::format("setts=ts='max({0},0)':duration='max(min({0}+DURATION,{1}/TB)-max({0},0),0)'",
+                time,
+                seconds_text(chapter.end_ms - chapter.start_ms))});
 }
 
 auto append_audio_arguments(std::vector<std::string>& command, const ExportSettings& settings) -> void {
@@ -240,8 +262,8 @@ auto build_ffmpeg_command(const VideoMetadata& metadata,
     append(command, {ffmpeg_arg::map_metadata, settings.copy_source_metadata ? "0" : "-1"});
     append(command, {ffmpeg_arg::metadata, "title=" + trim_copy(chapter.name)});
 
-    if (output_path.extension() == ".mkv" && has_subtitles(metadata)) {
-        append(command, {ffmpeg_arg::subtitle_filter, subtitles_end_with_clip(duration_ms)});
+    if (output_path.extension() == ".mkv") {
+        append_subtitle_arguments(command, metadata, chapter, settings);
     }
 
     if (output_path.extension() == ".mp4") {

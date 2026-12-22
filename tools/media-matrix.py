@@ -84,6 +84,22 @@ def check_duration(source: Path, clips: list[Path], chapters: list[tuple[str, fl
             raise Failed(f"{name}: lasts {lasts:.3f} s, planned {end - start:.3f} s")
 
 
+def check_subtitles(source: Path, clips: list[Path], chapters: list[tuple[str, float, float]]) -> None:
+    """Each subtitle that starts inside the chapter starts at its time in the clip, and none outlasts the clip.
+
+    FFmpeg 6.1 moves a whole clip later by the 23 ms its AAC sound starts early, hence the tolerance."""
+
+    def subtitles(path: Path) -> list[tuple[float, float]]:
+        packets = probe(path, "-select_streams", "s", "-show_entries", "packet=pts_time,duration_time")["packets"]
+        return [(float(packet["pts_time"]), float(packet["duration_time"])) for packet in packets]
+
+    for clip, (name, start, end) in zip(clips, chapters):
+        wanted = [(at - start, min(lasts, end - at)) for at, lasts in subtitles(source) if start <= at < end]
+        found = subtitles(clip)
+        if len(found) != len(wanted) or any(abs(a - b) > 0.03 for pair in zip(found, wanted) for a, b in zip(*pair)):
+            raise Failed(f"{name}: subtitles at {found}, expected {wanted}")
+
+
 def check_frames(source: Path, clips: list[Path], chapters: list[tuple[str, float, float]]) -> None:
     """The clip holds exactly the source's pictures from start up to end, each at its own time."""
     times, grays = frame_times(source), gray_steps(source)
@@ -238,7 +254,8 @@ CASES = [
     Case("audio shorter than the video", source("short-audio.mp4", *gray_source("25"), "-f", "lavfi", "-i", "sine=d=3", "-t", "10", *X264, "-c:a", "aac"), [("With", 0.0, 2.0), ("Without", 5.0, 8.0)], PICTURES),
     Case("ten-bit HEVC", source("ten.mkv", *gray_source("25", "128x128"), "-t", "10", "-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-x265-params", "log-level=error"), THREE, PICTURES),
     Case("VP9 and Opus", source("web.mkv", *gray_source("25"), "-f", "lavfi", "-i", "sine", "-t", "10", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-c:a", "libopus"), THREE, PICTURES),
-    Case("text subtitles beside the video", lambda folder: subtitled(folder), THREE, PICTURES),
+    Case("text subtitles beside the video", lambda folder: subtitled(folder), THREE, [*PICTURES, check_subtitles]),
+    Case("text subtitles in a clip longer than its start", lambda folder: subtitled(folder), [("Most of it", 1.5, 9.5)], [*PICTURES, check_subtitles]),
     audio("mono", "mono", ["-c:a", "aac"], 22050),
     audio("2.1", "2.1", ["-c:a", "flac"]),
     audio("quad", "quad", ["-c:a", "flac"]),
@@ -260,7 +277,9 @@ CASES = [
 
 
 def subtitled(folder: Path) -> Path:
-    (folder / "words.srt").write_text("1\n00:00:01,000 --> 00:00:09,000\nWords\n", encoding="utf-8")
+    words = [(0.25, 9.0), (1.0, 9.0), (2.75, 3.5), (4.1, 8.8), (6.04, 6.5), (8.5, 9.9)]
+    lines = [f"{n}\n00:00:{a:06.3f} --> 00:00:{b:06.3f}\nWords {n}\n".replace(".", ",") for n, (a, b) in enumerate(words, 1)]
+    (folder / "words.srt").write_text("\n".join(lines), encoding="utf-8")
     path = folder / "subtitled.mkv"
     ffmpeg(*gray_source("25"), "-i", folder / "words.srt", "-t", "10", *X264, "-c:s", "srt", path)
     return path
