@@ -1,5 +1,7 @@
 #include "qt/ui/presentation_controller.hpp"
 
+#include "qt/theme.hpp"
+
 #include <QApplication>
 #include <QEvent>
 #include <QFont>
@@ -50,19 +52,11 @@ auto PresentationController::apply_zoom_percent(const int zoom_percent, const bo
         font.setPointSizeF(static_cast<double>(base_font_point_size_) * static_cast<double>(zoom_percent_) / 100.0);
         qApp->setFont(font);
 
-        const auto control_padding = (std::max)(6, zoom_percent_ / 20);
-        const auto row_height = (std::max)(28, zoom_percent_ / 4);
-        const auto section_padding = (std::max)(4, zoom_percent_ / 30);
-        qApp->setStyleSheet(
-            QStringLiteral("QPushButton, QToolButton { padding:%1px %2px; }"
-                           "QLineEdit, QComboBox, QSpinBox { min-height:%3px; }"
-                           "QHeaderView::section { padding:%4px; }"
-                           "QProgressBar { min-height:%3px; }"
-                           "QPlainTextEdit { font-family:'Cascadia Mono','Consolas','Courier New',monospace; }")
-                .arg(control_padding)
-                .arg(control_padding * 2)
-                .arg(row_height)
-                .arg(section_padding));
+        const int previous = theme::zoom();
+        theme::set_zoom(*qApp, zoom_percent_);
+        if (window_ != nullptr) {
+            theme::rescale(*window_, previous, zoom_percent_);
+        }
     }
 
     emit zoom_changed(zoom_percent_, persist);

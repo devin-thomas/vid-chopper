@@ -1,5 +1,5 @@
 #include "mcp_setup_test_support.hpp"
-#include "qt/dark_palette.hpp"
+#include "qt/theme.hpp"
 #include "qt/ui/fact_rows.hpp"
 #include "qt/ui/mcp_setup_dialog.hpp"
 
@@ -368,7 +368,7 @@ auto main(int argc, char* argv[]) -> int {
     auto application = QApplication {argc, argv};
     // The screen as the app draws it.
     application.setStyle("Fusion");
-    apply_dark_palette(application);
+    theme::apply(application);
     opening_changes_nothing();
     keyboard_operation();
     cancellation();

@@ -73,7 +73,10 @@ auto LogViewController::set_expanded(const bool expanded) -> void {
 
     const auto blocker = QSignalBlocker {*toggle_button_};
     toggle_button_->setChecked(expanded);
-    toggle_button_->setText(expanded ? QStringLiteral("\u25be Hide Logs") : QStringLiteral("\u25b8 Show Logs"));
+    const auto label = expanded ? QStringLiteral("Hide log") : QStringLiteral("Show log");
+    toggle_button_->setText(label);
+    toggle_button_->setToolTip(label);
+    toggle_button_->setAccessibleName(label);
     panel_->setVisible(expanded);
 }
 

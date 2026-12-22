@@ -2,5 +2,26 @@
 <RCC version="1.0">
     <qresource prefix="/icons">
         <file alias="app_icon.png">app_icon.png</file>
+        <file alias="ui/check.png">icons/check.png</file>
+        <file alias="ui/chevron-down.png">icons/chevron-down.png</file>
+        <file alias="ui/chevron-left.png">icons/chevron-left.png</file>
+        <file alias="ui/chevron-right.png">icons/chevron-right.png</file>
+        <file alias="ui/chevron-up.png">icons/chevron-up.png</file>
+        <file alias="ui/chevrons-left.png">icons/chevrons-left.png</file>
+        <file alias="ui/chevrons-right.png">icons/chevrons-right.png</file>
+        <file alias="ui/circle-alert.png">icons/circle-alert.png</file>
+        <file alias="ui/circle-check.png">icons/circle-check.png</file>
+        <file alias="ui/copy.png">icons/copy.png</file>
+        <file alias="ui/download.png">icons/download.png</file>
+        <file alias="ui/ellipsis.png">icons/ellipsis.png</file>
+        <file alias="ui/folder-open.png">icons/folder-open.png</file>
+        <file alias="ui/redo-2.png">icons/redo-2.png</file>
+        <file alias="ui/scissors.png">icons/scissors.png</file>
+        <file alias="ui/scroll-text.png">icons/scroll-text.png</file>
+        <file alias="ui/search.png">icons/search.png</file>
+        <file alias="ui/trash-2.png">icons/trash-2.png</file>
+        <file alias="ui/triangle-alert.png">icons/triangle-alert.png</file>
+        <file alias="ui/undo-2.png">icons/undo-2.png</file>
+        <file alias="ui/x.png">icons/x.png</file>
     </qresource>
 </RCC>

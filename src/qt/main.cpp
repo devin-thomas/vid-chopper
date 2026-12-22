@@ -1,6 +1,6 @@
 #include "qt/app_settings.hpp"
-#include "qt/dark_palette.hpp"
 #include "qt/demo_launch_options.hpp"
+#include "qt/theme.hpp"
 #include "qt/ui/main_window.hpp"
 
 #include <QApplication>
@@ -50,7 +50,7 @@ auto main(int argc, char* argv[]) -> int {
     QApplication::setWindowIcon(QIcon(":/icons/app_icon.png"));
     app.setStyle(QStyleFactory::create("Fusion"));
 
-    vidchopper::apply_dark_palette(app);
+    vidchopper::theme::apply(app);
 
     auto window = vidchopper::MainWindow {parsed_demo_options.options};
     window.show();

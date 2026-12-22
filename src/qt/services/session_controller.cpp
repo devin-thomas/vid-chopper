@@ -56,12 +56,18 @@ auto SessionController::request_video_load(
         return false;
     }
 
+    load_cancelled_ = false;
     completion_ = std::move(completion);
     if (!probe_coordinator_->start_probe(ffprobe, normalize_path_for_storage(source))) {
         completion_ = {};
         return false;
     }
     return true;
+}
+
+auto SessionController::cancel_video_load() -> void {
+    load_cancelled_ = probe_coordinator_->busy();
+    probe_coordinator_->cancel();
 }
 
 auto SessionController::set_output_directory(const Path& path, const bool overridden) -> void {
@@ -85,6 +91,14 @@ auto SessionController::reset_output_directory(const ExportSettings& settings) -
 
 auto SessionController::handle_probe_finished(const ProbeResult& result) -> void {
     std::function<void(bool)> completion = std::move(completion_);
+    if (load_cancelled_) {
+        load_cancelled_ = false;
+        emit video_load_cancelled();
+        if (completion) {
+            completion(false);
+        }
+        return;
+    }
     if (!result.ok()) {
         emit video_load_failed(utf8_to_qstring(result.error_message));
         if (completion) {

@@ -433,41 +433,72 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/app_settings.cpp
         src/qt/app_settings.hpp
         src/qt/demo_launch_options.hpp
-        src/qt/dark_palette.cpp
-        src/qt/dark_palette.hpp
+        src/qt/logging.hpp
+        src/qt/path_utils.hpp
+        src/qt/services/chapter_document.cpp
+        src/qt/services/chapter_document.hpp
         src/qt/services/export_coordinator.cpp
         src/qt/services/export_coordinator.hpp
-        src/qt/services/probe_coordinator.cpp
-        src/qt/services/probe_coordinator.hpp
-        src/qt/services/session_controller.cpp
-        src/qt/services/session_controller.hpp
         src/qt/services/gpu_detector.cpp
         src/qt/services/gpu_detector.hpp
         src/qt/services/mcp_setup_controller.cpp
         src/qt/services/mcp_setup_controller.hpp
-        src/qt/ui/advanced_settings_dialog.cpp
-        src/qt/ui/advanced_settings_dialog.hpp
-        src/qt/ui/chapter_table_model.cpp
-        src/qt/ui/chapter_table_model.hpp
+        src/qt/services/media_tool_checker.cpp
+        src/qt/services/media_tool_checker.hpp
+        src/qt/services/probe_coordinator.cpp
+        src/qt/services/probe_coordinator.hpp
+        src/qt/services/session_controller.cpp
+        src/qt/services/session_controller.hpp
+        src/qt/services/still_loader.cpp
+        src/qt/services/still_loader.hpp
+        src/qt/theme.cpp
+        src/qt/theme.hpp
+        src/qt/ui/chapter_list.cpp
+        src/qt/ui/chapter_list.hpp
+        src/qt/ui/controls.cpp
+        src/qt/ui/controls.hpp
+        src/qt/ui/cut_view.cpp
+        src/qt/ui/cut_view.hpp
         src/qt/ui/demo_automation_controller.cpp
         src/qt/ui/demo_automation_controller.hpp
-        src/qt/ui/export_start_policy.hpp
+        src/qt/ui/dialogs.cpp
+        src/qt/ui/dialogs.hpp
+        src/qt/ui/export_bar.cpp
+        src/qt/ui/export_bar.hpp
+        src/qt/ui/fact_rows.hpp
+        src/qt/ui/filmstrip.cpp
+        src/qt/ui/filmstrip.hpp
         src/qt/ui/log_view_controller.cpp
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
         src/qt/ui/mcp_setup_dialog.cpp
         src/qt/ui/mcp_setup_dialog.hpp
-        src/qt/ui/fact_rows.hpp
+        src/qt/ui/notice.cpp
+        src/qt/ui/notice.hpp
         src/qt/ui/presentation_controller.cpp
         src/qt/ui/presentation_controller.hpp
+        src/qt/ui/settings_dialog.cpp
+        src/qt/ui/settings_dialog.hpp
+        src/qt/ui/start_page.cpp
+        src/qt/ui/start_page.hpp
+        src/qt/ui/time_text.cpp
+        src/qt/ui/time_text.hpp
         src/qt/ui/zoom_policy.cpp
         src/qt/ui/zoom_policy.hpp
         resources/app_icon.qrc
         ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
 
-    target_link_libraries(VidChopper PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core vidchopper_services vidchopper_acquisition)
+    target_link_libraries(VidChopper PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        vidchopper_core
+        vidchopper_services
+        vidchopper_request
+        vidchopper_acquisition
+    )
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)
 
@@ -524,26 +555,6 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_warnings(vidchopper_test_app_settings)
         add_test(NAME qt.vidchopper_test_app_settings COMMAND vidchopper_test_app_settings)
         set_tests_properties(qt.vidchopper_test_app_settings PROPERTIES LABELS "qt")
-
-        add_executable(vidchopper_test_chapter_table_model
-            tests/test_chapter_table_model.cpp
-            src/qt/ui/chapter_table_model.cpp
-            src/qt/ui/chapter_table_model.hpp
-        )
-        target_include_directories(vidchopper_test_chapter_table_model PRIVATE
-            "${PROJECT_SOURCE_DIR}/src"
-            "${PROJECT_SOURCE_DIR}/tests"
-        )
-        target_link_libraries(vidchopper_test_chapter_table_model PRIVATE
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Test
-            vidchopper_core
-        )
-        apply_vidchopper_display_version(vidchopper_test_chapter_table_model)
-        apply_vidchopper_warnings(vidchopper_test_chapter_table_model)
-        add_test(NAME qt.vidchopper_test_chapter_table_model COMMAND vidchopper_test_chapter_table_model)
-        set_tests_properties(qt.vidchopper_test_chapter_table_model PROPERTIES LABELS "qt")
 
         add_executable(vidchopper_test_log_view_controller
             tests/test_log_view_controller.cpp
@@ -650,8 +661,9 @@ if(VIDCHOPPER_BUILD_GUI)
 
         add_executable(vidchopper_test_mcp_setup_dialog
             tests/test_mcp_setup_dialog.cpp
-            src/qt/dark_palette.cpp
-            src/qt/dark_palette.hpp
+            src/qt/theme.cpp
+            src/qt/theme.hpp
+            resources/app_icon.qrc
             src/qt/services/mcp_setup_controller.cpp
             src/qt/services/mcp_setup_controller.hpp
             src/qt/ui/mcp_setup_dialog.cpp

@@ -139,10 +139,13 @@ private:
 }
 
 auto report_progress(const ExportRunOptions& options, const u64 completed_ms, const u64 total_ms) -> void {
+    const auto bounded = (std::min)(completed_ms, total_ms);
+    if (options.media_time_changed) {
+        options.media_time_changed(bounded, total_ms);
+    }
     if (!options.progress_changed) {
         return;
     }
-    const auto bounded = (std::min)(completed_ms, total_ms);
     const int percent = total_ms == 0 ? 100 : static_cast<int>((bounded * 100) / total_ms);
     options.progress_changed(percent);
 }

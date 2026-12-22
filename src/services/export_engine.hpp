@@ -103,6 +103,8 @@ struct ExportRunOptions {
     size_t stderr_limit_bytes {4096};
     std::stop_token stop_token;
     std::function<void(int)> progress_changed;
+    // The same progress in media time (done, total), for a caller that shows more than whole percents.
+    std::function<void(u64, u64)> media_time_changed;
     std::function<void(std::string_view)> process_output;
     std::function<void(size_t, size_t, size_t, size_t, const ResolvedExportJob&, const PlannedExportSegment&)>
         segment_started;

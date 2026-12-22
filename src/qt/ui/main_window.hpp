@@ -1,33 +1,42 @@
 #pragma once
 
-#include "core/models.hpp"
+#include "core/chapter_edit.hpp"
 #include "qt/app_settings.hpp"
 #include "qt/demo_launch_options.hpp"
+#include "qt/services/export_coordinator.hpp"
+#include "services/tool_discovery.hpp"
 
+#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPointer>
 
 #include <functional>
+#include <optional>
+#include <vector>
 
+class QAction;
 class QCloseEvent;
-class QLabel;
-class QLineEdit;
-class QProgressBar;
-class QPushButton;
 class QSettings;
-class QSpinBox;
-class QTableView;
+class QStackedWidget;
 
 namespace vidchopper {
 
-class ChapterTableModel;
-class AdvancedSettingsDialog;
+class ChapterDocument;
+class ChapterList;
+class CutView;
 class DemoAutomationController;
-class ExportCoordinator;
+class ExportBar;
+class Filmstrip;
 class GpuDetector;
 class LogViewController;
+class MediaToolChecker;
+class Notice;
 class PresentationController;
 class SessionController;
+class SettingsDialog;
+class StartPage;
+class StillLoader;
+class TextLabel;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -37,70 +46,116 @@ public:
     explicit MainWindow(DemoLaunchOptions demo_options = {}, QWidget* parent = nullptr);
 
 protected:
-    auto closeEvent(QCloseEvent* event) -> void override;
+    void closeEvent(QCloseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private slots:
     void open_video();
+    void open_chapter_file();
+    void save_chapter_file();
     void choose_output_directory();
-    void reset_output_directory();
-    void import_embedded_chapters();
-    void redistribute_chapters();
-    void add_chapter();
-    void remove_selected_chapters();
-    void open_advanced_settings();
+    void show_output_directory();
+    void use_embedded_chapters();
+    void space_chapters_evenly();
+    void split_selected_chapter();
+    void remove_chapter(int index);
+    void open_settings();
     void open_mcp_setup();
-    void redetect_gpu();
-    void start_or_cancel_export();
+    void open_command_box();
+    void show_about();
+    void start_export();
     void handle_export_finished(bool success, const QStringList& errors);
 
 private:
-    auto create_menus() -> void;
+    // An existing file is a problem only once there is something to save, so this is worked out when exporting starts.
+    struct ExportPlan {
+        ExportSettings settings;
+        Path output_directory;
+    };
+
+    auto create_actions() -> void;
     auto build_ui() -> void;
+    [[nodiscard]] auto build_editor() -> QWidget*;
+    auto connect_services() -> void;
+
     [[nodiscard]] auto request_video_load(const Path& source_path, std::function<void(bool)> completion = {}) -> bool;
+    auto open_dropped_or_recent(const Path& path) -> void;
+    auto load_chapter_file(const Path& path) -> void;
     auto handle_video_loaded() -> void;
     auto handle_video_load_failed(const QString& error_message) -> void;
-    auto apply_settings_to_ui() -> void;
-    auto refresh_summary() -> void;
-    auto update_chapter_table_columns() -> void;
-    auto update_export_button_style() -> void;
+    auto handle_tools_checked(const ToolDiscoveryResult& result) -> void;
+    auto locate_ffmpeg() -> void;
+    auto check_tools() -> void;
+
+    auto show_start_page() -> void;
+    auto refresh_problems() -> void;
+    auto refresh_export_bar() -> void;
+    auto refresh_clips() -> void;
+    auto refresh_actions() -> void;
+    auto show_progress(quint64 done_ms, quint64 total_ms) -> void;
+    auto apply_settings() -> void;
+    auto change_settings(const ExportSettings& settings) -> void;
     [[nodiscard]] auto persist_app_settings() -> bool;
-    auto set_output_directory_path(const std::filesystem::path& path, bool overridden) -> void;
+    [[nodiscard]] auto recent_videos() const -> QStringList;
+    auto remember_video(const Path& path) -> void;
+
+    [[nodiscard]] auto settle_existing_files() -> std::optional<ExportPlan>;
+    [[nodiscard]] auto may_discard_changes(const QString& title, const QString& action) -> bool;
+    [[nodiscard]] auto exporting() const -> bool;
+    [[nodiscard]] auto current_metadata() const -> const VideoMetadata*;
+    [[nodiscard]] auto first_clip_example(const ExportSettings& settings) const -> QString;
+    [[nodiscard]] auto format_summary() const -> QString;
+    auto set_default_size() -> void;
+
     [[nodiscard]] auto seed_demo_scene(DemoScene scene) -> bool;
     auto seed_workspace_demo(bool show_logs) -> bool;
-    auto seed_settings_precision_demo() -> bool;
-    auto select_demo_chapter_row(int row) -> void;
-    [[nodiscard]] auto confirm_exit() -> bool;
-    [[nodiscard]] auto current_metadata() const -> const VideoMetadata*;
-    [[nodiscard]] auto current_output_directory() const -> std::filesystem::path;
-    [[nodiscard]] auto resolve_encoder_summary() const -> QString;
 
     QString config_path_;
-    QString settings_store_error_;
-    bool settings_store_available_ {true};
     QSettings* settings_store_ {nullptr};
+    bool settings_store_available_ {true};
     ExportSettings settings_;
     EncoderEnvironment environment_;
+    std::optional<ToolDiscoveryResult> tools_;
+    std::vector<ChapterProblem> problems_;
 
-    ChapterTableModel* chapter_model_ {nullptr};
-    SessionController* session_controller_ {nullptr};
-    ExportCoordinator* export_coordinator_ {nullptr};
+    ChapterDocument* document_ {nullptr};
+    StillLoader* stills_ {nullptr};
+    SessionController* session_ {nullptr};
+    ExportCoordinator* exporter_ {nullptr};
     GpuDetector* gpu_detector_ {nullptr};
-    PresentationController* presentation_controller_ {nullptr};
-    DemoAutomationController* demo_controller_ {nullptr};
-    LogViewController* log_controller_ {nullptr};
+    MediaToolChecker* tool_checker_ {nullptr};
+    PresentationController* presentation_ {nullptr};
+    DemoAutomationController* demo_ {nullptr};
+    LogViewController* log_ {nullptr};
 
-    QLineEdit* source_path_edit_ {nullptr};
-    QLineEdit* output_directory_edit_ {nullptr};
-    QLabel* duration_value_label_ {nullptr};
-    QLabel* frame_rate_value_label_ {nullptr};
-    QLabel* chapter_source_value_label_ {nullptr};
-    QLabel* encoder_value_label_ {nullptr};
-    QSpinBox* chapter_count_spin_ {nullptr};
-    QTableView* chapter_table_ {nullptr};
-    QProgressBar* progress_bar_ {nullptr};
-    QPushButton* export_button_ {nullptr};
+    QStackedWidget* pages_ {nullptr};
+    StartPage* start_page_ {nullptr};
+    TextLabel* file_name_ {nullptr};
+    TextLabel* file_facts_ {nullptr};
+    TextLabel* chapter_count_ {nullptr};
+    Filmstrip* filmstrip_ {nullptr};
+    ChapterList* chapter_list_ {nullptr};
+    CutView* cut_view_ {nullptr};
+    ExportBar* export_bar_ {nullptr};
+    Notice* notice_ {nullptr};
+    QPointer<SettingsDialog> settings_dialog_;
 
-    QPointer<AdvancedSettingsDialog> demo_settings_dialog_;
+    QAction* open_video_ {nullptr};
+    QAction* undo_ {nullptr};
+    QAction* redo_ {nullptr};
+    QAction* split_ {nullptr};
+    QAction* remove_ {nullptr};
+    QAction* command_box_ {nullptr};
+    // Actions that need a video, and of those the ones that change the chapters.
+    std::vector<QAction*> video_actions_;
+    std::vector<QAction*> edit_actions_;
+
+    QElapsedTimer export_clock_;
+    quint64 export_done_ms_ {0};
+    // Length of the clips this run has finished, to tell how much of the current one is written.
+    quint64 finished_media_ms_ {0};
 };
 
 } // namespace vidchopper
