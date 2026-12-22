@@ -26,7 +26,7 @@ const uses = [
 ] as const;
 
 const facts = [
-  ["Systems", "Windows 10 and 11 (64-bit), and Macs with Apple silicon and macOS 15 or newer"],
+  ["Systems", "Windows 10 and 11 (64-bit), Macs with Apple silicon and macOS 15 or newer, and Ubuntu 24.04 and 26.04"],
   ["Opens", "MP4, MKV, MOV, M4V, AVI and WebM"],
   ["Saves", "MP4, MKV or MOV"],
   ["Needs", "FFmpeg 6.1 to 9, installed separately"],
@@ -62,7 +62,7 @@ export function HomePage() {
         <div>
           <p className="mb-5 max-w-prose text-dim">
             Open a video, set where each chapter starts, and save every chapter as its own file. VidChopper is a desktop
-            app for Windows and Mac, and your videos never leave your computer.
+            app for Windows, Mac and Linux, and your videos never leave your computer.
           </p>
           <DownloadButtons />
         </div>

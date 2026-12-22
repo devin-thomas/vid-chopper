@@ -8,6 +8,7 @@ import {
   windowsPackage,
 } from "../content/site";
 import { cn } from "../lib/cn";
+import { SiteLink } from "../router";
 
 export const wrap = "mx-auto w-full max-w-6xl px-5 md:px-8";
 export const pageHeading = "text-3xl font-semibold tracking-[-0.02em] text-balance focus:outline-none";
@@ -21,24 +22,40 @@ export const buttonStyle = {
 };
 
 export function useSystem(): SystemId {
-  return /Mac|iPhone|iPad/.test(navigator.userAgent) ? "macos" : "windows";
+  const agent = navigator.userAgent;
+  if (/Mac|iPhone|iPad/.test(agent)) return "macos";
+  // Android names Linux too, and none of the Linux downloads run on it.
+  return /Linux/.test(agent) && !/Android/.test(agent) ? "linux" : "windows";
 }
 
+/** Linux has more than one download, so its button opens the page that explains them. */
+const downloads: readonly { system: SystemId; name: string; href: string }[] = [
+  { system: "windows", name: "Windows", href: windowsPackage.href },
+  { system: "macos", name: "Mac", href: macPackage.href },
+  { system: "linux", name: "Linux", href: "/download" },
+];
+
 export function DownloadButtons() {
-  const packages = useSystem() === "macos" ? [macPackage, windowsPackage] : [windowsPackage, macPackage];
+  const system = useSystem();
+  const ordered = [...downloads].sort((a, b) => Number(b.system === system) - Number(a.system === system));
   return (
     <div>
-      <div className="flex flex-wrap gap-3">
-        {packages.map((item, index) => (
-          <a
-            key={item.name}
-            href={item.href}
-            className={cn(index === 0 ? buttonStyle.primary : buttonStyle.secondary, "w-full sm:w-auto")}
-          >
-            <Download aria-hidden />
-            Download for {item.name}
-          </a>
-        ))}
+      <div className="grid max-w-md grid-cols-2 gap-3">
+        {ordered.map((item, index) => {
+          const look = cn(index === 0 ? cn(buttonStyle.primary, "col-span-2") : buttonStyle.secondary);
+          const label = index === 0 ? `Download for ${item.name}` : item.name;
+          return item.system === "linux" ? (
+            <SiteLink key={item.name} to={item.href} aria-label="Download for Linux" className={look}>
+              <Download aria-hidden />
+              {label}
+            </SiteLink>
+          ) : (
+            <a key={item.name} href={item.href} aria-label={`Download for ${item.name}`} className={look}>
+              <Download aria-hidden />
+              {label}
+            </a>
+          );
+        })}
       </div>
       <p className="mt-3 text-sm text-dim">
         Version {versionNumber}. Free and open source. Needs FFmpeg, which is also free.
@@ -51,7 +68,7 @@ export function PackageRow({ item, suggested }: { item: Package; suggested: bool
   return (
     <li className="flex items-center gap-4 border-b py-4 last:border-b-0">
       <div className="min-w-0 flex-1">
-        <h3 className="font-semibold">{item.name}</h3>
+        <h3 className="font-semibold first-letter:uppercase">{item.name}</h3>
         <p className="text-sm text-dim">{item.needs}</p>
         <p className="text-sm text-dim tabular-nums">{item.size}</p>
       </div>

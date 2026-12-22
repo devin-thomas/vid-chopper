@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import {
   agentSkillUrl,
   docsUrl,
+  releaseLinuxDebUrl,
   releaseMacDmgUrl,
   releasePageUrl,
   releaseVersion,
@@ -43,6 +44,7 @@ export class AppErrorBoundary extends Component<Props, State> {
         <nav aria-label="Recovery starting points">
           <a href={releaseZipUrl}>Download {releaseVersion} for Windows</a>
           <a href={releaseMacDmgUrl}>Download {releaseVersion} for Mac</a>
+          <a href={releaseLinuxDebUrl}>Download {releaseVersion} for Ubuntu</a>
           <a href={releasePageUrl}>View {releaseVersion} release details</a>
           <a href={docsUrl}>Read the guides</a>
           <a href={agentSkillUrl}>Read the agent skill</a>

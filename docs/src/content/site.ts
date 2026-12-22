@@ -21,6 +21,12 @@ export const releaseMacDmgUrl =
   "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg";
 export const releaseMacCliUrl =
   "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz";
+export const releaseLinuxDebUrl =
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64.deb";
+export const releaseLinuxAppImageUrl =
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64.AppImage";
+export const releaseLinuxCliUrl =
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64-cli.tar.gz";
 
 export const versionNumber = releaseVersion.slice(1);
 
@@ -36,7 +42,7 @@ function sizeOf(url: string) {
   return `${(asset.size / 1e6).toFixed(1)} MB`;
 }
 
-export type SystemId = "windows" | "macos";
+export type SystemId = "windows" | "macos" | "linux";
 export type Package = { system: SystemId; name: string; needs: string; href: string; size: string };
 
 export const windowsPackage: Package = {
@@ -60,8 +66,30 @@ export const macCommandLinePackage: Package = {
   href: releaseMacCliUrl,
   size: sizeOf(releaseMacCliUrl),
 };
+export const ubuntuPackage: Package = {
+  system: "linux",
+  name: "Ubuntu",
+  needs: "Ubuntu 24.04 or 26.04, 64-bit Intel or AMD",
+  href: releaseLinuxDebUrl,
+  size: sizeOf(releaseLinuxDebUrl),
+};
+export const appImagePackage: Package = {
+  system: "linux",
+  name: "other Linux (AppImage)",
+  needs: "The app only, for 64-bit Intel or AMD with glibc 2.38 or newer",
+  href: releaseLinuxAppImageUrl,
+  size: sizeOf(releaseLinuxAppImageUrl),
+};
+export const linuxCommandLinePackage: Package = {
+  system: "linux",
+  name: "Linux command line",
+  needs: "Only for the terminal and agents, without the app",
+  href: releaseLinuxCliUrl,
+  size: sizeOf(releaseLinuxCliUrl),
+};
 
-export type Step = { title: string; text: string; code?: string };
+/** A step with `ffmpeg` also says where else FFmpeg can come from. */
+export type Step = { title: string; text: string; code?: string; ffmpeg?: true };
 
 export const installSteps: Record<SystemId, readonly Step[]> = {
   windows: [
@@ -69,6 +97,7 @@ export const installSteps: Record<SystemId, readonly Step[]> = {
       title: "Install FFmpeg",
       text: "VidChopper uses FFmpeg to read and cut video. Open Windows Terminal, paste this command and press Enter.",
       code: "winget install Gyan.FFmpeg",
+      ffmpeg: true,
     },
     { title: "Unzip VidChopper", text: "Put the folder anywhere you like. There is no installer." },
     { title: "Open VidChopper.exe", text: "Drop a video on the window to start." },
@@ -78,6 +107,7 @@ export const installSteps: Record<SystemId, readonly Step[]> = {
       title: "Install FFmpeg",
       text: "VidChopper uses FFmpeg to read and cut video. Open Terminal, paste this command and press Enter. It needs Homebrew.",
       code: "brew install ffmpeg",
+      ffmpeg: true,
     },
     {
       title: "Drag VidChopper to Applications",
@@ -86,6 +116,19 @@ export const installSteps: Record<SystemId, readonly Step[]> = {
     {
       title: "Allow it the first time",
       text: "VidChopper isn’t notarized by Apple, so macOS stops it once. Try to open it, then go to System Settings, Privacy & Security, and choose Open Anyway.",
+    },
+  ],
+  linux: [
+    {
+      title: "Install it on Ubuntu",
+      text: "Open a terminal in the folder with the download and run this command. It installs FFmpeg too, which VidChopper uses to read and cut video.",
+      code: `sudo apt install ./${releaseLinuxDebUrl.split("/").at(-1)}`,
+    },
+    { title: "Open VidChopper", text: "It’s in your applications menu. Drop a video on the window to start." },
+    {
+      title: "On other Linux systems, use the AppImage",
+      text: "Install FFmpeg 6.1 or newer from your system’s packages. Then allow the AppImage to run, and open it.",
+      code: `chmod +x ${releaseLinuxAppImageUrl.split("/").at(-1)}`,
     },
   ],
 };
@@ -102,6 +145,8 @@ export type GuideSection = {
   command?: string;
   /** The same command for the Mac terminal. */
   macCommand?: string;
+  /** The same command for a Linux terminal, where it differs from the Mac one. */
+  linuxCommand?: string;
   links?: readonly GuideLink[];
 };
 export type Guide = {
@@ -136,10 +181,11 @@ export const docsGuideposts: readonly Guide[] = [
       {
         title: "Check the command line",
         text: [
-          "The command line, VidChopperCLI, comes with the app. This command checks that it runs. On Windows, change the folder to where you put VidChopper.",
+          "The command line, VidChopperCLI, comes with the app, except in the AppImage. This command checks that it runs. On Windows, change the folder to where you put VidChopper.",
         ],
         command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" --version`,
         macCommand: "/Applications/VidChopper.app/Contents/MacOS/VidChopperCLI --version",
+        linuxCommand: "vidchopper --version",
       },
       {
         title: "Get a shorter command on a Mac",
@@ -167,8 +213,9 @@ export const docsGuideposts: readonly Guide[] = [
         points: [
           "Windows 10 or 11, 64-bit. The download is a folder with the app, the command line and the agent server.",
           "Macs with Apple silicon and macOS 15 or newer. The disk image has all three, and a smaller download has only the command line and the agent server.",
-          "Intel Macs aren’t supported.",
-          "Linux has no download. The source code builds there, but it isn’t supported.",
+          "Ubuntu 24.04 and 26.04 on 64-bit Intel or AMD. The package has the app, the command line and the agent server.",
+          "Other Linux systems with glibc 2.38 or newer can use the AppImage, which has only the app, and the command-line download. We test them on Ubuntu.",
+          "Intel Macs and Linux on ARM aren’t supported.",
         ],
       },
       {
@@ -189,7 +236,7 @@ export const docsGuideposts: readonly Guide[] = [
       {
         title: "Graphics cards",
         text: [
-          "VidChopper encodes with NVIDIA NVENC on Windows and VideoToolbox on a Mac when they work. When they don’t, it uses x264, which runs on any computer.",
+          "VidChopper encodes with NVIDIA NVENC on Windows and Linux, and VideoToolbox on a Mac when they work. When they don’t, it uses x264, which runs on any computer.",
         ],
       },
       {
@@ -222,6 +269,7 @@ export const docsGuideposts: readonly Guide[] = [
         ],
         command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" "C:\\Media\\source-with-chapters.mkv" --embedded --dry-run`,
         macCommand: "vidchopper ~/Movies/source-with-chapters.mkv --embedded --dry-run",
+        linuxCommand: "vidchopper ~/Videos/source-with-chapters.mkv --embedded --dry-run",
       },
     ],
   },
@@ -289,6 +337,7 @@ export const docsGuideposts: readonly Guide[] = [
         ],
         command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" "C:\\Media\\source.mp4" "C:\\Media\\chapters.json" --dry-run`,
         macCommand: "vidchopper ~/Movies/source.mp4 ~/Movies/chapters.json --dry-run",
+        linuxCommand: "vidchopper ~/Videos/source.mp4 ~/Videos/chapters.json --dry-run",
       },
       {
         title: "Good to know",
@@ -446,7 +495,7 @@ vidchopper chop source.mp4 chapters.json --aggregate-json source_chapters/run-ma
       {
         title: "Get them",
         text: [
-          "Every VidChopper download has a skills folder. Copy the three folders to where your agent looks for skills, or use the links here.",
+          "Every VidChopper download except the AppImage has a skills folder. Copy the three folders to where your agent looks for skills, or use the links here.",
         ],
         links: [
           { label: "All three skills (ZIP)", href: agentSkillPackageUrl },
