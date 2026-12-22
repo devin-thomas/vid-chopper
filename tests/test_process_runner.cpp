@@ -179,7 +179,7 @@ auto main(const int argument_count, char** arguments) -> int {
             return 0;
         }
         if (mode == "--stderr-large") {
-            std::cerr << std::string(10000, 'x');
+            std::cerr << std::string(10000, 'x') << "the reason";
             return 9;
         }
 #ifndef _WIN32
@@ -351,16 +351,22 @@ auto main(const int argument_count, char** arguments) -> int {
         .stderr_limit_bytes = 32,
     });
     test_support::expect_eq(bounded.state, ProcessExitState::NonzeroExit, "bounded stderr child should fail normally");
-    test_support::expect_eq(bounded.standard_error.size(), size_t {32}, "captured stderr should honor its bound");
+    test_support::expect_eq(bounded.standard_error,
+        std::string(22, 'x') + "the reason",
+        "captured stderr should honor its bound and keep its end, where a program says why it failed");
 
 #ifndef _WIN32
     const size_t descriptor_count_before = open_descriptor_count();
+    auto streamed_bytes = size_t {0};
     const ProcessResult both_large = run_process(ProcessRequest {
         .executable = self,
         .arguments = {"--both-large"},
         .stdout_limit_bytes = 128,
         .stderr_limit_bytes = 128,
+        .standard_output_chunk = [&streamed_bytes](const std::string_view chunk) { streamed_bytes += chunk.size(); },
     });
+    test_support::expect_eq(
+        streamed_bytes, size_t {512 * 1024}, "the callback should see output past the limit on what is kept");
     test_support::expect_eq(both_large.state, ProcessExitState::NonzeroExit, "large dual-stream child should finish");
     test_support::expect_eq(both_large.standard_output.size(), size_t {128}, "stdout should remain bounded");
     test_support::expect_eq(both_large.standard_error.size(), size_t {128}, "stderr should remain bounded");
@@ -385,12 +391,6 @@ auto main(const int argument_count, char** arguments) -> int {
         descriptor_count_before,
         "repeated process runs should close all parent-side descriptors");
 
-    const Path descendant_pid_file = copied_directory / "descendant.pid";
-    const ProcessResult descendant = run_process(ProcessRequest {
-        .executable = self,
-        .arguments = {"--spawn-descendant", descendant_pid_file.string()},
-        .timeout = std::chrono::milliseconds {250},
-    });
     // Children started at the same time on several threads. One that inherited another's output pipe would keep it
     // open, and the short run would not end before the long one does.
     {
@@ -419,6 +419,12 @@ auto main(const int argument_count, char** arguments) -> int {
             slowest < std::chrono::milliseconds {1000}, "a short run should not wait for another run's child");
     }
 
+    const Path descendant_pid_file = copied_directory / "descendant.pid";
+    const ProcessResult descendant = run_process(ProcessRequest {
+        .executable = self,
+        .arguments = {"--spawn-descendant", descendant_pid_file.string()},
+        .timeout = std::chrono::milliseconds {250},
+    });
     test_support::expect_eq(descendant.state, ProcessExitState::TimedOut, "timeout should terminate the process group");
     auto descendant_pid = pid_t {0};
     for (auto attempt = 0; attempt < 50 && descendant_pid == 0; ++attempt) {

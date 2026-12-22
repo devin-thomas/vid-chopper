@@ -25,6 +25,8 @@ struct ProcessRequest {
     Path executable;
     std::vector<std::string> arguments;
     std::chrono::milliseconds timeout {10000};
+    // How much of each stream ProcessResult keeps: the start of standard output and the end of standard error. The
+    // chunk callbacks see all of both, so the progress of an export that takes hours does not stop at a limit.
     size_t stdout_limit_bytes {1024 * 1024};
     size_t stderr_limit_bytes {4096};
     // A regular file the child reads as standard input. Empty means the null device, so a child never reads the

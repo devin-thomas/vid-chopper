@@ -34,6 +34,21 @@ namespace vidchopper {
 
 namespace {
 
+// Keeps at most `limit` bytes of a stream. Standard output is a document and keeps its start; standard error is a log,
+// and why a program failed is at its end, after what can be pages about the input.
+auto keep_start(std::string& kept, const std::string_view chunk, const size_t limit) -> void {
+    kept.append(chunk.substr(0, limit - (std::min)(limit, kept.size())));
+}
+
+auto keep_end(std::string& kept, const std::string_view chunk, const size_t limit) -> void {
+    kept.append(chunk);
+    if (kept.size() > limit) {
+        kept.erase(0, kept.size() - limit);
+    }
+}
+
+using KeepChunk = void (*)(std::string&, std::string_view, size_t);
+
 #ifdef _WIN32
 
 class Handle final {
@@ -158,15 +173,15 @@ private:
 auto read_pipe(const HANDLE pipe,
     std::string& output,
     const size_t limit,
+    const KeepChunk keep,
     const std::function<void(std::string_view)>& chunk_callback) -> void {
     auto buffer = std::array<char, 4096> {};
     auto bytes_read = DWORD {0};
     while (ReadFile(pipe, buffer.data(), static_cast<DWORD>(buffer.size()), &bytes_read, nullptr) != FALSE) {
-        const size_t remaining = output.size() < limit ? limit - output.size() : 0;
-        const size_t count = (std::min)(remaining, static_cast<size_t>(bytes_read));
-        output.append(buffer.data(), count);
-        if (count > 0 && chunk_callback) {
-            chunk_callback(std::string_view {buffer.data(), count});
+        const auto chunk = std::string_view {buffer.data(), static_cast<size_t>(bytes_read)};
+        keep(output, chunk, limit);
+        if (!chunk.empty() && chunk_callback) {
+            chunk_callback(chunk);
         }
     }
 }
@@ -285,6 +300,8 @@ inline constexpr auto process_termination_grace = std::chrono::milliseconds {250
     return flags >= 0 && ::fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) == 0;
 }
 
+// Both ends close when a child executes. A child that inherited the write end of another child's pipe would keep that
+// pipe open, and the runner that reads it would wait for the wrong process to end.
 [[nodiscard]] auto create_pipe(FileDescriptor& read_end, FileDescriptor& write_end) -> bool {
     auto descriptors = std::array<int, 2> {};
     if (::pipe(descriptors.data()) != 0) {
@@ -307,8 +324,6 @@ auto report_child_start_error(
     const auto error = ChildStartError {.operation = operation, .error_number = error_number};
     const auto* bytes = reinterpret_cast<const char*>(&error);
     size_t written = size_t {0};
-// Both ends close when a child executes. A child that inherited the write end of another child's pipe would keep that
-// pipe open, and the runner that reads it would wait for the wrong process to end.
     while (written < sizeof(error)) {
         const ssize_t count = ::write(descriptor, bytes + written, sizeof(error) - written);
         if (count > 0) {
@@ -325,19 +340,17 @@ auto report_child_start_error(
 auto drain_pipe(FileDescriptor& descriptor,
     std::string& output,
     const size_t limit,
+    const KeepChunk keep,
     const std::function<void(std::string_view)>& chunk_callback,
     std::string& pipe_error) -> void {
     auto buffer = std::array<char, 8192> {};
     while (descriptor.valid()) {
         const ssize_t bytes_read = ::read(descriptor.get(), buffer.data(), buffer.size());
         if (bytes_read > 0) {
-            const size_t available = output.size() < limit ? limit - output.size() : 0;
-            const size_t count = (std::min)(available, static_cast<size_t>(bytes_read));
-            if (count > 0) {
-                output.append(buffer.data(), count);
-                if (chunk_callback) {
-                    chunk_callback(std::string_view {buffer.data(), count});
-                }
+            const auto chunk = std::string_view {buffer.data(), static_cast<size_t>(bytes_read)};
+            keep(output, chunk, limit);
+            if (chunk_callback) {
+                chunk_callback(chunk);
             }
             continue;
         }
@@ -494,11 +507,13 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         stdout_read.get(),
         std::ref(result.standard_output),
         request.stdout_limit_bytes,
+        keep_start,
         std::cref(request.standard_output_chunk)};
     auto stderr_thread = std::thread {read_pipe,
         stderr_read.get(),
         std::ref(result.standard_error),
         request.stderr_limit_bytes,
+        keep_end,
         std::cref(request.standard_error_chunk)};
 
     const auto timeout_count = std::clamp<i64>(request.timeout.count(), 0, std::numeric_limits<DWORD>::max());
@@ -562,6 +577,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     auto stderr_write = FileDescriptor {};
     auto startup_error_read = FileDescriptor {};
     auto startup_error_write = FileDescriptor {};
+    auto start_lock = std::unique_lock<std::mutex> {child_start_mutex()};
     if (!create_pipe(stdout_read, stdout_write) || !create_pipe(stderr_read, stderr_write)
         || !create_pipe(startup_error_read, startup_error_write)) {
         return ProcessResult {
@@ -571,7 +587,6 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     }
     if (!set_nonblocking(stdout_read.get()) || !set_nonblocking(stderr_read.get())) {
         return ProcessResult {
-    auto start_lock = std::unique_lock<std::mutex> {child_start_mutex()};
             .state = ProcessExitState::FailedStart,
             .error_message = posix_error_message("Could not configure output pipes", errno),
         };
@@ -686,6 +701,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         ::execvp(argv.front(), argv.data());
         report_child_start_error(startup_error_write.get(), ChildStartOperation::Execute, errno);
     }
+    start_lock.unlock();
 
     stdout_write.reset();
     stderr_write.reset();
@@ -701,7 +717,6 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         // Without a registered group the child is not released: closing the pipe makes it exit before exec.
         group_registered = contain_process_group(child);
         if (group_registered) {
-    start_lock.unlock();
             const char go = 1;
             while (::write(go_write.get(), &go, 1) < 0 && errno == EINTR) {
             }
@@ -748,6 +763,21 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
         signal_group(SIGTERM);
     };
 
+    const auto drain_output = [&]() -> void {
+        drain_pipe(stdout_read,
+            result.standard_output,
+            request.stdout_limit_bytes,
+            keep_start,
+            request.standard_output_chunk,
+            pipe_error);
+        drain_pipe(stderr_read,
+            result.standard_error,
+            request.stderr_limit_bytes,
+            keep_end,
+            request.standard_error_chunk,
+            pipe_error);
+    };
+
     const auto poll_output = [&](const int timeout_ms) -> void {
         auto descriptors = std::array<pollfd, 2> {};
         nfds_t count = 0;
@@ -763,10 +793,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
                 break;
             }
         }
-        drain_pipe(
-            stdout_read, result.standard_output, request.stdout_limit_bytes, request.standard_output_chunk, pipe_error);
-        drain_pipe(
-            stderr_read, result.standard_error, request.stderr_limit_bytes, request.standard_error_chunk, pipe_error);
+        drain_output();
     };
 
     const auto finish_group_termination = [&]() -> void {
@@ -824,10 +851,7 @@ auto run_process(const ProcessRequest& request) -> ProcessResult {
     finish_group_termination();
 
     while (stdout_read.valid() || stderr_read.valid()) {
-        drain_pipe(
-            stdout_read, result.standard_output, request.stdout_limit_bytes, request.standard_output_chunk, pipe_error);
-        drain_pipe(
-            stderr_read, result.standard_error, request.stderr_limit_bytes, request.standard_error_chunk, pipe_error);
+        drain_output();
         if (!stdout_read.valid() && !stderr_read.valid()) {
             break;
         }
