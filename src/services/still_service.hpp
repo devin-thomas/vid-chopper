@@ -4,6 +4,7 @@
 #include "services/process_runner.hpp"
 #include "services/tool_discovery.hpp"
 
+#include <mutex>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -33,19 +34,19 @@ struct StillResult {
 [[nodiscard]] auto split_bmp_stream(const std::string& stream) -> std::vector<std::string>;
 
 // Reads still pictures out of a video with the FFmpeg the user installed. The frame at a chapter's start time is the
-// first frame of the clip that an export of that chapter writes.
+// first frame of the clip that an export of that chapter writes. Several threads may read at once. FFmpeg is checked
+// before the first read only, because on some computers starting a program takes longer than reading a picture.
 class StillService final {
 public:
-    explicit StillService(ProcessExecutor executor = run_process);
+    explicit StillService(Path configured_ffmpeg, ProcessExecutor executor = run_process);
 
-    [[nodiscard]] auto read(const Path& configured_ffmpeg,
-        const StillRequest& request,
-        std::stop_token stop_token = {}) const -> StillResult;
+    [[nodiscard]] auto read(const StillRequest& request, std::stop_token stop_token = {}) -> StillResult;
 
 private:
+    Path configured_ffmpeg_;
     ProcessExecutor executor_;
-    MediaToolResolver tool_resolver_;
-    bool validate_tools_ {false};
+    std::once_flag checked_;
+    ToolResolution ffmpeg_;
 };
 
 } // namespace vidchopper

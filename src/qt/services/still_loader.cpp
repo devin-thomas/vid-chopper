@@ -28,10 +28,16 @@ constexpr auto pictures_kept = qsizetype {4 * 2 * StillLoader::frames_each_side}
 
 // One open video. Runs hold it, so a run that ends after the video was closed finds no receiver and is ignored.
 struct StillLoader::Session {
+    Session(StillLoader& loader, VideoMetadata video, const Path& ffmpeg, ProcessExecutor executor)
+        : receiver {&loader}
+        , metadata {std::move(video)}
+        , stills {ffmpeg, std::move(executor)} {
+    }
+
     std::mutex receiver_mutex;
     StillLoader* receiver {nullptr};
     VideoMetadata metadata;
-    Path ffmpeg;
+    StillService stills;
     std::stop_source closed;
     std::stop_source pictures;
 };
@@ -58,10 +64,7 @@ StillLoader::~StillLoader() {
 
 auto StillLoader::open(const VideoMetadata& metadata, const Path& ffmpeg) -> void {
     close();
-    session_ = std::make_shared<Session>();
-    session_->receiver = this;
-    session_->metadata = metadata;
-    session_->ffmpeg = ffmpeg;
+    session_ = std::make_shared<Session>(*this, metadata, ffmpeg, executor_);
     const auto video = std::ranges::find_if(metadata.streams,
         [](const StreamMetadata& stream) -> bool { return stream.codec_type == "video" && stream.height > 0; });
     shape_ = video == metadata.streams.end() || video->width == 0
@@ -179,8 +182,8 @@ auto StillLoader::run(const u64 first_frame, const u32 count, const u32 maximum_
         .maximum_width = maximum_width,
     };
     const std::stop_token stop = large ? session->pictures.get_token() : session->closed.get_token();
-    auto* thread = QThread::create([session, request, stop, large, first_frame, executor = executor_]() mutable {
-        StillResult result = StillService {std::move(executor)}.read(session->ffmpeg, request, stop);
+    auto* thread = QThread::create([session, request, stop, large, first_frame]() {
+        StillResult result = session->stills.read(request, stop);
         const auto lock = std::scoped_lock {session->receiver_mutex};
         if (session->receiver == nullptr) {
             return;
@@ -205,7 +208,7 @@ auto StillLoader::run(const u64 first_frame, const u32 count, const u32 maximum_
             Qt::QueuedConnection));
     });
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start(QThread::LowPriority);
+    thread->start();
 }
 
 auto StillLoader::finish_pictures(const u64 first_frame, const StillResult& result) -> void {

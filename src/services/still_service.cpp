@@ -75,27 +75,28 @@ auto split_bmp_stream(const std::string& stream) -> std::vector<std::string> {
     return pictures;
 }
 
-StillService::StillService(ProcessExecutor executor)
-    : executor_ {std::move(executor)}
-    , tool_resolver_ {ToolDiscoveryOptions {.executor = executor_}}
-    , validate_tools_ {is_default_process_executor(executor_)} {
+StillService::StillService(Path configured_ffmpeg, ProcessExecutor executor)
+    : configured_ffmpeg_ {std::move(configured_ffmpeg)}
+    , executor_ {std::move(executor)} {
 }
 
-auto StillService::read(
-    const Path& configured_ffmpeg, const StillRequest& request, const std::stop_token stop_token) const -> StillResult {
-    auto result = StillResult {};
-    Path executable = configured_ffmpeg;
-    if (validate_tools_) {
-        const ToolResolution tool = tool_resolver_.resolve(ToolKind::Ffmpeg, configured_ffmpeg);
-        if (!tool.ok()) {
-            result.error_message = tool.failure_reason;
-            return result;
+auto StillService::read(const StillRequest& request, const std::stop_token stop_token) -> StillResult {
+    std::call_once(checked_, [this]() {
+        if (is_default_process_executor(executor_)) {
+            ffmpeg_ = MediaToolResolver {ToolDiscoveryOptions {.executor = executor_}}.resolve(
+                ToolKind::Ffmpeg, configured_ffmpeg_);
+        } else {
+            ffmpeg_ = ToolResolution {.success = true, .selected_path = configured_ffmpeg_};
         }
-        executable = tool.selected_path;
+    });
+    auto result = StillResult {};
+    if (!ffmpeg_.ok()) {
+        result.error_message = ffmpeg_.failure_reason;
+        return result;
     }
 
     result.process = executor_(ProcessRequest {
-        .executable = executable,
+        .executable = ffmpeg_.selected_path,
         .arguments = still_arguments(request),
         .timeout = std::chrono::seconds {60},
         .stdout_limit_bytes = stream_limit_bytes_per_picture * request.count,

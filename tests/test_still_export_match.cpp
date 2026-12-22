@@ -33,8 +33,8 @@ constexpr auto bmp_pixel_offset = size_t {54};
 }
 
 [[nodiscard]] auto stills(const Path& source, const u64 start_ms, const u32 count) -> std::vector<std::string> {
-    const StillResult result = StillService {}.read(
-        Path {"ffmpeg"}, StillRequest {.source_path = source, .start_ms = start_ms, .count = count});
+    const StillResult result =
+        StillService {Path {"ffmpeg"}}.read(StillRequest {.source_path = source, .start_ms = start_ms, .count = count});
     test_support::expect_true(result.ok(), "stills can be read: " + result.error_message);
     return result.pictures;
 }

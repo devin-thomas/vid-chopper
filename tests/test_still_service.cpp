@@ -39,12 +39,12 @@ auto main() -> int {
 
     auto seen = ProcessRequest {};
     auto reply = ProcessResult {.state = ProcessExitState::Success, .standard_output = first + second};
-    const auto service = StillService {[&seen, &reply](const ProcessRequest& request) -> ProcessResult {
-        seen = request;
-        return reply;
-    }};
+    auto service = StillService {Path {"ffmpeg"}, [&seen, &reply](const ProcessRequest& request) -> ProcessResult {
+                                     seen = request;
+                                     return reply;
+                                 }};
     const auto request = StillRequest {.source_path = Path {"clip.mp4"}, .start_ms = 31548, .count = 2};
-    const StillResult read = service.read(Path {"ffmpeg"}, request);
+    const StillResult read = service.read(request);
     test_support::expect_true(read.ok() && read.pictures == both, "the pictures come back in order");
     test_support::expect_eq(argument_after(seen.arguments, "-ss"), std::string {"00:00:31.548"}, "from the start time");
     test_support::expect_eq(argument_after(seen.arguments, "-frames:v"), std::string {"2"}, "as many as asked for");
@@ -53,9 +53,9 @@ auto main() -> int {
         "seeking before the input, so a cut three hours in is as quick as one at the start");
 
     reply = ProcessResult {.state = ProcessExitState::NonzeroExit, .exit_code = 1, .standard_error = "broken file"};
-    test_support::expect_true(!service.read(Path {"ffmpeg"}, request).ok(), "a failed run is a failure");
+    test_support::expect_true(!service.read(request).ok(), "a failed run is a failure");
     reply = ProcessResult {.state = ProcessExitState::Success};
-    test_support::expect_eq(service.read(Path {"ffmpeg"}, request).error_message,
+    test_support::expect_eq(service.read(request).error_message,
         std::string {"FFmpeg found no picture at this time."},
         "a run without pictures says so");
     return 0;
