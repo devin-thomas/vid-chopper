@@ -586,7 +586,7 @@ auto reject(ChapterConfigLoadResult& result,
         return result;
     }
 
-    const std::string folder_error = output_folder_pattern_error(path_from_utf8("source.mp4"), parsed.config.settings);
+    const std::string folder_error = output_folder_pattern_error(parsed.config.settings);
     if (!folder_error.empty()) {
         reject(result, RequestErrorCode::InvalidSettings, std::format("{}: {}", origin, folder_error), bounds);
         return result;
