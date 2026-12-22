@@ -61,8 +61,8 @@ const uses: readonly { title: string; text: string; picture: ReactNode }[] = [
 
 const facts = [
   ["Systems", "Windows 10 and 11 (64-bit), and Macs with Apple silicon and macOS 15 or newer"],
-  ["Opens", "MP4, MKV, MOV, M4V, AVI and WebM"],
-  ["Saves", "MP4, MKV, or the same type as the video"],
+  ["Opens", "MP4, MKV and MOV. The app also opens M4V, AVI and WebM"],
+  ["Saves", "MP4 or MKV. MOV videos can stay MOV"],
   ["Needs", "FFmpeg 6.1 to 9, installed separately"],
   [
     "Price",

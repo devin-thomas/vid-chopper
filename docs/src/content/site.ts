@@ -159,7 +159,7 @@ export const docsGuideposts: readonly Guide[] = [
     slug: "support-boundary",
     path: "/docs/support-boundary",
     title: "Supported systems",
-    summary: "The Windows, macOS and FFmpeg versions VidChopper works with.",
+    summary: "The computers, video types and FFmpeg versions VidChopper works with.",
     group: "Using the app",
     sections: [
       {
@@ -169,6 +169,14 @@ export const docsGuideposts: readonly Guide[] = [
           "Macs with Apple silicon and macOS 15 or newer. The disk image has all three, and a smaller download has only the command line and the agent server.",
           "Intel Macs aren’t supported.",
           "Linux has no download. The source code builds there, but it isn’t supported.",
+        ],
+      },
+      {
+        title: "Videos",
+        points: [
+          "The app, the command line and agents open MP4, MKV and MOV.",
+          "The app also opens M4V, AVI and WebM, and saves their clips as MP4 unless you choose MKV.",
+          "Clips from a MOV video stay MOV unless you choose another type.",
         ],
       },
       {

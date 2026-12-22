@@ -234,7 +234,7 @@ auto SettingsDialog::build_clips() -> void {
     add_number(page, "Digits in the number", {}, &ExportSettings::index_padding, 1, 6);
     add_choice<ContainerMode>(page,
         "File type",
-        {},
+        "M4V, AVI and WebM videos are saved as MP4, unless you choose MKV.",
         &ExportSettings::container_mode,
         {{"Same as the video", ContainerMode::Source}, {"MP4", ContainerMode::Mp4}, {"MKV", ContainerMode::Mkv}});
     add_choice<OverwriteMode>(page,
