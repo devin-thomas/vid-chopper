@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/models.hpp"
+#include "services/process_runner.hpp"
+#include "services/tool_discovery.hpp"
+
+#include <stop_token>
+#include <string>
+#include <vector>
+
+namespace vidchopper {
+
+struct StillRequest {
+    Path source_path;
+    // The first picture is the first frame at or after this time.
+    u64 start_ms {0};
+    u32 count {1};
+    // Pictures are never enlarged. The height follows from the picture's own shape.
+    u32 maximum_width {720};
+};
+
+struct StillResult {
+    // One complete BMP file per frame, in order. Fewer than asked for at the end of the video.
+    std::vector<std::string> pictures;
+    ProcessResult process;
+    std::string error_message;
+
+    [[nodiscard]] auto ok() const noexcept -> bool;
+};
+
+[[nodiscard]] auto still_arguments(const StillRequest& request) -> std::vector<std::string>;
+// Cuts a stream of BMP files at the size each one states. A file that is cut short is dropped.
+[[nodiscard]] auto split_bmp_stream(const std::string& stream) -> std::vector<std::string>;
+
+// Reads still pictures out of a video with the FFmpeg the user installed. The frame at a chapter's start time is the
+// first frame of the clip that an export of that chapter writes.
+class StillService final {
+public:
+    explicit StillService(ProcessExecutor executor = run_process);
+
+    [[nodiscard]] auto read(const Path& configured_ffmpeg,
+        const StillRequest& request,
+        std::stop_token stop_token = {}) const -> StillResult;
+
+private:
+    ProcessExecutor executor_;
+    MediaToolResolver tool_resolver_;
+    bool validate_tools_ {false};
+};
+
+} // namespace vidchopper

@@ -43,6 +43,8 @@ function(apply_vidchopper_display_version target_name)
 endfunction()
 
 add_library(vidchopper_core
+    src/core/chapter_edit.cpp
+    src/core/chapter_edit.hpp
     src/core/chapter_plan.cpp
     src/core/chapter_plan.hpp
     src/core/command_builder.cpp
@@ -50,6 +52,8 @@ add_library(vidchopper_core
     src/core/encoder_model.cpp
     src/core/encoder_model.hpp
     src/core/enum_utils.hpp
+    src/core/frame_time.cpp
+    src/core/frame_time.hpp
     src/core/models.hpp
     src/core/process_arguments.cpp
     src/core/process_arguments.hpp
@@ -97,6 +101,8 @@ add_library(vidchopper_services
     src/services/reservation_registry.hpp
     src/services/safe_filesystem.cpp
     src/services/safe_filesystem.hpp
+    src/services/still_service.cpp
+    src/services/still_service.hpp
     src/services/tool_discovery.cpp
     src/services/tool_discovery.hpp
 )
@@ -288,6 +294,8 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_chapter_plan tests/test_chapter_plan.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_extended tests/test_chapter_plan_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_golden tests/test_chapter_plan_golden.cpp fast)
+    add_vidchopper_test(vidchopper_test_chapter_edit tests/test_chapter_edit.cpp fast)
+    add_vidchopper_test(vidchopper_test_frame_time tests/test_frame_time.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder tests/test_command_builder.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder_extended tests/test_command_builder_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder_golden tests/test_command_builder_golden.cpp fast)
@@ -302,6 +310,7 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_process_runner tests/test_process_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_child_containment tests/test_child_containment.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_tool_discovery tests/test_tool_discovery.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_still_service tests/test_still_service.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_probe_service tests/test_probe_service.cpp fast vidchopper_services)
     add_vidchopper_test(
         vidchopper_test_output_planner_golden tests/test_output_planner_golden.cpp fast vidchopper_services
@@ -367,6 +376,7 @@ if(VIDCHOPPER_BUILD_TESTS)
             VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
+    add_vidchopper_test(vidchopper_test_still_export_match tests/test_still_export_match.cpp slow vidchopper_services)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(
             vidchopper_test_safe_cli_integration tests/test_safe_cli_integration.cpp slow vidchopper_cli

@@ -249,6 +249,14 @@ auto format_millisecond_timecode(const u64 milliseconds) -> std::string {
     return std::format("{:02}:{:02}:{:02}.{:03}", hms.hours, hms.minutes, hms.seconds, remaining_ms);
 }
 
+auto format_short_timecode(const u64 milliseconds) -> std::string {
+    const HmsComponents hms = decompose_total_seconds(milliseconds / 1000);
+    const u64 remaining_ms = milliseconds % 1000;
+
+    return hms.hours > 0 ? std::format("{}:{:02}:{:02}.{:03}", hms.hours, hms.minutes, hms.seconds, remaining_ms)
+                         : std::format("{}:{:02}.{:03}", hms.minutes, hms.seconds, remaining_ms);
+}
+
 auto format_frame_timecode(const u64 milliseconds, const FrameRate& frame_rate) -> std::string {
     const u32 fps = frame_rate.display_frames_per_second();
     if (fps == 0) {
