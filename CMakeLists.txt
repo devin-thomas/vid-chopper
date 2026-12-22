@@ -592,7 +592,11 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_display_version(vidchopper_test_log_view_controller)
         apply_vidchopper_warnings(vidchopper_test_log_view_controller)
         add_test(NAME qt.vidchopper_test_log_view_controller COMMAND vidchopper_test_log_view_controller)
-        set_tests_properties(qt.vidchopper_test_log_view_controller PROPERTIES LABELS "qt")
+        # Drawn off screen, so that it also passes on a computer without a display.
+        set_tests_properties(qt.vidchopper_test_log_view_controller PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
 
         add_executable(vidchopper_test_probe_coordinator
             tests/test_probe_coordinator.cpp
