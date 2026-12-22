@@ -170,10 +170,18 @@ function Invoke-VersionChecks {
     $windowsAsset = "VidChopper-$displayVersion-windows-x64.zip"
     $expectedAssets = @($windowsAsset, "${windowsAsset}.sha256")
     # The macOS DMG and standalone CLI archive joined the release set in 1.2.0.
-    if ($displayVersion -in @("1.2.0", "1.4.0", "1.5.0")) {
+    # Every release from 1.5.0 on ships Windows, macOS and Linux together, and is incomplete without all of its packages.
+    $everySystem = $displayVersion -notin @("0.3.0-beta", "1.0.0", "1.1.0", "1.2.0", "1.4.0")
+    if ($everySystem -or $displayVersion -in @("1.2.0", "1.4.0")) {
         $macDmg = "VidChopper-$displayVersion-macos-arm64.dmg"
         $macCli = "VidChopper-$displayVersion-macos-arm64-cli.tar.gz"
         $expectedAssets += @($macDmg, "${macDmg}.sha256", $macCli, "${macCli}.sha256")
+    }
+    if ($everySystem) {
+        foreach ($suffix in @("x64.deb", "x64.AppImage", "x64-cli.tar.gz")) {
+            $linuxAsset = "VidChopper-$displayVersion-linux-$suffix"
+            $expectedAssets += @($linuxAsset, "${linuxAsset}.sha256")
+        }
     }
     $assets = @($releaseManifest.assets)
     $assetNames = @($releaseManifest.assets | ForEach-Object { [string]$_.name })
@@ -207,6 +215,8 @@ function Invoke-VersionChecks {
         foreach ($asset in $assets) {
             $expectedStatus = if ([string]$asset.name -like "*-windows-x64.zip*") {
                 "pending-windows-qualification"
+            } elseif ([string]$asset.name -like "*-linux-x64*") {
+                "pending-linux-qualification"
             } else {
                 "pending-macos-qualification"
             }

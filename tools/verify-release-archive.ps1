@@ -12,7 +12,7 @@ Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 # The package carries the three agent skills of the release that last changed them.
-$skillVersion = "1.4.1"
+$skillVersion = "1.4.2"
 $skillProductVersion = "1.4.0"
 $skillNames = @("vidchopper", "vidchopper-cli", "vidchopper-mcp")
 $archive = [IO.Path]::GetFullPath($ArchivePath)

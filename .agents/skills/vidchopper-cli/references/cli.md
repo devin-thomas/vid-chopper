@@ -145,8 +145,10 @@ videos that have no chapters and lists them in `data.skipped_sources[]`; tell th
 
 ## Platform boundary
 
-VidChopperCLI is published for Windows 10/11 x64 and macOS 15 or newer on Apple Silicon. Intel macOS and Linux
-packages are not part of the release. The macOS app and CLI are ad-hoc signed, not notarized: a browser download
+VidChopperCLI is published for Windows 10/11 x64, macOS 15 or newer on Apple Silicon and, from version 1.5.0,
+Ubuntu 24.04 and 26.04 on x86-64. Intel macOS and Linux arm64 packages are not part of the release. On Ubuntu the
+`.deb` package installs `vidchopper` and `vidchopper-mcp` for every user, and the command-line archive's `install.sh`
+places them in `~/.local/bin` without `sudo`. The AppImage holds the desktop app only. The macOS app and CLI are ad-hoc signed, not notarized: a browser download
 may need the one-app approval in System Settings, Privacy and Security. Never disable Gatekeeper or remove
 quarantine metadata. The standalone installer places `~/.local/bin/vidchopper` without `sudo` and does not edit
 shell startup files.

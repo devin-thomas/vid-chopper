@@ -105,6 +105,9 @@ as_user() {
         XDG_RUNTIME_DIR="$WORK_DIR/run" "$@"
 }
 
+# The AppImage starts the app through its AppRun link, and the process carries that name.
+APP_PROCESS='VidChopper|AppRun'
+
 # ---- Install without FFmpeg -------------------------------------------------------------------------------------------
 
 apt-get update -qq
@@ -185,7 +188,7 @@ opens() {
     sleep 1
     if [[ "$name" == *wayland* ]]; then
         # Weston's headless backend has no screen to photograph; a connected Wayland window is the check.
-        grep -aq 'libqwayland' "/proc/$(pgrep -u "$TEST_USER" -x VidChopper | head -n 1)/maps" \
+        grep -aq 'libqwayland' "/proc/$(pgrep -u "$TEST_USER" -x "$APP_PROCESS" | head -n 1)/maps" \
             || fail "The app did not use Wayland: $name."
     else
         as_user env DISPLAY=:97 import -window root "$shot"
@@ -197,7 +200,7 @@ opens() {
     if grep -Ei 'could not|cannot|failed|error while loading' "$WORK_DIR/$name.txt"; then
         fail "The app reported a problem: $name."
     fi
-    pkill -u "$TEST_USER" -x VidChopper || true
+    pkill -u "$TEST_USER" -x "$APP_PROCESS" || true
     wait "$pid" 2>/dev/null || true
 }
 opens deb-x11 env DISPLAY=:97 /opt/vidchopper/VidChopper
@@ -205,12 +208,13 @@ pass "the installed app on X11"
 
 as_user env DISPLAY=:97 gio launch /usr/share/applications/vidchopper.desktop > "$WORK_DIR/menu.txt" 2>&1 || true
 for _ in $(seq 1 50); do
-    window="$(as_user env DISPLAY=:97 xprop -name VidChopper WM_CLASS 2>/dev/null || true)"
+    window="$(as_user env DISPLAY=:97 xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-f]*' \
+        | while read -r id; do as_user env DISPLAY=:97 xprop -id "$id" WM_CLASS; done 2>/dev/null || true)"
     [[ "$window" == *VidChopper* ]] && break
     sleep 0.2
 done
 [[ "$window" == *VidChopper* ]] || fail "The menu entry does not open the app." "$(cat "$WORK_DIR/menu.txt")"
-pkill -u "$TEST_USER" -x VidChopper || true
+pkill -u "$TEST_USER" -x "$APP_PROCESS" || true
 pass "the menu entry"
 
 as_user weston --backend=headless --socket=vidchopper-check --idle-time=0 > "$WORK_DIR/weston.txt" 2>&1 &
