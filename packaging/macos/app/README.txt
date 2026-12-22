@@ -17,9 +17,9 @@ install anything outside the application and the files shown in the image.
 Video tools
 -----------
 ffmpeg and ffprobe are intentionally not bundled. VidChopper starts without
-them, but probing and exporting require compatible local copies. Configure
-their paths in VidChopper's Advanced Settings, or make them available on the
-user's PATH. Review and accept the license terms for any video tools installed
+them, but probing and exporting require compatible local copies. Choose
+their locations in VidChopper's Settings, under FFmpeg, or make them available
+on the user's PATH. Review and accept the license terms for any video tools installed
 separately.
 
 Optional CLI
@@ -33,7 +33,7 @@ VidChopper.app carries VidChopperCLI and VidChopperMCP next to VidChopper in
 Contents/MacOS, and the three agent skills plus vidchopper-install.json in
 Contents/Resources. VidChopperMCP is a local stdio MCP server; it opens no
 network port and never overwrites or deletes a file. To connect an agent, open
-VidChopper, choose Advanced, then MCP Setup, or tell the agent "Connect to
+VidChopper, choose Help, then Connect an agent, or tell the agent "Connect to
 VidChopper".
 
 Trust and first launch

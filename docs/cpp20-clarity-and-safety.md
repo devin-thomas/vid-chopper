@@ -104,19 +104,19 @@ delete parented objects. Use `QPointer` when an observed Qt object can be delete
 Every `QObject` subclass must use `Q_DISABLE_COPY_MOVE`. Qt identity, signals, parentage, and moc
 state must never be duplicated or moved.
 
-**Compiled source excerpt - `src/qt/ui/chapter_table_model.hpp`:**
+**Compiled source excerpt - `src/qt/services/chapter_document.hpp`:**
 
 ```cpp
-class ChapterTableModel final : public QAbstractTableModel {
+class ChapterDocument final : public QObject {
     Q_OBJECT
-    Q_DISABLE_COPY_MOVE(ChapterTableModel)
+    Q_DISABLE_COPY_MOVE(ChapterDocument)
 
 public:
-    explicit ChapterTableModel(QObject* parent = nullptr);
+    explicit ChapterDocument(QObject* parent = nullptr);
 ```
 
-`ChapterTableModel` passes that parent to `QAbstractTableModel`; `MainWindow` constructs the model
-and its coordinators with `this`. Widgets are parented to their containing widgets, and the transient
+`ChapterDocument` passes that parent to `QObject`; `MainWindow` constructs the document and its
+coordinators with `this`. Widgets are parented to their containing widgets, and the transient
 settings dialog is observed through `QPointer`.
 
 **Schematic ownership anti-pattern - not part of a compiled target:**

@@ -26,15 +26,15 @@ If you want to run VidChopper on Windows 10/11 x64 without building from source,
 
 The release zip is a portable build that includes `VidChopper.exe`, `VidChopperCLI.exe`,
 `VidChopperMCP.exe`, `vidchopper-install.json`, the three agent skills under `skills`, `yaml-cpp.dll`, the required Qt runtime files, and the Microsoft Visual C++ runtime. It does **not**
-bundle `ffmpeg` or `ffprobe`, so those still need to be on `PATH` or configured in the advanced
-settings dialog.
+bundle `ffmpeg` or `ffprobe`, so those still need to be on `PATH` or chosen in the app under
+**File > Settings > FFmpeg**.
 
 ### Quick Start
 
 1. Download and unzip `VidChopper-1.4.0-windows-x64.zip`.
 2. Launch `VidChopper.exe`.
-3. Install `ffmpeg` and `ffprobe` separately, or point VidChopper at custom tool paths in Advanced Settings.
-4. To let a local agent use VidChopper, open **Advanced > MCP Setup...** in the app, or run `VidChopperCLI.exe agent status` and follow [Connect an agent](#connect-an-agent).
+3. Install `ffmpeg` and `ffprobe` separately, or choose their locations in the app under **File > Settings > FFmpeg**.
+4. To let a local agent use VidChopper, open **Help > Connect an agent** in the app, or run `VidChopperCLI.exe agent status` and follow [Connect an agent](#connect-an-agent).
 
 ## Project Status - 1.4.0 Stable
 
@@ -62,15 +62,18 @@ authoritative roadmap; repository progress documents are dated snapshots.
 
 - Load a local video and probe it with `ffprobe`
 - Start from embedded chapter metadata when present, or generate an evenly distributed starter layout with a default of six chapters
-- Edit chapter names and timestamps directly in the chapter grid
+- See the frames on both sides of every cut, drag a cut along the filmstrip, or step it one frame at a time
+- Edit chapter names and times in the chapter list, split or remove chapters, and undo any edit
+- Open a JSON or YAML ChapterFile in the app, and save the current chapters as JSON
 - Work in either millisecond timestamps (`HH:MM:SS.mmm`) or frame timestamps (`HH:MM:SS:FF`)
 - Enforce a 255 chapter maximum and a one-second minimum chapter length
 - Default export folder generation beside the source file, with manual override support
-- Sequential `ffmpeg` export orchestration with progress reporting and optional output verification
-- Detailed advanced settings for encoding, naming, container choice, seek mode, manifest output, metadata handling, and tool paths
+- Export clips one after another with progress for each clip, and continue a cancelled or failed export with only the clips that are left
+- Optional check of every finished clip's length
+- Settings for encoding, naming, container choice, seek mode, manifest output, metadata handling, and tool paths
 - Checked settings persistence: malformed or out-of-range values fall back to documented UI defaults with a log diagnostic, and write failures remain visible instead of appearing successful
 - Always-dark interface without exposing theme switching
-- An optional MCP setup screen (Advanced > MCP Setup...) that shows whether the server and FFmpeg are found, previews each client change, and adds or removes only the `vidchopper` entry
+- An optional **Connect an agent** window (Help menu) that shows whether the server and FFmpeg are found, shows each client change before making it, and adds or removes only the `vidchopper` entry
 - A command-line safe mode that never overwrites, replaces, skips or renames anything that exists and reports a taken path before any work starts
 - An MCP server whose exports are create-only: no tool can overwrite or delete a file, and the server opens no network port
 
@@ -148,7 +151,7 @@ vidchopper agent register --client claude-code
 `--client` takes `claude-code`, `claude-desktop` or `codex`. `--dry-run` prints the exact command or file diff and
 changes nothing. Registering twice changes nothing, and `agent unregister --client <name>` removes only VidChopper's
 entry. Open a new session afterwards (quit and reopen Claude Desktop) so the client loads the server. The desktop
-app's **Advanced > MCP Setup...** screen does the same with a preview of each change. [Agent
+app's **Help > Connect an agent** window does the same and shows each change before making it. [Agent
 connection](docs/agent-connection.md) covers discovery, the install manifest and each client.
 
 ## Contributing
@@ -322,7 +325,7 @@ The chapter domain, timestamp handling, and command planning are not inherently 
 
 ### Why Re-Encode by Default
 
-Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVENC makes those boundaries reliable instead of depending on keyframe-aligned stream copy behavior. The advanced settings still expose seek and audio tradeoffs for users who want different operating characteristics.
+Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVENC makes those boundaries reliable instead of depending on keyframe-aligned stream copy behavior. The settings still expose seek and audio tradeoffs for users who want different operating characteristics.
 
 ## Current Limitations
 

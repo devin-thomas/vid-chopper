@@ -170,7 +170,7 @@ done
 | Private data members | `snake_case_` (trailing underscore) | `chapter_model_`, `settings_store_` |
 | Constants / `constexpr` tables | `snake_case` | `string_fields`, `enum_key::display_mode` |
 | Namespaces | lower `snake_case` | `vidchopper`, `test_support`, `ffmpeg_arg` |
-| Files | `snake_case.{h,cpp}` | `chapter_table_model.cpp` |
+| Files | `snake_case.{h,cpp}` | `chapter_document.cpp` |
 | Macros | avoid; only `Q_OBJECT` etc. from Qt | — |
 
 Everything lives in `namespace vidchopper` (tests use `test_support` + `using namespace vidchopper;`).
@@ -211,7 +211,7 @@ side names the type directly:
 ```cpp
 auto total = u64 {0};
 auto names = std::vector<std::string> {};
-auto dialog = AdvancedSettingsDialog {this};
+auto selector = QFileDialog {this};
 auto index = size_t {0};
 ```
 
@@ -346,8 +346,7 @@ Qt classes in headers (`class QLabel;`) to keep header includes light, as `main_
 ## 14. File-local helpers
 
 Put translation-unit-private helpers, constants, and enums in an **anonymous namespace** at the
-top of the `.cpp` (see the `Column` enum in `chapter_table_model.cpp` and the setting tables in
-`app_settings.cpp`). Don't expose them in headers.
+top of the `.cpp` (see the setting tables in `app_settings.cpp`). Don't expose them in headers.
 
 ---
 

@@ -43,8 +43,10 @@ will converge on the shared engine recorded in ADR 0001.
 - `src/qt/`
   - Qt 6 Widgets shell
   - main window
-  - advanced settings dialog
-  - chapter table model
+  - theme, start page, cut view, filmstrip, chapter list and export bar
+  - settings and Connect an agent dialogs
+  - `ChapterDocument`: the edited chapters, the selection and the undo history
+  - `StillLoader`: frame pictures read with FFmpeg off the UI thread
   - app settings persistence
   - queued `ProbeCoordinator` adapter
   - GPU detection
@@ -71,7 +73,7 @@ will converge on the shared engine recorded in ADR 0001.
 - `src/services` must remain Qt-free and may depend on `src/core`.
 - `src/request` must remain Qt-free and may depend on `src/services` and `src/core`.
 - `src/cli` must remain Qt-free and may depend on `src/request`, `src/services` and `src/core`.
-- `src/qt` may depend on `src/services` and `src/core`; the reverse is forbidden.
+- `src/qt` may depend on `src/request`, `src/services` and `src/core`; the reverse is forbidden.
 - Core types should remain standard C++ types:
   - `std::string`
   - `std::string_view`
@@ -102,8 +104,8 @@ their final contracts.
 2. `ProbeCoordinator` runs the shared `ProbeService` off the UI thread to collect duration, frame rate,
    streams, and embedded chapters.
 3. The UI imports embedded chapters or seeds a default layout.
-4. The chapter table model exposes editable chapter rows plus the synthetic append row.
-5. App settings and advanced settings determine export behavior.
+4. `ChapterDocument` holds the chapters; the filmstrip, cut view and chapter list edit them through it.
+5. The saved settings determine export behavior.
 6. `export_coordinator` plans through the shared service and runs `ExportEngine` on a worker thread.
 7. Progress, curated logs, and raw logs are surfaced back into the main window.
 8. Output lands in the default or overridden destination folder.
