@@ -351,9 +351,9 @@ $readyPath = Join-Path $workspace "gui-ready.txt"
 $gui = Join-Path $packageRoot "VidChopper.exe"
 $guiProcess = Start-Process -FilePath $gui -ArgumentList @(
     "--demo-scene=workspace",
-    "--demo-source=$sourceVideo",
+    "`"--demo-source=$sourceVideo`"",
     "--window-size=800x600",
-    "--demo-ready-file=$readyPath"
+    "`"--demo-ready-file=$readyPath`""
 ) -PassThru -WindowStyle Hidden
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)

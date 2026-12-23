@@ -302,8 +302,9 @@ function Invoke-GuiStartupCheck {
         "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-t", "1", "-pix_fmt", "yuv420p", $sample
     )
 
+    # Start-Process joins its arguments without quoting them, and a checkout may sit in a folder with a space.
     $process = Start-Process -FilePath $executable -ArgumentList @(
-        "--demo-scene=workspace", "--demo-source=$sample", "--window-size=800x600", "--demo-ready-file=$ready"
+        "--demo-scene=workspace", "`"--demo-source=$sample`"", "--window-size=800x600", "`"--demo-ready-file=$ready`""
     ) -PassThru -WindowStyle Hidden
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
