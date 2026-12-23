@@ -103,7 +103,7 @@
       "route": "/releases/v1.5.0/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "8e9181fc4fe3140332ee79237b279656ac8b3276d47b563b5059d3d7c5651b18"
+      "sha256": "b2567da00f1da44cda140be69a48422e193fed0746978807debfd914b2cc4d91"
     },
     {
       "source": "packaging/releases/1.0.0.json",
