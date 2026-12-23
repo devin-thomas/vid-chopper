@@ -86,7 +86,8 @@ namespace {
         "-f",
         "lavfi",
         "-i",
-        "color=c=black:s=16x16:r=1",
+        // NVENC refuses HEVC pictures below 144x144, whatever the graphics card.
+        "color=c=black:s=256x256:r=1",
         "-frames:v",
         "1",
         "-an",

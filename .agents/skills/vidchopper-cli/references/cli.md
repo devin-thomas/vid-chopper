@@ -124,8 +124,7 @@ supported version and match its kind. VidChopper never downloads or installs the
 
 ## Encoder resolution
 
-- Windows Auto uses HEVC NVENC only after its real capability encode passes; otherwise x264.
-- Apple Silicon macOS Auto uses HEVC VideoToolbox only after its real capability encode passes; otherwise x264.
+- Auto is x264 on the command line, on every platform. Only the desktop app's Auto uses a graphics card.
 - An explicitly chosen hardware encoder that fails blocks the export. It is never replaced by x264 mid-run.
 - `--crf`, `--cq` and `--preset` tune the encoder; they do not choose it.
 

@@ -152,8 +152,8 @@ auto main() -> int {
     test_support::expect_eq(
         videotoolbox_fixture.requests.size(), size_t {1}, "the minimal VideoToolbox probe should run one process");
     test_support::expect_true(contains_argument(videotoolbox.command, "-f"), "probe should use a lavfi input");
-    test_support::expect_true(contains_argument(videotoolbox.command, "color=c=black:s=16x16:r=1"),
-        "probe should encode a generated one-frame source");
+    test_support::expect_true(contains_argument(videotoolbox.command, "color=c=black:s=256x256:r=1"),
+        "probe should encode a generated one-frame source that is large enough for every hardware encoder");
     test_support::expect_true(contains_argument(videotoolbox.command, "hevc_videotoolbox"),
         "probe should test the requested VideoToolbox codec");
     test_support::expect_true(
