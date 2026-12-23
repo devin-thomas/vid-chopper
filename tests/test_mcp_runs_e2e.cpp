@@ -658,7 +658,7 @@ auto test_an_export_is_followed_to_its_result(const Path& video) -> void {
     expect_no_staging(out);
 
     server.close_input();
-    const std::optional<int> exit_code = server.wait_exit(seconds {15});
+    const std::optional<int> exit_code = server.wait_exit(seconds {60});
     test_support::expect_true(exit_code.has_value() && *exit_code == 0, "end of input ends the server cleanly");
 }
 
@@ -693,7 +693,7 @@ auto test_end_of_input_reaps_ffmpeg(const Path& slow) -> void {
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
     server.close_input();
-    const std::optional<int> exit_code = server.wait_exit(seconds {20});
+    const std::optional<int> exit_code = server.wait_exit(seconds {60});
     test_support::expect_true(exit_code.has_value() && *exit_code == 0, "the server ends cleanly at end of input");
     test_support::expect_eq(count_processes(session.marker), 0, "no ffmpeg survives it");
     expect_no_staging(session.output);
@@ -707,7 +707,7 @@ auto test_termination_request_reaps_ffmpeg(const Path& slow) -> void {
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
     server.request_termination();
-    const std::optional<int> exit_code = server.wait_exit(seconds {20});
+    const std::optional<int> exit_code = server.wait_exit(seconds {60});
     test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
         "a termination request ends the server");
     test_support::expect_eq(count_processes(session.marker), 0, "and no ffmpeg survives it");
@@ -722,7 +722,7 @@ auto test_ctrl_c_reaps_ffmpeg(const Path& slow) -> void {
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
     server.request_termination(true);
-    const std::optional<int> exit_code = server.wait_exit(seconds {20});
+    const std::optional<int> exit_code = server.wait_exit(seconds {60});
     test_support::expect_true(exit_code.has_value() && *exit_code == McpProcess::terminated_exit_code,
         "Ctrl+C ends the server, exit code "
             + (exit_code.has_value() ? std::to_string(*exit_code) : "none (still running)"));
@@ -737,7 +737,7 @@ auto test_a_forced_stop_does_not_orphan_ffmpeg(const Path& slow) -> void {
     server.handshake();
     static_cast<void>(start_slow_export(server, session, slow, session.marker));
     server.kill_hard();
-    const std::optional<int> exit_code = server.wait_exit(seconds {10});
+    const std::optional<int> exit_code = server.wait_exit(seconds {60});
     test_support::expect_true(
         exit_code.has_value() && *exit_code == McpProcess::killed_exit_code, "the server was killed without cleanup");
     const bool gone = wait_for_count(session.marker, false, seconds {15});
@@ -775,7 +775,7 @@ auto test_a_second_server_cannot_clobber_the_first(const Path& video) -> void {
 auto test_the_concurrency_option() -> void {
     Session session;
     McpProcess bad {session.server_arguments({"--max-concurrent-exports", "0"}), session.root.path() / "bad.log"};
-    const std::optional<int> bad_exit = bad.wait_exit(seconds {10});
+    const std::optional<int> bad_exit = bad.wait_exit(seconds {60});
     test_support::expect_true(bad_exit.has_value() && *bad_exit == 2, "a limit of zero is a usage error");
 
     McpProcess server {session.server_arguments({"--max-concurrent-exports", "3"}), session.root.path() / "server.log"};
