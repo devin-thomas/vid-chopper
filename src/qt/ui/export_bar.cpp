@@ -3,6 +3,7 @@
 #include "qt/theme.hpp"
 #include "qt/ui/controls.hpp"
 
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QProgressBar>
 #include <QVBoxLayout>
@@ -35,7 +36,6 @@ ExportBar::ExportBar(QWidget* parent)
     : QWidget(parent) {
     setObjectName("Footer");
     setAttribute(Qt::WA_StyledBackground);
-    setMinimumHeight(theme::scaled(56));
     auto* layout = new QHBoxLayout {this};
     layout->setContentsMargins(theme::scaled(16), theme::scaled(8), theme::scaled(16), theme::scaled(8));
     layout->setSpacing(theme::scaled(8));
@@ -50,7 +50,6 @@ ExportBar::ExportBar(QWidget* parent)
     destination->addWidget(new TextLabel {"Save to", {.tone = "dim"}, destination_});
     folder_ = new TextLabel {{}, {.elide = Qt::ElideMiddle}, destination_};
     folder_->setAccessibleName("Output folder");
-    folder_->setMaximumWidth(theme::scaled(520));
     destination->addWidget(folder_, 1);
     auto* change = make_button("Change…", ButtonKind::Quiet, destination_);
     connect(change, &QPushButton::clicked, this, &ExportBar::change_folder_requested);
@@ -99,6 +98,21 @@ ExportBar::ExportBar(QWidget* parent)
     continue_ = add_button({}, ButtonKind::Primary, &ExportBar::continue_requested);
     show_problem_ = add_button("Show the problem", ButtonKind::Primary, &ExportBar::show_problem_requested);
     show_ready({}, {}, 0);
+    fit_zoom();
+}
+
+void ExportBar::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::StyleChange) {
+        fit_zoom();
+    }
+    QWidget::changeEvent(event);
+}
+
+auto ExportBar::fit_zoom() -> void {
+    setMinimumHeight(theme::scaled(56));
+    if (folder_ != nullptr) {
+        folder_->setMaximumWidth(theme::scaled(520));
+    }
 }
 
 auto ExportBar::log_button() const noexcept -> QToolButton* {

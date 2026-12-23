@@ -128,7 +128,8 @@ void TextLabel::paintEvent(QPaintEvent* event) {
 }
 
 void TextLabel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::ApplicationFontChange) {
+    // Zooming changes the application's font and then its style sheet. Only the second reaches a label in a window.
+    if (event->type() == QEvent::StyleChange) {
         update_font();
     }
     QLabel::changeEvent(event);
@@ -140,7 +141,9 @@ auto TextLabel::update_font() -> void {
     if (style_.strong) {
         scaled_font.setWeight(QFont::DemiBold);
     }
-    setFont(scaled_font);
+    if (scaled_font != font()) {
+        setFont(scaled_font);
+    }
 }
 
 InlineEdit::InlineEdit(QWidget* parent)

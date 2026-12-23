@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QPixmap>
 #include <QString>
+#include <QWidget>
 
 #include <string>
 
@@ -43,11 +44,27 @@ auto a_fitted_field_shows_all_of_its_text(QApplication& application) -> void {
     }
 }
 
+auto a_label_follows_the_zoom(QApplication& application) -> void {
+    auto window = QWidget {};
+    auto* label = new TextLabel {"to", {.size = 0.5}, &window};
+    window.show();
+    for (const int zoom : {100, 200, 75}) {
+        auto font = QApplication::font();
+        font.setPointSizeF(10.0 * zoom / 100.0);
+        QApplication::setFont(font);
+        theme::set_zoom(application, zoom);
+        QApplication::processEvents();
+        test_support::expect_eq(
+            label->font().pointSizeF(), 5.0 * zoom / 100.0, "the label's size at " + std::to_string(zoom) + " %");
+    }
+}
+
 } // namespace
 
 auto main(int argc, char* argv[]) -> int {
     auto application = QApplication {argc, argv};
     theme::apply(application);
     a_fitted_field_shows_all_of_its_text(application);
+    a_label_follows_the_zoom(application);
     return 0;
 }

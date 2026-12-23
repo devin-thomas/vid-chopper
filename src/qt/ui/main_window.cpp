@@ -236,9 +236,16 @@ auto MainWindow::set_default_size() -> void {
         resize(demo_->window_size()->width, demo_->window_size()->height);
         return;
     }
-    const QSize available = screen() == nullptr ? QSize {1280, 800} : screen()->availableSize() * 0.94;
-    setMinimumSize(QSize {theme::scaled(minimum_width), theme::scaled(minimum_height)}.boundedTo(available));
-    resize(QSize {theme::scaled(default_width), theme::scaled(default_height)}.boundedTo(available));
+    fit_minimum_size();
+    resize(QSize {theme::scaled(default_width), theme::scaled(default_height)}.boundedTo(largest_size()));
+}
+
+auto MainWindow::fit_minimum_size() -> void {
+    setMinimumSize(QSize {theme::scaled(minimum_width), theme::scaled(minimum_height)}.boundedTo(largest_size()));
+}
+
+auto MainWindow::largest_size() const -> QSize {
+    return screen() == nullptr ? QSize {1280, 800} : screen()->availableSize() * 0.94;
 }
 
 // ---- Building ---------------------------------------------------------------------------------------------
@@ -480,6 +487,7 @@ auto MainWindow::build_editor() -> QWidget* {
 
 auto MainWindow::connect_services() -> void {
     connect(presentation_, &PresentationController::zoom_changed, this, [this](const int, const bool persist) {
+        fit_minimum_size();
         // The times in the chapter list get their font and width when the list is filled.
         refresh_clips();
         if (persist) {

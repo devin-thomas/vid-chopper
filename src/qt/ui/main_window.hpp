@@ -108,6 +108,8 @@ private:
     [[nodiscard]] auto first_clip_example(const ExportSettings& settings) const -> QString;
     [[nodiscard]] auto format_summary() const -> QString;
     auto set_default_size() -> void;
+    auto fit_minimum_size() -> void;
+    [[nodiscard]] auto largest_size() const -> QSize;
 
     [[nodiscard]] auto seed_demo_scene(DemoScene scene) -> bool;
     auto seed_workspace_demo(bool show_logs) -> bool;

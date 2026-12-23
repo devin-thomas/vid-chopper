@@ -38,7 +38,11 @@ signals:
     void show_problem_requested();
     void dismissed();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
+    auto fit_zoom() -> void;
     auto show_only(std::initializer_list<QWidget*> widgets) -> void;
     auto show_icon(const QString& name, const QColor& color) -> void;
 
