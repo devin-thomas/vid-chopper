@@ -74,8 +74,13 @@ auto make_video(const Path& path, const std::string& rate) -> void {
 auto check_rate(const Path& folder, const std::string& rate, const SeekMode seek_mode) -> void {
     const Path source = folder / "source.mp4";
     make_video(source, rate);
-    const ProbeResult probe = ProbeService {}.probe(Path {"ffprobe"}, source);
-    test_support::expect_true(probe.ok(), "the fixture can be probed");
+    // A busy computer can need more than the usual time to start ffprobe.
+    const auto patient = [](ProcessRequest request) -> ProcessResult {
+        request.timeout = std::chrono::minutes {1};
+        return run_process(request);
+    };
+    const ProbeResult probe = ProbeService {patient}.probe(Path {"ffprobe"}, source);
+    test_support::expect_true(probe.ok(), "the fixture can be probed: " + probe.error_message);
     const VideoMetadata& metadata = probe.metadata;
 
     const u64 first_cut = frame_start_ms(frame_at_or_after(1777, metadata.frame_rate), metadata.frame_rate);
