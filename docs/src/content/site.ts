@@ -32,7 +32,7 @@ export const versionNumber = releaseVersion.slice(1);
 
 /** A release record has no date until it is published. */
 function longDate(date: string | null) {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date ?? Date.now()));
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(date ?? Date.now()));
 }
 
 export const releaseDate = longDate(currentRelease.publishedAt);
