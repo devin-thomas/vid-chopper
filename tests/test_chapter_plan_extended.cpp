@@ -190,10 +190,12 @@ auto main() -> int {
         const bool drive_rejected = !output_folder_pattern_error(drive_settings).empty();
         test_support::expect_true(drive_rejected, "drive-prefixed output.folder should be rejected");
 
+#ifndef _WIN32
         // The rule is about the setting. File names on Linux and macOS may hold a colon or a backslash.
         const Path punctuated = default_output_directory("/media/Q: a\\b.mp4", ExportSettings {});
         test_support::expect_eq(
             punctuated, Path {"/media/Q_ a_b_chapters"}, "a source name never makes the default folder unusable");
+#endif
     }
 
     // ValidationResult::ok()
