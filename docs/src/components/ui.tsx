@@ -15,7 +15,7 @@ export const pageHeading = "text-3xl font-semibold tracking-[-0.02em] text-balan
 export const inlineLink = "text-accent-text underline underline-offset-4 hover:text-text";
 
 const button =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-md px-5 font-medium transition-colors duration-100 [&_svg]:size-5";
+  "inline-flex h-12 items-center justify-center gap-2 rounded-md px-5 font-medium transition-colors duration-100 [&_svg]:size-5 [&_svg]:shrink-0";
 export const buttonStyle = {
   primary: cn(button, "bg-accent text-white hover:bg-accent-hover"),
   secondary: cn(button, "border border-line-strong bg-raised hover:bg-hover"),
@@ -42,7 +42,7 @@ export function DownloadButtons() {
     <div>
       <div className="grid max-w-md grid-cols-2 gap-3">
         {ordered.map((item, index) => {
-          const look = cn(index === 0 ? cn(buttonStyle.primary, "col-span-2") : buttonStyle.secondary);
+          const look = index === 0 ? cn(buttonStyle.primary, "col-span-2") : cn(buttonStyle.secondary, "px-3");
           const label = index === 0 ? `Download for ${item.name}` : item.name;
           return item.system === "linux" ? (
             <SiteLink key={item.name} to={item.href} aria-label="Download for Linux" className={look}>
