@@ -607,6 +607,7 @@ export const releases: readonly Release[] = [
       "Follow each clip as it exports. If an export stops, export only the clips that are left.",
       "Existing clips are one question, asked before the export starts.",
       "Settings in plain words.",
+      "The app uses an NVIDIA graphics card on Windows and Linux when there is one.",
       "Stopping the command line also stops FFmpeg, and a failed export says why.",
     ],
   },
