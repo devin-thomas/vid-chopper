@@ -480,6 +480,8 @@ auto MainWindow::build_editor() -> QWidget* {
 
 auto MainWindow::connect_services() -> void {
     connect(presentation_, &PresentationController::zoom_changed, this, [this](const int, const bool persist) {
+        // The times in the chapter list get their font and width when the list is filled.
+        refresh_clips();
         if (persist) {
             static_cast<void>(persist_app_settings());
         }

@@ -134,7 +134,7 @@ auto ChapterRow::show_content(const Content& content, const TimeText& times, con
     small_font.setPointSizeF(small_font.pointSizeF() * 0.92);
     for (InlineEdit* edit : {start_, end_}) {
         edit->setFont(small_font);
-        edit->setFixedWidth(QFontMetrics {small_font}.horizontalAdvance(widest_time) + theme::scaled(18));
+        edit->fit_width(widest_time);
         edit->setReadOnly(content.locked);
     }
     name_->setReadOnly(content.locked);

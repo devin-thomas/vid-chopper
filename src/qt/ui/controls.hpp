@@ -72,6 +72,8 @@ public:
     // Does not touch text that is being typed.
     auto set_value(const QString& value) -> void;
     auto set_problem(bool problem) -> void;
+    // As wide as `widest` needs with the box around it, at any zoom.
+    auto fit_width(const QString& widest) -> void;
     // The value goes back when what was typed was refused.
     auto restore() -> void;
 
@@ -87,6 +89,8 @@ protected:
 
 private:
     auto commit() -> void;
+    // Where the text is drawn in a box with this frame.
+    [[nodiscard]] auto text_space(const QRect& frame) const -> QRect;
 
     QString value_;
     bool clicked_ {false};

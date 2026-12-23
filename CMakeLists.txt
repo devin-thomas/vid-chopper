@@ -777,5 +777,27 @@ if(VIDCHOPPER_BUILD_GUI)
             LABELS "qt"
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         )
+
+        add_executable(vidchopper_test_controls
+            tests/test_controls.cpp
+            src/qt/theme.cpp
+            src/qt/theme.hpp
+            resources/app_icon.qrc
+            src/qt/ui/controls.cpp
+            src/qt/ui/controls.hpp
+        )
+        target_include_directories(vidchopper_test_controls PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_controls PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core)
+        apply_vidchopper_display_version(vidchopper_test_controls)
+        apply_vidchopper_warnings(vidchopper_test_controls)
+        add_test(NAME qt.vidchopper_test_controls COMMAND vidchopper_test_controls)
+        # Drawn off screen, so that it also passes on a computer without a display.
+        set_tests_properties(qt.vidchopper_test_controls PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
     endif()
 endif()

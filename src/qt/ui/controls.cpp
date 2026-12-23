@@ -166,6 +166,23 @@ auto InlineEdit::set_problem(const bool problem) -> void {
     set_style_property(*this, "problem", problem);
 }
 
+auto InlineEdit::fit_width(const QString& widest) -> void {
+    ensurePolished();
+    const auto frame = QRect {0, 0, 1000, height()};
+    setFixedWidth(fontMetrics().horizontalAdvance(widest) + frame.width() - text_space(frame).width());
+}
+
+auto InlineEdit::text_space(const QRect& frame) const -> QRect {
+    auto option = QStyleOptionFrame {};
+    initStyleOption(&option);
+    option.rect = frame;
+    // QLineEdit keeps this much room beside its text.
+    constexpr auto text_margin = 2;
+    return style()
+        ->subElementRect(QStyle::SE_LineEditContents, &option, this)
+        .adjusted(text_margin, 0, -text_margin, 0);
+}
+
 auto InlineEdit::restore() -> void {
     setModified(false);
     set_value(value_);
@@ -190,16 +207,13 @@ void InlineEdit::focusInEvent(QFocusEvent* event) {
 }
 
 void InlineEdit::paintEvent(QPaintEvent* event) {
-    auto option = QStyleOptionFrame {};
-    initStyleOption(&option);
-    // QLineEdit keeps this much room beside its text.
-    constexpr auto text_margin = 2;
-    const QRect space =
-        style()->subElementRect(QStyle::SE_LineEditContents, &option, this).adjusted(text_margin, 0, -text_margin, 0);
+    const QRect space = text_space(rect());
     if (hasFocus() || fontMetrics().horizontalAdvance(text()) <= space.width()) {
         QLineEdit::paintEvent(event);
         return;
     }
+    auto option = QStyleOptionFrame {};
+    initStyleOption(&option);
     auto painter = QPainter {this};
     style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, this);
     painter.setPen(palette().color(QPalette::Text));
