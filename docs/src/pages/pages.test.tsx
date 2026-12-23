@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { docsGuideposts, guideGroups, releaseMacDmgUrl, releaseZipUrl } from "../content/site";
 import { pictureOf, startingCuts, stops } from "../lib/floodgun";
@@ -16,10 +16,11 @@ afterEach(() => {
 });
 
 describe("Home page", () => {
-  it("offers both downloads, the guides and the agent prompt", () => {
+  it("offers a download for each system, the guides and the agent prompt", () => {
     open("/");
     expect(screen.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", releaseZipUrl);
     expect(screen.getByRole("link", { name: "Download for Mac" })).toHaveAttribute("href", releaseMacDmgUrl);
+    expect(screen.getByRole("link", { name: "Download for Linux" })).toHaveAttribute("href", "/download");
     expect(screen.getAllByRole("link", { name: "Guides" })[0]).toHaveAttribute("href", "/docs");
     expect(screen.getByRole("button", { name: "Copy agent prompt" })).toBeVisible();
   });
@@ -89,8 +90,29 @@ describe("Guides", () => {
     open("/docs/cli");
     await user.click(screen.getByRole("tab", { name: "Mac" }));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("vidchopper ~/Movies/source.mp4");
+    await user.click(screen.getByRole("tab", { name: "Linux" }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("vidchopper ~/Videos/source.mp4");
     await user.click(screen.getByRole("tab", { name: "Windows" }));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("VidChopperCLI.exe");
+  });
+});
+
+describe("Download page", () => {
+  it("offers every package once", () => {
+    open("/download");
+    const links = within(screen.getByRole("main")).getAllByRole("link", { name: /^Download for / });
+    expect(new Set(links.map((link) => link.getAttribute("href"))).size).toBe(6);
+  });
+
+  it.each([
+    ["Mozilla/5.0 (X11; Linux x86_64) Chrome/143", "Linux"],
+    ["Mozilla/5.0 (Linux; Android 16; Pixel 10) Chrome/143 Mobile", "Windows"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", "Mac"],
+  ])("opens the install steps for %s", (agent, tab) => {
+    const spy = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    open("/download");
+    expect(screen.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+    spy.mockRestore();
   });
 });
 

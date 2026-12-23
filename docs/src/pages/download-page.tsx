@@ -2,20 +2,32 @@ import { useState } from "react";
 import { InstallSteps } from "../components/install-steps";
 import { PackageRow, inlineLink, pageHeading, useSystem, wrap } from "../components/ui";
 import {
+  appImagePackage,
+  linuxCommandLinePackage,
   macCommandLinePackage,
   macPackage,
   releaseDate,
   releasePageUrl,
+  ubuntuPackage,
   versionNumber,
   windowsPackage,
 } from "../content/site";
 import { cn } from "../lib/cn";
 import { SiteLink } from "../router";
 
+const packages = [
+  windowsPackage,
+  macPackage,
+  macCommandLinePackage,
+  ubuntuPackage,
+  appImagePackage,
+  linuxCommandLinePackage,
+];
+
 export function DownloadPage() {
   const detected = useSystem();
   const [system, setSystem] = useState(detected);
-  const suggested = detected === "macos" ? macPackage : windowsPackage;
+  const suggested = packages.find((item) => item.system === detected);
   return (
     <div className={cn(wrap, "pt-12 md:pt-16")}>
       <h1 tabIndex={-1} data-route-focus className={pageHeading}>
@@ -31,7 +43,7 @@ export function DownloadPage() {
         <section>
           <h2 className="text-xl font-semibold">Choose your computer</h2>
           <ul className="mt-2">
-            {[windowsPackage, macPackage, macCommandLinePackage].map((item) => (
+            {packages.map((item) => (
               <PackageRow key={item.name} item={item} suggested={item === suggested} />
             ))}
           </ul>

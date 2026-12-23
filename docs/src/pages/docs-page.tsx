@@ -152,7 +152,7 @@ type SystemChoice = { system: SystemId; onSystem: (system: SystemId) => void };
 
 function SectionBody({ section, system, onSystem }: { section: GuideSection } & SystemChoice) {
   if (section.install) return <InstallSteps system={system} onSystem={onSystem} />;
-  const { command, macCommand } = section;
+  const { command, macCommand, linuxCommand = macCommand } = section;
   return (
     <>
       {section.text?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
@@ -170,22 +170,25 @@ function SectionBody({ section, system, onSystem }: { section: GuideSection } & 
           ))}
         </ul>
       )}
-      {command !== undefined && macCommand !== undefined && (
+      {command !== undefined && macCommand !== undefined && linuxCommand !== undefined && (
         <SystemTabs system={system} onSystem={onSystem}>
-          {(shown) => (
-            <>
-              <Code>{shown === "macos" ? macCommand : command}</Code>
-              {shown === "macos" && macCommand.startsWith("vidchopper ") && (
-                <p className="mt-2 text-sm text-dim">
-                  The{" "}
-                  <SiteLink to="/download" className={inlineLink}>
-                    Mac command-line download
-                  </SiteLink>{" "}
-                  adds the vidchopper command.
-                </p>
-              )}
-            </>
-          )}
+          {(shown) => {
+            const text = { windows: command, macos: macCommand, linux: linuxCommand }[shown];
+            return (
+              <>
+                <Code>{text}</Code>
+                {shown !== "windows" && text.startsWith("vidchopper ") && (
+                  <p className="mt-2 text-sm text-dim">
+                    {shown === "linux" ? "The Ubuntu package adds the vidchopper command, and so does the " : "The "}
+                    <SiteLink to="/download" className={inlineLink}>
+                      {shown === "linux" ? "Linux" : "Mac"} command-line download
+                    </SiteLink>
+                    {shown === "linux" ? "." : " adds the vidchopper command."}
+                  </p>
+                )}
+              </>
+            );
+          }}
         </SystemTabs>
       )}
       {section.links !== undefined && (
