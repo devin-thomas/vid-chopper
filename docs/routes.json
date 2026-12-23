@@ -185,7 +185,7 @@
       "route": "/agents/vidchopper/v1.4.2/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "b1d49bc4fd29b764ff43b840de5a3cf16e96ba35ba2a959a1cedf27151eec8a5"
+      "sha256": "1df77fc9af24f6f7636be56c51fb49cd67b19fc80c38ec320ced60e2df2c397d"
     },
     {
       "source": "packaging/releases/agent-skills/v1.4.0/vidchopper/vidchopper.zip",
@@ -260,7 +260,7 @@
       "route": "/agents/vidchopper-cli/v1.4.2/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "c619b69d2ee1b43c2d73e50a43e67e7ace8a0a2fe816a0f71fb5ed478045c05a"
+      "sha256": "732d8f45cd44a146dd827895feb8473ebc695c0dcf9172fc860d9056b1bf1a28"
     },
     {
       "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-cli/vidchopper-cli.zip",
@@ -281,7 +281,7 @@
       "route": "/agents/vidchopper-cli/v1.4.2/vidchopper-cli.zip",
       "contentType": "application/zip",
       "cache": "immutable",
-      "sha256": "c40f459ad46150d32e43eb9e74fe59788f54882df40e767a73a0b88175f9ed00"
+      "sha256": "8901583ea82c8966d95769bda0f1fff99fd3aa407a1e94dad38e698a24f95983"
     },
     {
       "source": "packaging/releases/agent-skills/v1.4.2/vidchopper-mcp/SKILL.md",
@@ -335,7 +335,7 @@
       "route": "/agents/vidchopper-mcp/v1.4.2/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "a10df12e1945d07a8a71edaeec927155b6d735f8beccacca37f6bb01942d7445"
+      "sha256": "95aac91396a2b82ccac9772ad71b46527e946657e0f6099a612ac246ef31414a"
     },
     {
       "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-mcp/vidchopper-mcp.zip",
@@ -383,7 +383,7 @@
       "route": "/agents/vidchopper-skills/v1.4.2/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "cd6944bc7da242d8b06685d2f199e6efe1df96c49f0b6070a750f0641e4b7ff9"
+      "sha256": "414b13c441d5fcdbee847d827a620c9ba7b03b76a97aeadf47df9c5c6388557f"
     },
     {
       "source": "packaging/releases/agent-skills/v1.4.0/vidchopper-skills.zip",
@@ -404,7 +404,7 @@
       "route": "/agents/vidchopper-skills/v1.4.2/vidchopper-skills.zip",
       "contentType": "application/zip",
       "cache": "immutable",
-      "sha256": "1897888600faf4a61dd801817f199a7a4384c4b43c9d7ce4e54c0046672350c2"
+      "sha256": "0b855aa58f1d8716da997d5d9964782ba02b5f2f7a9588a187b759a3cb89a1e7"
     },
     {
       "source": "packaging/releases/agent-skills/v1.2.0/SKILL.md",

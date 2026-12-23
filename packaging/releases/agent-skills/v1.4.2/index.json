@@ -13,7 +13,7 @@
       "type": "archive",
       "description": "Cut local videos into chapter clips with VidChopperCLI in create-only safe mode.",
       "url": "/agents/vidchopper-cli/v1.4.2/vidchopper-cli.zip",
-      "digest": "sha256:c40f459ad46150d32e43eb9e74fe59788f54882df40e767a73a0b88175f9ed00"
+      "digest": "sha256:8901583ea82c8966d95769bda0f1fff99fd3aa407a1e94dad38e698a24f95983"
     },
     {
       "name": "vidchopper-mcp",

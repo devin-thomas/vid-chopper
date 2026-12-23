@@ -3,8 +3,8 @@
   "skillContractVersion": 2,
   "skillVersion": "1.4.2",
   "productVersion": "1.4.0",
-  "sourceCommit": "f9a53447d50f3e4b3c9e640e975f8fd5f125df34",
-  "packageArchiveSha256": "1897888600faf4a61dd801817f199a7a4384c4b43c9d7ce4e54c0046672350c2",
+  "sourceCommit": "43f18222cd3c49e7707668b734cc5bb458022ac2",
+  "packageArchiveSha256": "0b855aa58f1d8716da997d5d9964782ba02b5f2f7a9588a187b759a3cb89a1e7",
   "stableManifestUrl": "https://vidchopper.app/agents/vidchopper-skills/manifest.json",
   "versionedManifestUrl": "https://vidchopper.app/agents/vidchopper-skills/v1.4.2/manifest.json",
   "archiveUrl": "https://vidchopper.app/agents/vidchopper-skills/v1.4.2/vidchopper-skills.zip",
@@ -13,15 +13,15 @@
       "name": "vidchopper",
       "skillSha256": "257d001e74a3df56f4c239f78e0511f68593d3cf8a73ea085b462ac4e9a64562",
       "skillArchiveSha256": "e15da2a3bb521bf69e25c12d22c18c721ea64a6dae271ea64ef5eadf10e21843",
-      "manifestSha256": "b1d49bc4fd29b764ff43b840de5a3cf16e96ba35ba2a959a1cedf27151eec8a5",
+      "manifestSha256": "1df77fc9af24f6f7636be56c51fb49cd67b19fc80c38ec320ced60e2df2c397d",
       "manifestUrl": "https://vidchopper.app/agents/vidchopper/v1.4.2/manifest.json",
       "archiveUrl": "https://vidchopper.app/agents/vidchopper/v1.4.2/vidchopper.zip"
     },
     {
       "name": "vidchopper-cli",
       "skillSha256": "9fce7ee1326abc277596daeffde75333899296e78165094e8a3ffe0f3010787b",
-      "skillArchiveSha256": "c40f459ad46150d32e43eb9e74fe59788f54882df40e767a73a0b88175f9ed00",
-      "manifestSha256": "c619b69d2ee1b43c2d73e50a43e67e7ace8a0a2fe816a0f71fb5ed478045c05a",
+      "skillArchiveSha256": "8901583ea82c8966d95769bda0f1fff99fd3aa407a1e94dad38e698a24f95983",
+      "manifestSha256": "732d8f45cd44a146dd827895feb8473ebc695c0dcf9172fc860d9056b1bf1a28",
       "manifestUrl": "https://vidchopper.app/agents/vidchopper-cli/v1.4.2/manifest.json",
       "archiveUrl": "https://vidchopper.app/agents/vidchopper-cli/v1.4.2/vidchopper-cli.zip"
     },
@@ -29,7 +29,7 @@
       "name": "vidchopper-mcp",
       "skillSha256": "041c17b9adc3bf12ca3dd9c9987ae36d2ddd01fe2ea6937ed45d2797105acbab",
       "skillArchiveSha256": "66508815d734090201e1463474361bd0f22cc5f7f0aa58cfc65ad74394b0359b",
-      "manifestSha256": "a10df12e1945d07a8a71edaeec927155b6d735f8beccacca37f6bb01942d7445",
+      "manifestSha256": "95aac91396a2b82ccac9772ad71b46527e946657e0f6099a612ac246ef31414a",
       "manifestUrl": "https://vidchopper.app/agents/vidchopper-mcp/v1.4.2/manifest.json",
       "archiveUrl": "https://vidchopper.app/agents/vidchopper-mcp/v1.4.2/vidchopper-mcp.zip"
     }
@@ -69,7 +69,7 @@
     },
     {
       "path": "vidchopper-cli/references/cli.md",
-      "sha256": "69cfefac2435341460a00bfebf7cda39170e2da2b2071e03d5fde8b0855434ed"
+      "sha256": "0ced3f5e6210631d39d21bf9c89f84b1098509f54e03806add9e3b0e2ef69893"
     },
     {
       "path": "vidchopper-cli/references/manifests.md",
