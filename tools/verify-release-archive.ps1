@@ -12,7 +12,8 @@ Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 # The package carries the three agent skills of the release that last changed them.
-$skillVersion = "1.4.0"
+$skillVersion = "1.4.2"
+$skillProductVersion = "1.4.0"
 $skillNames = @("vidchopper", "vidchopper-cli", "vidchopper-mcp")
 $archive = [IO.Path]::GetFullPath($ArchivePath)
 if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
@@ -98,7 +99,7 @@ foreach ($skillName in $skillNames) {
     $skillManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $skillManifests[$skillName] = $skillManifest
     if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 2 -or
-        $skillManifest.productVersion -ne $skillVersion) {
+        $skillManifest.productVersion -ne $skillProductVersion) {
         throw "The $skillName skill compatibility tuple does not match skill version $skillVersion."
     }
     # The two skills that work with ChapterFiles and manifests state the schema versions they were written for.
@@ -350,9 +351,9 @@ $readyPath = Join-Path $workspace "gui-ready.txt"
 $gui = Join-Path $packageRoot "VidChopper.exe"
 $guiProcess = Start-Process -FilePath $gui -ArgumentList @(
     "--demo-scene=workspace",
-    "--demo-source=$sourceVideo",
+    "`"--demo-source=$sourceVideo`"",
     "--window-size=800x600",
-    "--demo-ready-file=$readyPath"
+    "`"--demo-ready-file=$readyPath`""
 ) -PassThru -WindowStyle Hidden
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)

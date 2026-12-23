@@ -2,6 +2,8 @@
 set -euo pipefail
 
 VERSION=""
+# The VidChopper version the bundled agent skills were written for.
+SKILL_PRODUCT_VERSION="1.4.0"
 DMG_PATH=""
 CLI_ARCHIVE_PATH=""
 EVIDENCE_PATH=""
@@ -372,7 +374,7 @@ verify_skills() {
         echo "$label skills: $on_disk files on disk but $count in skills/manifest.json." >&2
         exit 1
     fi
-    jq -e --arg version "$VERSION" '.productVersion == $version and (.skills | length == 3)' \
+    jq -e --arg version "$SKILL_PRODUCT_VERSION" '.productVersion == $version and (.skills | length == 3)' \
         "$skills_dir/manifest.json" >/dev/null
     local canonical
     canonical="$(dirname "${BASH_SOURCE[0]}")/../packaging/releases/agent-skills/v$VERSION/manifest.json"

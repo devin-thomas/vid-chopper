@@ -185,8 +185,8 @@ auto load_app_settings(QSettings& settings) -> SettingsLoadResult {
     values.extra_ffmpeg_args =
         qstring_to_utf8(settings.value("tools/extraFfmpegArgs", utf8_to_qstring(values.extra_ffmpeg_args)).toString());
 
-    values.encoder_kind =
-        load_enum(settings, "encoding/encoderKind", values.encoder_kind, EncoderKind::HevcNvenc, result.diagnostics);
+    values.encoder_kind = load_enum(
+        settings, "encoding/encoderKind", values.encoder_kind, EncoderKind::HevcVideoToolbox, result.diagnostics);
     values.audio_mode =
         load_enum(settings, "encoding/audioMode", values.audio_mode, AudioMode::Aac, result.diagnostics);
     values.container_mode =

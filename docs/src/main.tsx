@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { AppErrorBoundary } from "./components/app-error-boundary";
 import { markBootFailed, markBootReady } from "./lib/boot";
+import "@fontsource-variable/hanken-grotesk";
+import "@fontsource-variable/roboto-mono";
 import "./styles.css";
 
 const container = document.getElementById("root");

@@ -46,8 +46,18 @@ auto record_failure(ExportRunResult& result, const ProcessExitState state) -> vo
     };
 }
 
-[[nodiscard]] auto ffmpeg_refused_existing_output(const std::string_view standard_error) -> bool {
-    return standard_error.find("already exists") != std::string_view::npos;
+// FFmpeg's own line, "File '<output>' already exists. Exiting.", after which it exits with 0. The same words in a title
+// or a file name are printed too, but indented or after "Input #0", never at the start of a line that begins "File '".
+[[nodiscard]] auto ffmpeg_refused_existing_output(std::string_view standard_error) -> bool {
+    while (!standard_error.empty()) {
+        const size_t newline = standard_error.find('\n');
+        const std::string_view line = standard_error.substr(0, newline);
+        if (line.starts_with("File '") && line.find("' already exists") != std::string_view::npos) {
+            return true;
+        }
+        standard_error.remove_prefix(newline == std::string_view::npos ? standard_error.size() : newline + 1);
+    }
+    return false;
 }
 
 [[nodiscard]] auto bounded_detail(const ProcessResult& process, const size_t limit) -> std::string {
@@ -139,10 +149,13 @@ private:
 }
 
 auto report_progress(const ExportRunOptions& options, const u64 completed_ms, const u64 total_ms) -> void {
+    const auto bounded = (std::min)(completed_ms, total_ms);
+    if (options.media_time_changed) {
+        options.media_time_changed(bounded, total_ms);
+    }
     if (!options.progress_changed) {
         return;
     }
-    const auto bounded = (std::min)(completed_ms, total_ms);
     const int percent = total_ms == 0 ? 100 : static_cast<int>((bounded * 100) / total_ms);
     options.progress_changed(percent);
 }

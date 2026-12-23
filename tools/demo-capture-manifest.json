@@ -9,45 +9,21 @@
   "captures": [
     {
       "scene": "workspace",
-      "asset": "vidchopper-real-main.png",
+      "asset": "vidchopper-window.png",
       "windowSize": "1294x925",
       "capture": "window"
     },
     {
-      "scene": "workspace",
-      "asset": "vidchopper-real-summary.png",
-      "windowSize": "1294x925",
-      "capture": "crop",
-      "crop": {
-        "x": 18,
-        "y": 72,
-        "width": 1262,
-        "height": 468
-      }
-    },
-    {
       "scene": "workspace-logs",
-      "asset": "vidchopper-real-export.png",
+      "asset": "vidchopper-window-log.png",
       "windowSize": "1294x925",
-      "capture": "crop",
-      "crop": {
-        "x": 18,
-        "y": 358,
-        "width": 1262,
-        "height": 520
-      }
+      "capture": "window"
     },
     {
       "scene": "settings-precision",
-      "asset": "vidchopper-real-settings.png",
-      "windowSize": "1440x980",
-      "capture": "crop",
-      "crop": {
-        "x": 402,
-        "y": 118,
-        "width": 716,
-        "height": 522
-      }
+      "asset": "vidchopper-window-settings.png",
+      "windowSize": "1294x925",
+      "capture": "window"
     }
   ]
 }

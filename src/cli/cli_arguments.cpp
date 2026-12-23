@@ -1,6 +1,7 @@
 #include "cli/cli_arguments.hpp"
 
 #include "core/path_utils.hpp"
+#include "core/string_utils.hpp"
 
 #include <algorithm>
 #include <array>
@@ -38,6 +39,11 @@ constexpr auto flag_non_destructive = std::string_view {"--non-destructive"};
 constexpr auto flag_json = std::string_view {"--json"};
 constexpr auto flag_output_directory = std::string_view {"--output-directory"};
 constexpr auto flag_execution_id = std::string_view {"--execution-id"};
+
+// The usage text is written with the Windows name; other platforms have no .exe to type.
+[[nodiscard]] auto with_program_name(std::string usage) -> std::string {
+    return replace_all_copy(std::move(usage), "VidChopperCLI.exe", cli_program_name());
+}
 
 // Options that ask for overwriting, replacing, skipping, renaming or confirmation. Safe mode never honors them, so
 // it rejects them by name instead of reporting them as unknown.
@@ -302,48 +308,57 @@ auto parse_cli_arguments(const std::vector<std::string>& tokens) -> CliParseResu
     return success(std::move(arguments));
 }
 
+auto cli_program_name() -> std::string_view {
+#ifdef _WIN32
+    return "VidChopperCLI.exe";
+#else
+    return "VidChopperCLI";
+#endif
+}
+
 auto cli_usage() -> std::string {
-    return "Usage:\n"
-           "  VidChopperCLI.exe <input-video> <chapters.json|chapters.yaml> [options]\n"
-           "  VidChopperCLI.exe <input-video> --embedded [options]\n"
-           "  VidChopperCLI.exe chop <input-video> <chapters.json|chapters.yaml> [options]\n"
-           "\n"
-           "Phase 1 options:\n"
-           "  --embedded             Explicitly use chapters embedded in each input video.\n"
-           "  --dry-run              Print the planned work without exporting.\n"
-           "  --config <path>        Use this file as the sole CLI settings store.\n"
-           "  --config-path <path>   Alias for --config.\n"
-           "  --portable             Use the deterministic settings sidecar beside the executable.\n"
-           "  --crf <0-51>           Override x264 CRF for this run.\n"
-           "  --cq <0-51>            Override NVENC CQ for this run.\n"
-           "  --preset <name>        Override encoder preset for this run.\n"
-           "  --threads <0-255>      Override ffmpeg thread count for this run.\n"
-           "  --aggregate-json <path> Write one aggregate JSON manifest after the batch.\n"
-           "  --aggregate-csv <path>  Write one aggregate CSV manifest after the batch.\n"
-           "  --stop-on-first-error  Stop batch execution after the first failed item.\n"
-           "  --use-gui-config       Explicitly read VidChopper.ini in addition to VidChopperCLI.ini.\n"
-           "  --version              Show the VidChopper CLI version.\n"
-           "  -h, --help             Show this help text.\n"
-           "\n"
-           "Safe mode options:\n"
-           "  --non-destructive      Create new files only. Nothing that exists is overwritten, replaced, skipped or\n"
-           "                         renamed; no settings file is written; nothing asks for confirmation. A path that\n"
-           "                         is already taken is reported as a collision (exit 1) and the run changes nothing.\n"
-           "  --output-directory <path> Write clips and manifests to this directory (safe mode only).\n"
-           "  --execution-id <id>    Name this run (letters, digits, '-'); manifest names contain it (safe mode only).\n"
-           "  --json                 Print one JSON result object on stdout instead of text (safe mode only).\n"
-           "\n"
-           "Connecting an AI agent:\n"
-           "  VidChopperCLI.exe agent status|register|unregister|manifest\n"
-           "                         Find this install and add its MCP server to Claude Code, Claude Desktop or\n"
-           "                         Codex. Prints JSON; see docs/agent-connection.md.\n"
-           "                         Only the bare word `agent` as the first argument selects this command. An input\n"
-           "                         folder of videos named exactly `agent` is written ./agent (or with its parent folder),\n"
-           "                         or comes after `chop`: VidChopperCLI.exe chop agent <chapters.json>.\n"
-           "\n"
-           "Configuration note:\n"
-           "  CLI preferences live in VidChopperCLI.ini. GUI settings are never read unless\n"
-           "  --use-gui-config is passed. Use --config or --portable for an explicit store.\n";
+    return with_program_name(
+        "Usage:\n"
+        "  VidChopperCLI.exe <input-video> <chapters.json|chapters.yaml> [options]\n"
+        "  VidChopperCLI.exe <input-video> --embedded [options]\n"
+        "  VidChopperCLI.exe chop <input-video> <chapters.json|chapters.yaml> [options]\n"
+        "\n"
+        "Phase 1 options:\n"
+        "  --embedded             Explicitly use chapters embedded in each input video.\n"
+        "  --dry-run              Print the planned work without exporting.\n"
+        "  --config <path>        Use this file as the sole CLI settings store.\n"
+        "  --config-path <path>   Alias for --config.\n"
+        "  --portable             Use the deterministic settings sidecar beside the executable.\n"
+        "  --crf <0-51>           Override x264 CRF for this run.\n"
+        "  --cq <0-51>            Override NVENC CQ for this run.\n"
+        "  --preset <name>        Override encoder preset for this run.\n"
+        "  --threads <0-255>      Override ffmpeg thread count for this run.\n"
+        "  --aggregate-json <path> Write one aggregate JSON manifest after the batch.\n"
+        "  --aggregate-csv <path>  Write one aggregate CSV manifest after the batch.\n"
+        "  --stop-on-first-error  Stop batch execution after the first failed item.\n"
+        "  --use-gui-config       Explicitly read VidChopper.ini in addition to VidChopperCLI.ini.\n"
+        "  --version              Show the VidChopper CLI version.\n"
+        "  -h, --help             Show this help text.\n"
+        "\n"
+        "Safe mode options:\n"
+        "  --non-destructive      Create new files only. Nothing that exists is overwritten, replaced, skipped or\n"
+        "                         renamed; no settings file is written; nothing asks for confirmation. A path that\n"
+        "                         is already taken is reported as a collision (exit 1) and the run changes nothing.\n"
+        "  --output-directory <path> Write clips and manifests to this directory (safe mode only).\n"
+        "  --execution-id <id>    Name this run (letters, digits, '-'); manifest names contain it (safe mode only).\n"
+        "  --json                 Print one JSON result object on stdout instead of text (safe mode only).\n"
+        "\n"
+        "Connecting an AI agent:\n"
+        "  VidChopperCLI.exe agent status|register|unregister|manifest\n"
+        "                         Find this install and add its MCP server to Claude Code, Claude Desktop or\n"
+        "                         Codex. Prints JSON; see docs/agent-connection.md.\n"
+        "                         Only the bare word `agent` as the first argument selects this command. An input\n"
+        "                         folder of videos named exactly `agent` is written ./agent (or with its parent folder),\n"
+        "                         or comes after `chop`: VidChopperCLI.exe chop agent <chapters.json>.\n"
+        "\n"
+        "Configuration note:\n"
+        "  CLI preferences live in VidChopperCLI.ini. GUI settings are never read unless\n"
+        "  --use-gui-config is passed. Use --config or --portable for an explicit store.\n");
 }
 
 } // namespace vidchopper

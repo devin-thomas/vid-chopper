@@ -17,14 +17,56 @@ remain subject to the Qt license and the redistribution obligations that apply
 to the Qt build used to create the artifact. Keep the applicable Qt notices
 with any redistribution of this package.
 
-yaml-cpp, nlohmann-json and other CLI dependencies
---------------------------------------------------
-VidChopperCLI and VidChopperMCP, which the application bundle and the
-standalone package carry, are built with yaml-cpp and nlohmann-json (both MIT
-licensed). An optional VidChopperCLI input may contain yaml-cpp or other non-FFmpeg
+yaml-cpp, nlohmann-json and other dependencies
+----------------------------------------------
+VidChopper, VidChopperCLI and VidChopperMCP are built with yaml-cpp and
+nlohmann-json (both MIT licensed). An optional VidChopperCLI input may contain yaml-cpp or other non-FFmpeg
 runtime libraries. Those files retain their original licenses and notices.
 Review the supplied CLI archive's notices before sharing the package. The
 packaging script does not invent or replace upstream notices.
+
+Icons
+-----
+The icons in the VidChopper window are from Lucide (https://lucide.dev). Some of
+them come from the Feather project. Both licenses follow.
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The MIT License (MIT)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 FFmpeg and ffprobe
 ------------------

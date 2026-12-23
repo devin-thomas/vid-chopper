@@ -38,21 +38,27 @@ namespace {
             normalized = candidate;
         }
     }
-    normalized = normalized.lexically_normal();
+    return normalized.lexically_normal();
+}
+
+// The file a candidate leads to, so one tool found through several links is tried once.
+[[nodiscard]] auto resolved_path(const Path& candidate) -> Path {
+    const Path normalized = normalized_path(candidate);
+    auto error = std::error_code {};
     const Path canonical = std::filesystem::weakly_canonical(normalized, error);
     return error ? normalized : canonical;
 }
 
 [[nodiscard]] auto path_key(const Path& path) -> std::string {
 #ifdef _WIN32
-    const std::u8string encoded = normalized_path(path).generic_u8string();
+    const std::u8string encoded = resolved_path(path).generic_u8string();
     auto key = std::string {};
     key.reserve(encoded.size());
     for (const char8_t character : encoded) {
         key.push_back(static_cast<char>(character));
     }
 #else
-    std::string key = normalized_path(path).generic_string();
+    std::string key = resolved_path(path).generic_string();
 #endif
 #ifdef _WIN32
     std::ranges::transform(
@@ -143,6 +149,8 @@ auto add_candidate(std::vector<Candidate>& candidates,
         return;
     }
     seen.push_back(key);
+    // The link itself is run, not the file behind it: a snap's /snap/bin/ffmpeg leads to /usr/bin/snap, which picks the
+    // program by the name it was started with.
     candidates.push_back(Candidate {.path = normalized_path(path), .source = source});
 }
 

@@ -49,6 +49,11 @@ public:
             .pointer = std::string {pointer}, .message = std::move(message), .suggestion = std::move(suggestion)});
     }
 
+    // Further violations are only counted, so there is no point in wording them.
+    [[nodiscard]] auto full() const noexcept -> bool {
+        return validation_.violations.size() >= limit_;
+    }
+
     [[nodiscard]] auto take() -> SchemaValidation {
         return std::move(validation_);
     }
@@ -175,6 +180,10 @@ auto validate_node(const Json& schema, const Json& instance, const std::string& 
         if (instance.contains(name)) {
             continue;
         }
+        // The distance is at least the difference in length, so these cannot be close enough.
+        if (rejected.size() > name.size() * 2 || name.size() > rejected.size() * 2) {
+            continue;
+        }
         const size_t distance = edit_distance(rejected, name);
         if (distance < best_distance && distance * 2 <= (std::max)(rejected.size(), name.size())) {
             best = name;
@@ -279,7 +288,13 @@ auto validate_object(
         }
         const Json& additional = schema["additionalProperties"];
         if (additional.is_boolean()) {
-            if (!additional.get<bool>()) {
+            if (additional.get<bool>()) {
+                continue;
+            }
+            // Finding a suggestion walks every property, which would make a request with many unknown ones quadratic.
+            if (collector.full()) {
+                collector.add(child, {});
+            } else {
                 const std::string suggestion = likely_property(name, schema, instance);
                 if (!suggestion.empty()) {
                     collector.add(

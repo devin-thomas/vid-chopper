@@ -11,7 +11,7 @@ MCP server and agent skills
 `VidChopperMCP.exe` is a local stdio MCP server for agents. It opens no network port and never overwrites or deletes a file.
 `vidchopper-install.json` lists the executables and the skill folders with their SHA-256 hashes, and an agent checks it before it runs anything.
 
-To connect an agent, open VidChopper, choose Advanced, then MCP Setup, or tell the agent "Connect to VidChopper". An agent can also run
+To connect an agent, open VidChopper, choose Help, then Connect an agent, or tell the agent "Connect to VidChopper". An agent can also run
 `VidChopperCLI.exe agent status` and `VidChopperCLI.exe agent register --client <claude-code|claude-desktop|codex>` itself.
 
 The `skills` folder holds the three VidChopper skills (`vidchopper`, `vidchopper-cli` and `vidchopper-mcp`) with `skills\manifest.json`.
@@ -24,7 +24,7 @@ Quick start
 2. Run VidChopper.exe.
 3. Make sure ffmpeg and ffprobe are installed, then either:
    - keep them on PATH, or
-   - point VidChopper at their locations in Advanced Settings.
+   - choose their locations in VidChopper under File, Settings, FFmpeg.
 
 What is not bundled
 -------------------

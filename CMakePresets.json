@@ -16,7 +16,7 @@
         "VIDCHOPPER_BUILD_GUI": "OFF",
         "VIDCHOPPER_BUILD_TESTS": "ON",
         "VIDCHOPPER_BUILD_QT_TESTS": "OFF",
-        "VIDCHOPPER_DISPLAY_VERSION": "1.4.0"
+        "VIDCHOPPER_DISPLAY_VERSION": "1.5.0"
       }
     },
     {
@@ -77,6 +77,59 @@
         "VIDCHOPPER_BUILD_TESTS": "OFF",
         "VIDCHOPPER_BUILD_QT_TESTS": "ON"
       }
+    },
+    {
+      "name": "linux-package",
+      "displayName": "Linux CLI + MCP server for the release archive",
+      "inherits": "unix-release-base",
+      "binaryDir": "${sourceDir}/build/linux-package",
+      "cacheVariables": {
+        "VIDCHOPPER_STATIC_RUNTIME": "ON"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "displayName": "Linux core, CLI and MCP with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "release-base",
+      "binaryDir": "${sourceDir}/build/linux-asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "clang++-18",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/tools/triplets",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-asan",
+        "VCPKG_HOST_TRIPLET": "x64-linux",
+        "VIDCHOPPER_SANITIZERS": "address,undefined"
+      }
+    },
+    {
+      "name": "linux-tsan",
+      "displayName": "Linux core, CLI and MCP with ThreadSanitizer",
+      "inherits": "release-base",
+      "binaryDir": "${sourceDir}/build/linux-tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "clang++-18",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/tools/triplets",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-tsan",
+        "VCPKG_HOST_TRIPLET": "x64-linux",
+        "VIDCHOPPER_SANITIZERS": "thread"
+      }
+    },
+    {
+      "name": "linux-fuzz",
+      "displayName": "Linux libFuzzer targets",
+      "inherits": "release-base",
+      "binaryDir": "${sourceDir}/build/linux-fuzz",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "clang++-18",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/tools/triplets",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-fuzz",
+        "VCPKG_HOST_TRIPLET": "x64-linux",
+        "VIDCHOPPER_SANITIZERS": "address,undefined,fuzzer-no-link",
+        "VIDCHOPPER_BUILD_FUZZERS": "ON",
+        "VIDCHOPPER_BUILD_TESTS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -101,6 +154,22 @@
     {
       "name": "linux-gui-release",
       "configurePreset": "linux-gui-release"
+    },
+    {
+      "name": "linux-package",
+      "configurePreset": "linux-package"
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan"
+    },
+    {
+      "name": "linux-tsan",
+      "configurePreset": "linux-tsan"
+    },
+    {
+      "name": "linux-fuzz",
+      "configurePreset": "linux-fuzz"
     }
   ]
 }

@@ -1,0 +1,11 @@
+version: 1
+output:
+  folder: "%source%_clips"
+  namingPattern: "%index% - %name%"
+encoder: {crf: 20, cq: 22, preset: slow, threads: 4}
+chapters:
+  - name: Opening
+    start: 00:00:00.000
+    end: "00:01:00.000"
+    outputName: one
+  - {name: "Zweite Übung", start: 60000, end: 00:02:00}

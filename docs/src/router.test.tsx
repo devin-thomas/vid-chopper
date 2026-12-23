@@ -16,7 +16,7 @@ describe("useSiteLocation", () => {
 
     window.history.replaceState(null, "", "/download");
     expect(renderHook(() => useSiteLocation()).result.current).toEqual({
-      pathname: "/releases",
+      pathname: "/download",
       search: "",
     });
 

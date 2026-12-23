@@ -24,7 +24,7 @@ for pair in "${PAIRS[@]}"; do
         mv "$TARGET_BINARY" "$TARGET_BINARY.previous.$(date +%Y%m%d-%H%M%S)"
     fi
     mv "$INSTALL_STAGE/${pair#*:}" "$TARGET_BINARY"
-    echo "Installed ${pair%%:*} 1.4.0 at $TARGET_BINARY"
+    echo "Installed ${pair%%:*} 1.5.0 at $TARGET_BINARY"
 done
 rmdir "$INSTALL_STAGE"
 case ":${PATH:-}:" in

@@ -1,7 +1,7 @@
-# macOS 1.4.0 Installation
+# macOS 1.5.0 Installation
 
-VidChopper 1.4.0 supports Apple Silicon Macs running macOS 15 or newer. The stable DMG and standalone
-CLI archive are published at the [v1.4.0 GitHub release](https://github.com/devin-thomas/vid-chopper/releases/tag/v1.4.0).
+VidChopper 1.5.0 supports Apple Silicon Macs running macOS 15 or newer. The stable DMG and standalone
+CLI archive are published at the [v1.5.0 GitHub release](https://github.com/devin-thomas/vid-chopper/releases/tag/v1.5.0).
 
 ## Requirements
 
@@ -10,7 +10,7 @@ CLI archive are published at the [v1.4.0 GitHub release](https://github.com/devi
 - The repository vcpkg manifest bootstrapped at `.vcpkg`.
 - External `ffmpeg` and `ffprobe` 6.1 through major 9.x. They are never bundled.
 
-The 1.4.0 packages were qualified on Apple Silicon with macOS 27, Qt `6.9.3`, and FFmpeg/ffprobe `9.1`.
+The 1.5.0 packages were qualified on Apple Silicon with macOS 27, Qt `6.9.3`, and FFmpeg/ffprobe `9.1`.
 
 ## Install the release DMG
 
@@ -18,7 +18,7 @@ Download the DMG and its adjacent `.sha256` file from the same GitHub release.
 Verify the bytes before opening the image:
 
 ```sh
-shasum -a 256 -c VidChopper-1.4.0-macos-arm64.dmg.sha256
+shasum -a 256 -c VidChopper-1.5.0-macos-arm64.dmg.sha256
 ```
 
 Open the DMG, drag `VidChopper.app` to the Applications link, eject the image,
@@ -45,7 +45,7 @@ Qt deployment step, installs `VidChopper.app` at
 the app without opening it. The `Run` action in Codex is wired to the same
 script through `.codex/environments/environment.toml`.
 
-The app bundle reports version `1.4.0`, contains the VidChopper icon and
+The app bundle reports version `1.5.0`, contains the VidChopper icon and
 metadata, and uses arm64 binaries with local Qt paths removed from the
 installed executable's link set. The local install is ad-hoc signed after
 deployment so its nested framework signatures are consistent; it is not
@@ -56,8 +56,8 @@ notarized and does not identify a developer.
 For the published CLI archive, verify the adjacent checksum and extract it:
 
 ```sh
-shasum -a 256 -c VidChopper-1.4.0-macos-arm64-cli.tar.gz.sha256
-tar -xzf VidChopper-1.4.0-macos-arm64-cli.tar.gz
+shasum -a 256 -c VidChopper-1.5.0-macos-arm64-cli.tar.gz.sha256
+tar -xzf VidChopper-1.5.0-macos-arm64-cli.tar.gz
 ./VidChopperCLI/VidChopperCLI --version
 ```
 
@@ -70,7 +70,7 @@ To build the same package shapes from source:
 
 ```sh
 ./tools/package-macos-cli.sh --install
-./tools/package-macos-app.sh --sign --cli dist/macos/VidChopper-1.4.0-macos-arm64-cli.tar.gz
+./tools/package-macos-app.sh --sign --cli dist/macos/VidChopper-1.5.0-macos-arm64-cli.tar.gz
 ```
 
 The CLI is installed as `~/.local/bin/vidchopper`; add that directory to
@@ -82,13 +82,13 @@ only; it does not notarize the image or bypass Gatekeeper.
 
 Install and review `ffmpeg` and `ffprobe` separately. VidChopper discovers
 them through configured paths, `PATH`, and the documented macOS defaults. The
-1.4.0 Auto encoder path tests HEVC VideoToolbox on Apple Silicon and falls back
+app's Auto encoder path tests HEVC VideoToolbox on Apple Silicon and falls back
 to x264 before export if the capability test fails. An explicit hardware
 encoder failure remains visible and does not silently change the preference.
 
 ## Support boundary
 
-The 1.4.0 release supports the GUI and standalone CLI on Apple Silicon only;
+The 1.5.0 release supports the GUI and standalone CLI on Apple Silicon only;
 Intel Macs are not qualified. Windows 10/11 x64 remains supported by the
-cumulative Windows ZIP. Linux remains source- and CI-compatible but has no
-supported end-user package until 1.3.0.
+cumulative Windows ZIP. Ubuntu 24.04 and 26.04
+on x86-64 have their own packages; see the [Linux installation guide](local-linux-install.md).

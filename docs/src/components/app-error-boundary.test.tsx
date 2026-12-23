@@ -39,9 +39,9 @@ describe("AppErrorBoundary", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Download v1\.4\.0 for Windows/ }),
+      screen.getByRole("link", { name: /Download v1\.5\.0 for Windows/ }),
     ).toHaveAttribute("href", releaseZipUrl);
-    expect(screen.getByRole("link", { name: "Read the docs" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Read the guides" })).toHaveAttribute(
       "href",
       docsUrl,
     );

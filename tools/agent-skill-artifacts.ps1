@@ -25,7 +25,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$skillVersion = "1.4.1"
+$skillVersion = "1.4.2"
 $productVersion = "1.4.0"
 $skillContractVersion = 2
 $packageName = "vidchopper-skills"

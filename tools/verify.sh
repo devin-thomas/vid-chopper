@@ -75,7 +75,11 @@ fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLANG_VERSION="18.1.8"
 CORE_BUILD_DIR="build/unix-core-release"
-GUI_BUILD_DIR="build/macos-gui-release"
+GUI_PRESET="macos-gui-release"
+if [[ "$(uname -s)" == "Linux" ]]; then
+    GUI_PRESET="linux-gui-release"
+fi
+GUI_BUILD_DIR="build/$GUI_PRESET"
 JOBS="${VIDCHOPPER_VERIFY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
 
 fail() {
@@ -303,12 +307,40 @@ gui_build() {
     export Qt6_ROOT="$1"
     export CMAKE_PREFIX_PATH="$1${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
     cd "$REPO_ROOT"
-    cmake --fresh --preset macos-gui-release
-    cmake --build --preset macos-gui-release --parallel "$JOBS"
+    cmake --fresh --preset "$GUI_PRESET"
+    cmake --build --preset "$GUI_PRESET" --parallel "$JOBS"
 }
 
 gui_tests() {
     run_ctest "$GUI_BUILD_DIR" -L qt
+}
+
+# Opens a generated video in the real window, drawn off screen, and waits for the marker the window writes once the
+# video is loaded.
+gui_startup() {
+    local work
+    work="$(mktemp -d)"
+    local ready="$work/ready.txt"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=320x180:rate=24 -t 3 -pix_fmt yuv420p \
+        "$work/sample.mp4"
+    HOME="$work" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen "$REPO_ROOT/$GUI_BUILD_DIR/VidChopper" \
+        --demo-scene=workspace --demo-source="$work/sample.mp4" --window-size=800x600 --demo-ready-file="$ready" \
+        >"$work/gui.log" 2>&1 &
+    local gui=$!
+    local attempt
+    for attempt in $(seq 1 100); do
+        [[ ! -s "$ready" ]] || break
+        kill -0 "$gui" 2>/dev/null || break
+        sleep 0.2
+    done
+    kill "$gui" 2>/dev/null || true
+    wait "$gui" 2>/dev/null || true
+    if [[ "$(tr -d '\r\n' <"$ready" 2>/dev/null)" != "ready" ]]; then
+        tail -n 50 "$work/gui.log" >&2
+        rm -rf "$work"
+        fail "Seeded noninteractive GUI startup" "The window did not write its ready marker (attempt $attempt)."
+    fi
+    rm -rf "$work"
 }
 
 quick_tier() {
@@ -326,6 +358,10 @@ full_tier() {
     if qt_root="$(find_qt_root)"; then
         run_stage "GUI build" gui_build "$qt_root"
         run_stage "Qt settings tests" gui_tests
+        if [[ "$(uname -s)" == "Linux" ]]; then
+            run_stage "Seeded noninteractive GUI startup" gui_startup
+            return 0
+        fi
     else
         skip_stage "GUI build" "Qt 6.9 not found; set Qt6_ROOT to run the GUI stages"
         skip_stage "Qt settings tests" "needs the GUI build"

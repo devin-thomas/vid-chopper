@@ -27,6 +27,14 @@ import {
 const execFileAsync = promisify(execFile);
 // Releases that publish the macOS DMG and standalone CLI archive beside the Windows ZIP.
 const macReleaseVersions = ["1.2.0", "1.4.0"];
+// Every other release ships Windows, macOS and Linux together, and is incomplete without all of its packages.
+const releasesBeforeLinux = [
+  "0.3.0-beta",
+  "1.0.0",
+  "1.1.0",
+  "1.2.0",
+  "1.4.0",
+];
 
 async function assertNoSymlinkComponents(source) {
   const relative = path.relative(repositoryRoot, source);
@@ -163,7 +171,8 @@ async function validateReleaseContract(validatedSources) {
   const windowsAssetName = `VidChopper-${version}-windows-x64.zip`;
   const expectedAssetNames = [windowsAssetName, `${windowsAssetName}.sha256`];
   // The macOS DMG and standalone CLI archive joined the release set in 1.2.0.
-  if (macReleaseVersions.includes(version)) {
+  const everySystem = !releasesBeforeLinux.includes(version);
+  if (everySystem || macReleaseVersions.includes(version)) {
     const macDmgName = `VidChopper-${version}-macos-arm64.dmg`;
     const macCliName = `VidChopper-${version}-macos-arm64-cli.tar.gz`;
     expectedAssetNames.push(
@@ -172,6 +181,12 @@ async function validateReleaseContract(validatedSources) {
       macCliName,
       `${macCliName}.sha256`,
     );
+  }
+  if (everySystem) {
+    for (const suffix of ["x64.deb", "x64.AppImage", "x64-cli.tar.gz"]) {
+      const linuxName = `VidChopper-${version}-linux-${suffix}`;
+      expectedAssetNames.push(linuxName, `${linuxName}.sha256`);
+    }
   }
   const schemaVersion = schema?.properties?.version?.const;
   // A release-ready record is hash-qualified and not yet published: no publication time, assets "qualified".

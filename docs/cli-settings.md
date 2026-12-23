@@ -153,13 +153,14 @@ x264 = 1
 HEVC NVENC = 2
 ```
 
-Auto selection is capability-driven. A real minimal encode is the final proof; an encoder listing is only
-an inexpensive prefilter. Windows and Linux use HEVC NVENC when a supported NVIDIA path passes the test,
-then x264. On Apple Silicon in 1.2.0, Auto prefers HEVC VideoToolbox after a real capability test and
-falls back to x264 before export when that probe fails.
+On the command line and in the MCP server, Auto is x264 on every platform, so the same command makes the same kind of
+file on every computer. In the desktop app, Auto is capability-driven: a real minimal encode is the final proof, and an
+encoder listing is only an inexpensive prefilter. The app uses HEVC NVENC on Windows and Linux and HEVC VideoToolbox on
+Apple Silicon when that encode passes, and x264 otherwise. Through 1.4.0 the encode used a picture smaller than NVENC
+accepts, so the app's Auto never chose NVENC.
 
-If Auto hardware capability fails, record the reason, resolve to x264 before export, and show the resolved
-backend in CLI/GUI summaries and manifests where encoder data is present. If an explicit hardware backend
+If the app's hardware test fails, record the reason, resolve to x264 before export, and show the resolved
+backend in summaries and manifests where encoder data is present. If an explicit hardware backend
 fails, block export with remediation and keep the stored preference unchanged. Do not retry a chapter
 after it has started with a hardware backend by silently switching to x264.
 
@@ -186,5 +187,5 @@ macOS packaged or source-build CLI:
   --dry-run
 ```
 
-The macOS example applies to the standalone 1.2.0 CLI archive. Linux remains a source/CI qualification
-environment rather than an end-user distribution or release asset.
+The macOS example applies to the standalone 1.2.0 CLI archive. On Linux the
+`.deb` package and the command-line archive install the same program as `vidchopper`.

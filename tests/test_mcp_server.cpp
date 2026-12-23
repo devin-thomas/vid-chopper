@@ -244,6 +244,9 @@ auto test_cancellation_before_a_worker_starts() -> void {
     // Call 11 waits behind call 10 and is cancelled before any worker is free to run it.
     server.feed.push(request(Json(11), "tools/call", Json {{"name", "hold"}}));
     server.feed.push(notification("notifications/cancelled", Json {{"requestId", 11}}));
+    // Messages are read in order, so an answered ping means the cancellation has been read.
+    server.feed.push(request(Json(13), "ping", Json::object()));
+    test_support::expect_true(!server.capture.wait_for_response(Json(13)).is_null(), "a ping is answered meanwhile");
     tools.release = true;
     test_support::expect_true(!server.capture.wait_for_response(Json(10)).is_null(), "the running call is answered");
     server.feed.push(request(Json(12), "tools/call", Json {{"name", "echo"}, {"arguments", Json {{"text", "x"}}}}));

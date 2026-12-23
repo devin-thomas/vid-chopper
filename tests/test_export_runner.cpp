@@ -364,6 +364,18 @@ auto main() -> int {
     const RenderedSegment& refused_segment = refused.jobs.front().segments.front();
     test_support::expect_true(!refused_segment.ok(), "a refused write should not be a successful segment");
     test_support::expect_true(!refused_segment.duration_verified, "a refused write should not be duration-verified");
+    // The same words in a title or a file name, which FFmpeg prints while it works.
+    const auto titled_executor = [](const ProcessRequest&) -> ProcessResult {
+        return ProcessResult {
+            .state = ProcessExitState::Success,
+            .standard_error = "Input #0, mov,mp4, from '/videos/File 'a' already exists.mp4':\n"
+                              "    title           : It already exists\n",
+        };
+    };
+    ResolvedExportJob titled_job = make_job(root / "titled", {chapters().front()});
+    titled_job.settings.verify_output_durations = false;
+    test_support::expect_true(ExportEngine {titled_executor}.run({titled_job}).ok(),
+        "a title that says something already exists is not a refusal");
     const bool refused_explains = refused_segment.process.error_message.find("already exists") != std::string::npos;
     test_support::expect_true(refused_explains, "a refused write should report that the file already exists");
 

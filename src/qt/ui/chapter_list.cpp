@@ -1,0 +1,293 @@
+#include "qt/ui/chapter_list.hpp"
+
+#include "qt/path_utils.hpp"
+#include "qt/services/chapter_document.hpp"
+#include "qt/theme.hpp"
+#include "qt/ui/controls.hpp"
+
+#include <QApplication>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QMouseEvent>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
+
+namespace vidchopper {
+
+namespace {
+
+struct ClipLook {
+    QString text;
+    QString icon;
+    QColor color;
+    QString tone;
+};
+
+[[nodiscard]] auto look_of(const ClipState state, const int percent) -> ClipLook {
+    switch (state) {
+    case ClipState::Waiting:
+        return {.text = "Waiting", .tone = "faint"};
+    case ClipState::Working:
+        return {.text = QStringLiteral("%1%").arg(percent)};
+    case ClipState::Saved:
+        return {.text = "Saved", .icon = "check", .color = theme::good, .tone = "good"};
+    case ClipState::Kept:
+        return {.text = "Kept", .icon = "check", .color = theme::dim_text, .tone = "dim"};
+    case ClipState::Failed:
+        return {.text = "Failed", .icon = "circle-alert", .color = theme::bad, .tone = "bad"};
+    case ClipState::NotSaved:
+        return {.text = "Not saved", .tone = "faint"};
+    }
+    return {};
+}
+
+} // namespace
+
+ChapterRow::ChapterRow(QWidget* parent)
+    : QFrame(parent) {
+    setObjectName("ChapterRow");
+    setProperty("chosen", false);
+    auto* grid = new QGridLayout {this};
+    grid->setContentsMargins(theme::scaled(4), theme::scaled(3), theme::scaled(8), theme::scaled(3));
+    grid->setHorizontalSpacing(theme::scaled(4));
+    grid->setVerticalSpacing(0);
+    grid->setColumnStretch(1, 1);
+
+    number_ = new TextLabel {{}, {.size = 0.9, .tone = "faint"}, this};
+    number_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    grid->addWidget(number_, 0, 0);
+
+    name_ = new InlineEdit {this};
+    grid->addWidget(name_, 0, 1);
+
+    auto* times = new QHBoxLayout {};
+    times->setSpacing(theme::scaled(2));
+    start_ = new InlineEdit {this};
+    end_ = new InlineEdit {this};
+    length_ = new TextLabel {{}, {.size = 0.92, .tone = "faint"}, this};
+    length_->setContentsMargins(0, 0, 0, theme::scaled(1));
+    times->addWidget(start_);
+    auto* to = new TextLabel {"to", {.size = 0.92, .tone = "faint"}, this};
+    to->setContentsMargins(0, 0, 0, theme::scaled(1));
+    times->addWidget(to);
+    times->addWidget(end_);
+    times->addStretch(1);
+    times->addWidget(length_);
+    grid->addLayout(times, 1, 1);
+
+    auto* trailing = new QHBoxLayout {};
+    trailing->setSpacing(0);
+    remove_ = make_icon_button("trash-2", "Remove chapter", this, QKeySequence {Qt::Key_Delete});
+    trailing->addWidget(remove_);
+    clip_ = new QWidget {this};
+    auto* clip = new QHBoxLayout {clip_};
+    clip->setContentsMargins(theme::scaled(8), 0, 0, 0);
+    clip->setSpacing(theme::scaled(4));
+    clip_icon_ = new QLabel {clip_};
+    clip_text_ = new TextLabel {{}, {.size = 0.9}, clip_};
+    clip->addWidget(clip_icon_);
+    clip->addWidget(clip_text_, 1);
+    trailing->addWidget(clip_);
+    grid->addLayout(trailing, 0, 2, 2, 1, Qt::AlignVCenter);
+
+    problem_ = new TextLabel {{}, {.size = 0.9, .tone = "bad"}, this};
+    problem_->setWordWrap(true);
+    problem_->setContentsMargins(theme::scaled(7), 0, 0, theme::scaled(3));
+    grid->addWidget(problem_, 2, 1, 1, 2);
+
+    for (InlineEdit* edit : {name_, start_, end_}) {
+        connect(edit, &InlineEdit::focused, this, &ChapterRow::chosen);
+    }
+    connect(name_, &InlineEdit::committed, this, &ChapterRow::renamed);
+    connect(start_, &InlineEdit::committed, this, [this](const QString& text) {
+        emit time_entered(ChapterEdge::Start, text);
+        start_->restore();
+    });
+    connect(end_, &InlineEdit::committed, this, [this](const QString& text) {
+        emit time_entered(ChapterEdge::End, text);
+        end_->restore();
+    });
+    connect(remove_, &QToolButton::clicked, this, &ChapterRow::remove_requested);
+}
+
+auto ChapterRow::show_content(const Content& content, const TimeText& times, const QString& widest_time) -> void {
+    const ChapterSegment& chapter = content.chapter;
+    const QString name = utf8_to_qstring(chapter.name);
+    chosen_ = content.chosen;
+    can_remove_ = content.removable && !content.locked && !content.clip.has_value();
+    set_style_property(*this, "chosen", content.chosen);
+    number_->set_text(QString::number(content.number));
+    number_->setFixedWidth(number_->fontMetrics().horizontalAdvance("888"));
+
+    name_->set_value(name);
+    name_->setToolTip(name);
+    name_->setAccessibleName(QStringLiteral("Name of chapter %1").arg(content.number));
+    name_->setPlaceholderText("Chapter name");
+    start_->set_value(times.format(chapter.start_ms));
+    start_->setAccessibleName(QStringLiteral("Start of chapter %1").arg(content.number));
+    end_->set_value(times.format(chapter.end_ms));
+    end_->setAccessibleName(QStringLiteral("End of chapter %1").arg(content.number));
+    auto small_font = QApplication::font();
+    small_font.setPointSizeF(small_font.pointSizeF() * 0.92);
+    for (InlineEdit* edit : {start_, end_}) {
+        edit->setFont(small_font);
+        edit->fit_width(widest_time);
+        edit->setReadOnly(content.locked);
+    }
+    name_->setReadOnly(content.locked);
+    length_->set_text(
+        chapter.end_ms > chapter.start_ms ? times.format(chapter.end_ms - chapter.start_ms) : QStringLiteral("—"));
+
+    const bool has_problem = content.problem.has_value();
+    const auto wrong = [&content, has_problem](
+                           const ChapterField field) -> bool { return has_problem && content.problem->field == field; };
+    name_->set_problem(wrong(ChapterField::Name));
+    start_->set_problem(wrong(ChapterField::Start));
+    end_->set_problem(wrong(ChapterField::End));
+    problem_->set_text(has_problem ? utf8_to_qstring(content.problem->message) : QString {});
+    problem_->setVisible(has_problem);
+    for (InlineEdit* edit : {name_, start_, end_}) {
+        edit->setAccessibleDescription(has_problem ? problem_->text() : QString {});
+    }
+    show_clip_state(content);
+    update_remove_button();
+}
+
+auto ChapterRow::show_clip_state(const Content& content) -> void {
+    const bool shown = content.clip.has_value();
+    clip_->setVisible(shown);
+    remove_->setVisible(!shown);
+    if (!shown) {
+        return;
+    }
+    // One width for every state, so the lengths beside it stay in line.
+    clip_->setFixedWidth(clip_text_->fontMetrics().horizontalAdvance("Not saved") + theme::scaled(28));
+    const ClipLook look = look_of(*content.clip, content.percent);
+    clip_icon_->setVisible(!look.icon.isEmpty());
+    if (!look.icon.isEmpty()) {
+        clip_icon_->setPixmap(theme::icon_pixmap(look.icon, look.color, theme::scaled(14), devicePixelRatioF()));
+    }
+    set_style_property(*clip_text_, "tone", look.tone);
+    clip_text_->set_text(look.text);
+}
+
+auto ChapterRow::update_remove_button() -> void {
+    // Always in the layout, so the row does not shift under the pointer.
+    const bool visible = can_remove_ && (chosen_ || underMouse());
+    remove_->setEnabled(visible);
+    remove_->setIcon(visible ? theme::icon("trash-2", theme::dim_text) : QIcon {});
+}
+
+void ChapterRow::mousePressEvent(QMouseEvent* event) {
+    QFrame::mousePressEvent(event);
+    emit chosen();
+}
+
+void ChapterRow::enterEvent(QEnterEvent* event) {
+    QFrame::enterEvent(event);
+    update_remove_button();
+}
+
+void ChapterRow::leaveEvent(QEvent* event) {
+    QFrame::leaveEvent(event);
+    update_remove_button();
+}
+
+ChapterList::ChapterList(ChapterDocument& document, QWidget* parent)
+    : QScrollArea(parent)
+    , document_ {document} {
+    setWidgetResizable(true);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setFocusPolicy(Qt::NoFocus);
+    setAccessibleName("Chapters");
+    auto* content = new QWidget {this};
+    rows_layout_ = new QVBoxLayout {content};
+    rows_layout_->setContentsMargins(theme::scaled(4), 0, theme::scaled(4), theme::scaled(4));
+    rows_layout_->setSpacing(0);
+    rows_layout_->addStretch(1);
+    setWidget(content);
+    connect(&document_, &ChapterDocument::changed, this, &ChapterList::sync);
+    connect(&document_, &ChapterDocument::selection_changed, this, &ChapterList::sync);
+}
+
+auto ChapterList::set_display_mode(const TimestampDisplayMode mode) -> void {
+    mode_ = mode;
+    sync();
+}
+
+auto ChapterList::set_problems(std::vector<ChapterProblem> problems) -> void {
+    if (problems == problems_) {
+        return;
+    }
+    problems_ = std::move(problems);
+    sync();
+}
+
+auto ChapterList::set_clips(const std::vector<ClipState>& clips, const int working_percent, const bool locked) -> void {
+    clips_ = clips;
+    working_percent_ = working_percent;
+    locked_ = locked;
+    sync();
+}
+
+auto ChapterList::time_text() const -> TimeText {
+    return TimeText {.mode = mode_, .frame_rate = document_.frame_rate()};
+}
+
+auto ChapterList::add_row() -> void {
+    auto* row = new ChapterRow {widget()};
+    const auto index = static_cast<int>(rows_.size());
+    connect(row, &ChapterRow::chosen, this, [this, index]() { document_.select(index); });
+    connect(row, &ChapterRow::renamed, this, [this, index](const QString& name) { document_.rename(index, name); });
+    connect(row, &ChapterRow::time_entered, this, [this, index](const ChapterEdge edge, const QString& text) {
+        // Text that is not a time changes nothing, and the field shows the old time again.
+        if (const std::optional<u64> time = time_text().parse(text); time.has_value()) {
+            document_.set_edge(index, edge, *time);
+        }
+    });
+    connect(row, &ChapterRow::remove_requested, this, [this, index]() { emit remove_requested(index); });
+    rows_layout_->insertWidget(index, row);
+    rows_.push_back(row);
+}
+
+auto ChapterList::sync() -> void {
+    const std::vector<ChapterSegment>& chapters = document_.chapters();
+    while (rows_.size() < chapters.size()) {
+        add_row();
+    }
+    const TimeText times = time_text();
+    const QString widest = times.widest(document_.duration_ms());
+    for (auto index = size_t {0}; index < rows_.size(); ++index) {
+        ChapterRow* row = rows_[index];
+        row->setVisible(index < chapters.size());
+        if (index >= chapters.size()) {
+            continue;
+        }
+        const auto problem = std::ranges::find(problems_, index, &ChapterProblem::chapter_index);
+        row->show_content(
+            ChapterRow::Content {
+                .number = static_cast<int>(index) + 1,
+                .chapter = chapters[index],
+                .chosen = static_cast<int>(index) == document_.selected(),
+                .locked = locked_,
+                .removable = chapters.size() > 1,
+                .problem = problem == problems_.end() ? std::nullopt : std::optional<ChapterProblem> {*problem},
+                .clip = index < clips_.size() ? std::optional<ClipState> {clips_[index]} : std::nullopt,
+                .percent = working_percent_,
+            },
+            times,
+            widest);
+    }
+    // After the layout has placed new rows.
+    QTimer::singleShot(0, this, [this]() {
+        const int selected = document_.selected();
+        if (selected >= 0 && selected < static_cast<int>(rows_.size())) {
+            ensureWidgetVisible(rows_[static_cast<size_t>(selected)], 0, theme::scaled(4));
+        }
+    });
+}
+
+} // namespace vidchopper

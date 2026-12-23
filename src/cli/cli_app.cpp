@@ -234,6 +234,15 @@ auto run_cli(const CliRunRequest& request) -> CliExitCode {
 
     auto exported = size_t {0};
     auto failed = size_t {0};
+    for (size_t index = 0; index < export_result.jobs.size(); ++index) {
+        const ExportJobResult& job = export_result.jobs[index];
+        if (!job.error_message.empty()) {
+            // The job stopped before these chapters were tried.
+            request.error_output << "Failed Job " << index + 1 << ": " << path_to_utf8(job.source_path) << ": "
+                                 << job.error_message << "\n";
+            failed += planned_jobs[index].segments.size() - job.segments.size();
+        }
+    }
     auto skipped = size_t {0};
     auto overwritten = size_t {0};
     for (const ExportJobResult& job : export_result.jobs) {

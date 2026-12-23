@@ -55,7 +55,7 @@ auto plan_outputs(const std::vector<OutputPlanInput>& inputs) -> OutputPlanResul
         }
 
         if (!input.output_directory.has_value()) {
-            const std::string folder_error = output_folder_pattern_error(input.metadata.source_path, input.settings);
+            const std::string folder_error = output_folder_pattern_error(input.settings);
             if (!folder_error.empty()) {
                 result.errors.push_back(std::format(
                     "Invalid output plan for source '{}': {}", path_to_utf8(input.metadata.source_path), folder_error));

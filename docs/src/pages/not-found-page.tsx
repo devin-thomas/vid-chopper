@@ -1,25 +1,24 @@
+import { buttonStyle, pageHeading, wrap } from "../components/ui";
+import { cn } from "../lib/cn";
 import { SiteLink } from "../router";
 
 export function NotFoundPage() {
   return (
-    <main className="page-stack">
-      <section className="subpage-hero not-found-panel">
-        <div>
-          <h1>Page not found (404)</h1>
-          <p>
-            This route is not part of the VidChopper site. Use the canonical documentation index for supported product, CLI,
-            ChapterFile, and release routes.
-          </p>
-          <div className="hero-actions">
-            <SiteLink className="cta-primary" to="/docs">
-              Open documentation
-            </SiteLink>
-            <SiteLink className="cta-secondary" to="/">
-              Return home
-            </SiteLink>
-          </div>
-        </div>
-      </section>
-    </main>
+    <div className={cn(wrap, "py-24")}>
+      <h1 tabIndex={-1} data-route-focus className={pageHeading}>
+        This page doesn’t exist
+      </h1>
+      <p className="mt-3 max-w-prose text-dim">
+        The address may have changed. The guides and the download are still here.
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <SiteLink to="/docs" className={buttonStyle.primary}>
+          Browse the guides
+        </SiteLink>
+        <SiteLink to="/download" className={buttonStyle.secondary}>
+          Download VidChopper
+        </SiteLink>
+      </div>
+    </div>
   );
 }

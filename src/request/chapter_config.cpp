@@ -225,6 +225,9 @@ constexpr auto chapter_keys = std::to_array<std::string_view>({"name", "start", 
         document = Json::parse(text);
     } catch (const Json::parse_error& error) {
         return failure(origin, std::format("malformed JSON at byte {}: {}", error.byte, error.what()));
+    } catch (const Json::exception& error) {
+        // A number too large for a double (1e999) is an out_of_range error, not a parse_error.
+        return failure(origin, std::format("malformed JSON: {}", error.what()));
     }
 
     if (!document.is_object()) {
@@ -397,6 +400,7 @@ constexpr auto chapter_keys = std::to_array<std::string_view>({"name", "start", 
     }
 
     auto config = ChapterConfig {.settings = base_settings};
+    auto seen_keys = std::vector<std::string> {};
     for (const auto& entry : document) {
         const std::optional<std::string> key = yaml_key(entry.first);
         if (!key.has_value()) {
@@ -405,6 +409,11 @@ constexpr auto chapter_keys = std::to_array<std::string_view>({"name", "start", 
         if (!contains_key(*key, root_keys)) {
             return failure(origin, "unknown top-level field '" + *key + "'.");
         }
+        // yaml-cpp keeps both members of a repeated name, so two chapter lists would be read as one long list.
+        if (std::ranges::find(seen_keys, *key) != seen_keys.end()) {
+            return failure(origin, "top-level field '" + *key + "' appears more than once.");
+        }
+        seen_keys.push_back(*key);
 
         const YAML::Node value = entry.second;
         if (*key == "$schema") {
@@ -586,7 +595,7 @@ auto reject(ChapterConfigLoadResult& result,
         return result;
     }
 
-    const std::string folder_error = output_folder_pattern_error(path_from_utf8("source.mp4"), parsed.config.settings);
+    const std::string folder_error = output_folder_pattern_error(parsed.config.settings);
     if (!folder_error.empty()) {
         reject(result, RequestErrorCode::InvalidSettings, std::format("{}: {}", origin, folder_error), bounds);
         return result;

@@ -159,7 +159,30 @@ auto apply_setting(ExportSettings& settings, std::string key, const std::string_
     }
 }
 
-[[nodiscard]] auto apply_settings_file(ExportSettings& settings, const Path& path) -> bool {
+enum class SettingsFileWriter : u8 {
+    // The command line's own file, edited by hand: a value is exactly what follows the equals sign.
+    Person = 0,
+    // The window's file. QSettings puts quotes around a value with a comma, semicolon or equals sign in it, and a
+    // backslash before every backslash and quote.
+    QSettings = 1,
+};
+
+[[nodiscard]] auto qsettings_value(std::string_view text) -> std::string {
+    if (text.size() >= 2 && text.starts_with('"') && text.ends_with('"')) {
+        text = text.substr(1, text.size() - 2);
+    }
+    auto value = std::string {};
+    value.reserve(text.size());
+    for (auto index = size_t {0}; index < text.size(); ++index) {
+        const bool escape =
+            text[index] == '\\' && index + 1 < text.size() && (text[index + 1] == '\\' || text[index + 1] == '"');
+        value.push_back(text[escape ? ++index : index]);
+    }
+    return value;
+}
+
+[[nodiscard]] auto apply_settings_file(
+    ExportSettings& settings, const Path& path, const SettingsFileWriter writer) -> bool {
     auto stream = std::ifstream {path};
     if (!stream.good()) {
         return false;
@@ -188,7 +211,8 @@ auto apply_setting(ExportSettings& settings, std::string key, const std::string_
             key = section + "." + key;
         }
         const std::string value = trim_copy(std::string_view {trimmed}.substr(separator + 1));
-        apply_setting(settings, std::move(key), value);
+        apply_setting(
+            settings, std::move(key), writer == SettingsFileWriter::QSettings ? qsettings_value(value) : value);
     }
 
     return true;
@@ -230,10 +254,12 @@ auto load_cli_settings(const CliSettingsPaths& paths) -> CliResolvedSettings {
     result.export_settings.stop_on_first_error = false;
 
     if (paths.use_gui_config && paths.mode != ConfigMode::Explicit) {
-        result.loaded_gui_settings = apply_settings_file(result.export_settings, paths.gui_settings_path);
+        result.loaded_gui_settings =
+            apply_settings_file(result.export_settings, paths.gui_settings_path, SettingsFileWriter::QSettings);
     }
 
-    result.loaded_cli_settings = apply_settings_file(result.export_settings, paths.cli_settings_path);
+    result.loaded_cli_settings =
+        apply_settings_file(result.export_settings, paths.cli_settings_path, SettingsFileWriter::Person);
     return result;
 }
 

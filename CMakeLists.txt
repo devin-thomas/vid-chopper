@@ -5,7 +5,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version for m
 
 project(
     VidChopper
-    VERSION 1.4.0
+    VERSION 1.5.0
     DESCRIPTION "Qt desktop app for splitting videos into chapter clips with ffmpeg"
     LANGUAGES CXX
 )
@@ -15,7 +15,10 @@ option(VIDCHOPPER_BUILD_MCP "Build the no-Qt stdio MCP server target" ON)
 option(VIDCHOPPER_BUILD_GUI "Build the Qt GUI target" ON)
 option(VIDCHOPPER_BUILD_TESTS "Build the test targets" ON)
 option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
-set(VIDCHOPPER_DISPLAY_VERSION "1.4.0" CACHE STRING "User-facing version string")
+option(VIDCHOPPER_STATIC_RUNTIME "Link the C++ runtime into the executables, for the Linux package" OFF)
+option(VIDCHOPPER_BUILD_FUZZERS "Build the libFuzzer targets in tests/fuzz (Clang only)" OFF)
+set(VIDCHOPPER_SANITIZERS "" CACHE STRING "Sanitizers for every target, in the form -fsanitize takes (Clang and GCC)")
+set(VIDCHOPPER_DISPLAY_VERSION "1.5.0" CACHE STRING "User-facing version string")
 
 if(APPLE)
     if(NOT "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
@@ -30,11 +33,24 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(VIDCHOPPER_STATIC_RUNTIME)
+    # Leaves glibc as the only library the package needs from the system.
+    add_link_options(-static-libstdc++ -static-libgcc)
+endif()
+
+if(VIDCHOPPER_SANITIZERS)
+    add_compile_options("-fsanitize=${VIDCHOPPER_SANITIZERS}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    add_link_options("-fsanitize=${VIDCHOPPER_SANITIZERS}")
+endif()
+
 function(apply_vidchopper_warnings target_name)
     if(MSVC)
         target_compile_options("${target_name}" PRIVATE /W4 /permissive- /EHsc /MP /utf-8 /Zc:__cplusplus)
     else()
         target_compile_options("${target_name}" PRIVATE -Wall -Wextra -Wpedantic)
+        # Leaving out members that keep their default is how designated initializers are used throughout.
+        target_compile_options("${target_name}" PRIVATE -Wno-missing-field-initializers)
     endif()
 endfunction()
 
@@ -43,6 +59,8 @@ function(apply_vidchopper_display_version target_name)
 endfunction()
 
 add_library(vidchopper_core
+    src/core/chapter_edit.cpp
+    src/core/chapter_edit.hpp
     src/core/chapter_plan.cpp
     src/core/chapter_plan.hpp
     src/core/command_builder.cpp
@@ -50,6 +68,8 @@ add_library(vidchopper_core
     src/core/encoder_model.cpp
     src/core/encoder_model.hpp
     src/core/enum_utils.hpp
+    src/core/frame_time.cpp
+    src/core/frame_time.hpp
     src/core/models.hpp
     src/core/process_arguments.cpp
     src/core/process_arguments.hpp
@@ -97,6 +117,8 @@ add_library(vidchopper_services
     src/services/reservation_registry.hpp
     src/services/safe_filesystem.cpp
     src/services/safe_filesystem.hpp
+    src/services/still_service.cpp
+    src/services/still_service.hpp
     src/services/tool_discovery.cpp
     src/services/tool_discovery.hpp
 )
@@ -288,6 +310,8 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_chapter_plan tests/test_chapter_plan.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_extended tests/test_chapter_plan_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_golden tests/test_chapter_plan_golden.cpp fast)
+    add_vidchopper_test(vidchopper_test_chapter_edit tests/test_chapter_edit.cpp fast)
+    add_vidchopper_test(vidchopper_test_frame_time tests/test_frame_time.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder tests/test_command_builder.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder_extended tests/test_command_builder_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_command_builder_golden tests/test_command_builder_golden.cpp fast)
@@ -302,6 +326,7 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_process_runner tests/test_process_runner.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_child_containment tests/test_child_containment.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_tool_discovery tests/test_tool_discovery.cpp fast vidchopper_services)
+    add_vidchopper_test(vidchopper_test_still_service tests/test_still_service.cpp fast vidchopper_services)
     add_vidchopper_test(vidchopper_test_probe_service tests/test_probe_service.cpp fast vidchopper_services)
     add_vidchopper_test(
         vidchopper_test_output_planner_golden tests/test_output_planner_golden.cpp fast vidchopper_services
@@ -359,6 +384,13 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_dependencies(vidchopper_test_mcp_runs_e2e VidChopperMCP)
         target_compile_definitions(vidchopper_test_mcp_runs_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
     endif()
+    if(TARGET VidChopperCLI)
+        add_vidchopper_test(vidchopper_test_cli_e2e tests/test_cli_e2e.cpp slow vidchopper_services)
+        add_dependencies(vidchopper_test_cli_e2e VidChopperCLI)
+        target_compile_definitions(
+            vidchopper_test_cli_e2e PRIVATE VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>"
+        )
+    endif()
     if(TARGET vidchopper_mcp AND TARGET VidChopperCLI)
         add_vidchopper_test(vidchopper_test_agent_e2e tests/test_agent_e2e.cpp slow vidchopper_acquisition)
         add_dependencies(vidchopper_test_agent_e2e VidChopperMCP VidChopperCLI)
@@ -367,12 +399,30 @@ if(VIDCHOPPER_BUILD_TESTS)
             VIDCHOPPER_CLI_EXECUTABLE="$<TARGET_FILE:VidChopperCLI>")
     endif()
     add_vidchopper_test(vidchopper_test_ffmpeg_integration tests/test_ffmpeg_integration.cpp slow vidchopper_services)
+    add_vidchopper_test(vidchopper_test_still_export_match tests/test_still_export_match.cpp slow vidchopper_services)
     if(TARGET vidchopper_cli)
         add_vidchopper_test(
             vidchopper_test_safe_cli_integration tests/test_safe_cli_integration.cpp slow vidchopper_cli
             nlohmann_json::nlohmann_json
         )
     endif()
+endif()
+
+if(VIDCHOPPER_BUILD_FUZZERS)
+    # Clang's libFuzzer. The preset linux-fuzz instruments every target with fuzzer-no-link; these link its main().
+    function(add_vidchopper_fuzzer name)
+        add_executable("vidchopper_fuzz_${name}" "tests/fuzz/fuzz_${name}.cpp")
+        target_link_libraries("vidchopper_fuzz_${name}" PRIVATE ${ARGN})
+        target_link_options("vidchopper_fuzz_${name}" PRIVATE -fsanitize=fuzzer)
+        apply_vidchopper_warnings("vidchopper_fuzz_${name}")
+    endfunction()
+
+    add_vidchopper_fuzzer(timecode vidchopper_core)
+    add_vidchopper_fuzzer(chapter_file vidchopper_request nlohmann_json::nlohmann_json)
+    add_vidchopper_fuzzer(settings_file vidchopper_request)
+    add_vidchopper_fuzzer(ffprobe_output vidchopper_services nlohmann_json::nlohmann_json)
+    add_vidchopper_fuzzer(client_config vidchopper_acquisition)
+    add_vidchopper_fuzzer(mcp_request vidchopper_mcp)
 endif()
 
 if(VIDCHOPPER_BUILD_GUI)
@@ -423,41 +473,71 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/app_settings.cpp
         src/qt/app_settings.hpp
         src/qt/demo_launch_options.hpp
-        src/qt/dark_palette.cpp
-        src/qt/dark_palette.hpp
+        src/qt/logging.hpp
+        src/qt/path_utils.hpp
+        src/qt/services/chapter_document.cpp
+        src/qt/services/chapter_document.hpp
         src/qt/services/export_coordinator.cpp
         src/qt/services/export_coordinator.hpp
-        src/qt/services/probe_coordinator.cpp
-        src/qt/services/probe_coordinator.hpp
-        src/qt/services/session_controller.cpp
-        src/qt/services/session_controller.hpp
         src/qt/services/gpu_detector.cpp
         src/qt/services/gpu_detector.hpp
         src/qt/services/mcp_setup_controller.cpp
         src/qt/services/mcp_setup_controller.hpp
-        src/qt/ui/advanced_settings_dialog.cpp
-        src/qt/ui/advanced_settings_dialog.hpp
-        src/qt/ui/chapter_table_model.cpp
-        src/qt/ui/chapter_table_model.hpp
+        src/qt/services/media_tool_checker.cpp
+        src/qt/services/media_tool_checker.hpp
+        src/qt/services/probe_coordinator.cpp
+        src/qt/services/probe_coordinator.hpp
+        src/qt/services/session_controller.cpp
+        src/qt/services/session_controller.hpp
+        src/qt/services/still_loader.cpp
+        src/qt/services/still_loader.hpp
+        src/qt/theme.cpp
+        src/qt/theme.hpp
+        src/qt/ui/agent_dialog.cpp
+        src/qt/ui/agent_dialog.hpp
+        src/qt/ui/chapter_list.cpp
+        src/qt/ui/chapter_list.hpp
+        src/qt/ui/controls.cpp
+        src/qt/ui/controls.hpp
+        src/qt/ui/cut_view.cpp
+        src/qt/ui/cut_view.hpp
         src/qt/ui/demo_automation_controller.cpp
         src/qt/ui/demo_automation_controller.hpp
-        src/qt/ui/export_start_policy.hpp
+        src/qt/ui/dialogs.cpp
+        src/qt/ui/dialogs.hpp
+        src/qt/ui/export_bar.cpp
+        src/qt/ui/export_bar.hpp
+        src/qt/ui/filmstrip.cpp
+        src/qt/ui/filmstrip.hpp
         src/qt/ui/log_view_controller.cpp
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
-        src/qt/ui/mcp_setup_dialog.cpp
-        src/qt/ui/mcp_setup_dialog.hpp
-        src/qt/ui/fact_rows.hpp
+        src/qt/ui/notice.cpp
+        src/qt/ui/notice.hpp
         src/qt/ui/presentation_controller.cpp
         src/qt/ui/presentation_controller.hpp
+        src/qt/ui/settings_dialog.cpp
+        src/qt/ui/settings_dialog.hpp
+        src/qt/ui/start_page.cpp
+        src/qt/ui/start_page.hpp
+        src/qt/ui/time_text.cpp
+        src/qt/ui/time_text.hpp
         src/qt/ui/zoom_policy.cpp
         src/qt/ui/zoom_policy.hpp
         resources/app_icon.qrc
         ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
 
-    target_link_libraries(VidChopper PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core vidchopper_services vidchopper_acquisition)
+    target_link_libraries(VidChopper PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        vidchopper_core
+        vidchopper_services
+        vidchopper_request
+        vidchopper_acquisition
+    )
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)
 
@@ -515,25 +595,49 @@ if(VIDCHOPPER_BUILD_GUI)
         add_test(NAME qt.vidchopper_test_app_settings COMMAND vidchopper_test_app_settings)
         set_tests_properties(qt.vidchopper_test_app_settings PROPERTIES LABELS "qt")
 
-        add_executable(vidchopper_test_chapter_table_model
-            tests/test_chapter_table_model.cpp
-            src/qt/ui/chapter_table_model.cpp
-            src/qt/ui/chapter_table_model.hpp
+        add_executable(vidchopper_test_chapter_document
+            tests/test_chapter_document.cpp
+            src/qt/services/chapter_document.cpp
+            src/qt/services/chapter_document.hpp
         )
-        target_include_directories(vidchopper_test_chapter_table_model PRIVATE
+        target_include_directories(vidchopper_test_chapter_document PRIVATE
             "${PROJECT_SOURCE_DIR}/src"
             "${PROJECT_SOURCE_DIR}/tests"
         )
-        target_link_libraries(vidchopper_test_chapter_table_model PRIVATE
+        target_link_libraries(vidchopper_test_chapter_document PRIVATE
             Qt6::Core
             Qt6::Gui
             Qt6::Test
             vidchopper_core
         )
-        apply_vidchopper_display_version(vidchopper_test_chapter_table_model)
-        apply_vidchopper_warnings(vidchopper_test_chapter_table_model)
-        add_test(NAME qt.vidchopper_test_chapter_table_model COMMAND vidchopper_test_chapter_table_model)
-        set_tests_properties(qt.vidchopper_test_chapter_table_model PROPERTIES LABELS "qt")
+        apply_vidchopper_display_version(vidchopper_test_chapter_document)
+        apply_vidchopper_warnings(vidchopper_test_chapter_document)
+        add_test(NAME qt.vidchopper_test_chapter_document COMMAND vidchopper_test_chapter_document)
+        set_tests_properties(qt.vidchopper_test_chapter_document PROPERTIES
+            LABELS "qt"
+        )
+
+        add_executable(vidchopper_test_still_loader
+            tests/test_still_loader.cpp
+            src/qt/services/still_loader.cpp
+            src/qt/services/still_loader.hpp
+        )
+        target_include_directories(vidchopper_test_still_loader PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_still_loader PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            vidchopper_services
+        )
+        apply_vidchopper_display_version(vidchopper_test_still_loader)
+        apply_vidchopper_warnings(vidchopper_test_still_loader)
+        add_test(NAME qt.vidchopper_test_still_loader COMMAND vidchopper_test_still_loader)
+        set_tests_properties(qt.vidchopper_test_still_loader PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
 
         add_executable(vidchopper_test_log_view_controller
             tests/test_log_view_controller.cpp
@@ -552,7 +656,11 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_display_version(vidchopper_test_log_view_controller)
         apply_vidchopper_warnings(vidchopper_test_log_view_controller)
         add_test(NAME qt.vidchopper_test_log_view_controller COMMAND vidchopper_test_log_view_controller)
-        set_tests_properties(qt.vidchopper_test_log_view_controller PROPERTIES LABELS "qt")
+        # Drawn off screen, so that it also passes on a computer without a display.
+        set_tests_properties(qt.vidchopper_test_log_view_controller PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
 
         add_executable(vidchopper_test_probe_coordinator
             tests/test_probe_coordinator.cpp
@@ -638,32 +746,56 @@ if(VIDCHOPPER_BUILD_GUI)
         add_test(NAME qt.vidchopper_test_mcp_setup_controller COMMAND vidchopper_test_mcp_setup_controller)
         set_tests_properties(qt.vidchopper_test_mcp_setup_controller PROPERTIES LABELS "qt")
 
-        add_executable(vidchopper_test_mcp_setup_dialog
-            tests/test_mcp_setup_dialog.cpp
-            src/qt/dark_palette.cpp
-            src/qt/dark_palette.hpp
+        add_executable(vidchopper_test_agent_dialog
+            tests/test_agent_dialog.cpp
+            src/qt/theme.cpp
+            src/qt/theme.hpp
+            resources/app_icon.qrc
             src/qt/services/mcp_setup_controller.cpp
             src/qt/services/mcp_setup_controller.hpp
-            src/qt/ui/mcp_setup_dialog.cpp
-            src/qt/ui/mcp_setup_dialog.hpp
-            src/qt/ui/fact_rows.hpp
+            src/qt/ui/agent_dialog.cpp
+            src/qt/ui/agent_dialog.hpp
+            src/qt/ui/controls.cpp
+            src/qt/ui/controls.hpp
         )
-        target_include_directories(vidchopper_test_mcp_setup_dialog PRIVATE
+        target_include_directories(vidchopper_test_agent_dialog PRIVATE
             "${PROJECT_SOURCE_DIR}/src"
             "${PROJECT_SOURCE_DIR}/tests"
         )
-        target_link_libraries(vidchopper_test_mcp_setup_dialog PRIVATE
+        target_link_libraries(vidchopper_test_agent_dialog PRIVATE
             Qt6::Core
             Qt6::Gui
             Qt6::Widgets
             Qt6::Test
             vidchopper_acquisition
         )
-        apply_vidchopper_display_version(vidchopper_test_mcp_setup_dialog)
-        apply_vidchopper_warnings(vidchopper_test_mcp_setup_dialog)
-        add_test(NAME qt.vidchopper_test_mcp_setup_dialog COMMAND vidchopper_test_mcp_setup_dialog)
+        apply_vidchopper_display_version(vidchopper_test_agent_dialog)
+        apply_vidchopper_warnings(vidchopper_test_agent_dialog)
+        add_test(NAME qt.vidchopper_test_agent_dialog COMMAND vidchopper_test_agent_dialog)
         # The screen is drawn off screen, so the test never opens a window on the machine running it.
-        set_tests_properties(qt.vidchopper_test_mcp_setup_dialog PROPERTIES
+        set_tests_properties(qt.vidchopper_test_agent_dialog PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
+
+        add_executable(vidchopper_test_controls
+            tests/test_controls.cpp
+            src/qt/theme.cpp
+            src/qt/theme.hpp
+            resources/app_icon.qrc
+            src/qt/ui/controls.cpp
+            src/qt/ui/controls.hpp
+        )
+        target_include_directories(vidchopper_test_controls PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/tests"
+        )
+        target_link_libraries(vidchopper_test_controls PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets vidchopper_core)
+        apply_vidchopper_display_version(vidchopper_test_controls)
+        apply_vidchopper_warnings(vidchopper_test_controls)
+        add_test(NAME qt.vidchopper_test_controls COMMAND vidchopper_test_controls)
+        # Drawn off screen, so that it also passes on a computer without a display.
+        set_tests_properties(qt.vidchopper_test_controls PROPERTIES
             LABELS "qt"
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         )

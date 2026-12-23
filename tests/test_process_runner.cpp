@@ -14,6 +14,7 @@
 #endif
 #endif
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -32,6 +33,9 @@
 using namespace vidchopper;
 
 namespace {
+
+// For children that must succeed. A busy computer with a virus scanner can take many seconds to start one.
+constexpr auto patient = std::chrono::seconds {60};
 
 [[nodiscard]] auto executable_path() -> Path {
 #ifdef _WIN32
@@ -178,7 +182,7 @@ auto main(const int argument_count, char** arguments) -> int {
             return 0;
         }
         if (mode == "--stderr-large") {
-            std::cerr << std::string(10000, 'x');
+            std::cerr << std::string(10000, 'x') << "the reason";
             return 9;
         }
 #ifndef _WIN32
@@ -270,8 +274,8 @@ auto main(const int argument_count, char** arguments) -> int {
 #else
     const auto spaced_argument = std::string {"path with spaces \"quotes\" \\\\ "} + "\xE6\x96\x87";
 #endif
-    const ProcessResult quoted =
-        run_process(ProcessRequest {.executable = copied_self, .arguments = {"--echo-argument", spaced_argument}});
+    const ProcessResult quoted = run_process(ProcessRequest {
+        .executable = copied_self, .arguments = {"--echo-argument", spaced_argument}, .timeout = patient});
     test_support::expect_eq(quoted.state, ProcessExitState::Success, "a spaced executable path should start");
     test_support::expect_eq(quoted.standard_output, spaced_argument, "a complex process argument should round-trip");
 
@@ -294,7 +298,7 @@ auto main(const int argument_count, char** arguments) -> int {
         const ProcessResult isolated_input = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--read-stdin"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
         });
         test_support::expect_eq(
             isolated_input.state, ProcessExitState::Success, "a child must not wait on the parent's standard input");
@@ -311,7 +315,7 @@ auto main(const int argument_count, char** arguments) -> int {
         const ProcessResult from_file = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--read-stdin"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
             .standard_input_file = input_file,
         });
         auto cleanup_error = std::error_code {};
@@ -329,11 +333,13 @@ auto main(const int argument_count, char** arguments) -> int {
             missing.state, ProcessExitState::FailedStart, "a missing input file stops the child from starting");
     }
 
-    const ProcessResult crash = run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}});
+    const ProcessResult crash =
+        run_process(ProcessRequest {.executable = self, .arguments = {"--crash"}, .timeout = patient});
     test_support::expect_eq(crash.state, ProcessExitState::Crashed, "aborted child should be reported as a crash");
     test_support::expect_eq(crash.exit_code, i32 {0}, "a crash should not expose an ordinary process exit code");
 
-    const ProcessResult nonzero = run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}});
+    const ProcessResult nonzero =
+        run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}, .timeout = patient});
     test_support::expect_eq(nonzero.state, ProcessExitState::NonzeroExit, "ordinary failure should be nonzero exit");
     test_support::expect_eq(nonzero.exit_code, i32 {7}, "nonzero exit code should be preserved");
     test_support::expect_eq(process_failure_reason(nonzero),
@@ -350,16 +356,22 @@ auto main(const int argument_count, char** arguments) -> int {
         .stderr_limit_bytes = 32,
     });
     test_support::expect_eq(bounded.state, ProcessExitState::NonzeroExit, "bounded stderr child should fail normally");
-    test_support::expect_eq(bounded.standard_error.size(), size_t {32}, "captured stderr should honor its bound");
+    test_support::expect_eq(bounded.standard_error,
+        std::string(22, 'x') + "the reason",
+        "captured stderr should honor its bound and keep its end, where a program says why it failed");
 
 #ifndef _WIN32
     const size_t descriptor_count_before = open_descriptor_count();
+    auto streamed_bytes = size_t {0};
     const ProcessResult both_large = run_process(ProcessRequest {
         .executable = self,
         .arguments = {"--both-large"},
         .stdout_limit_bytes = 128,
         .stderr_limit_bytes = 128,
+        .standard_output_chunk = [&streamed_bytes](const std::string_view chunk) { streamed_bytes += chunk.size(); },
     });
+    test_support::expect_eq(
+        streamed_bytes, size_t {512 * 1024}, "the callback should see output past the limit on what is kept");
     test_support::expect_eq(both_large.state, ProcessExitState::NonzeroExit, "large dual-stream child should finish");
     test_support::expect_eq(both_large.standard_output.size(), size_t {128}, "stdout should remain bounded");
     test_support::expect_eq(both_large.standard_error.size(), size_t {128}, "stderr should remain bounded");
@@ -383,6 +395,34 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_eq(open_descriptor_count(),
         descriptor_count_before,
         "repeated process runs should close all parent-side descriptors");
+
+    // Children started at the same time on several threads. One that inherited another's output pipe would keep it
+    // open, and the short run would not end before the long one does.
+    {
+        auto stop = std::atomic<bool> {false};
+        auto long_runs = std::vector<std::thread> {};
+        for (auto thread = 0; thread < 8; ++thread) {
+            long_runs.emplace_back([&self, &stop]() -> void {
+                while (!stop.load()) {
+                    static_cast<void>(run_process(ProcessRequest {.executable = self, .arguments = {"--sleep"}}));
+                }
+            });
+        }
+        auto slowest = std::chrono::steady_clock::duration::zero();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds {8};
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto started = std::chrono::steady_clock::now();
+            const ProcessResult quick = run_process(ProcessRequest {.executable = self, .arguments = {"--exit-7"}});
+            test_support::expect_eq(quick.exit_code, i32 {7}, "a short run should finish");
+            slowest = (std::max)(slowest, std::chrono::steady_clock::now() - started);
+        }
+        stop.store(true);
+        for (std::thread& thread : long_runs) {
+            thread.join();
+        }
+        test_support::expect_true(
+            slowest < std::chrono::milliseconds {1000}, "a short run should not wait for another run's child");
+    }
 
     const Path descendant_pid_file = copied_directory / "descendant.pid";
     const ProcessResult descendant = run_process(ProcessRequest {
@@ -410,7 +450,7 @@ auto main(const int argument_count, char** arguments) -> int {
             cancelled_descendant = run_process(ProcessRequest {
                 .executable = self,
                 .arguments = {"--spawn-descendant", cancellation_pid_file.string()},
-                .timeout = std::chrono::seconds {5},
+                .timeout = patient,
                 .stop_token = descendant_stop_source.get_token(),
             });
         }};
@@ -438,7 +478,7 @@ auto main(const int argument_count, char** arguments) -> int {
         cancelled = run_process(ProcessRequest {
             .executable = self,
             .arguments = {"--sleep"},
-            .timeout = std::chrono::seconds {5},
+            .timeout = patient,
             .stop_token = stop_source.get_token(),
         });
     }};

@@ -1,122 +1,60 @@
-import { useRef, useState } from "react";
-import {
-  agentOnboardingPrompt,
-  agentSkillUrl,
-  docsUrl,
-  releasePageUrl,
-  releaseVersion,
-} from "../content/site";
-import { Icon } from "./icon";
+import { Check, Copy } from "lucide-react";
+import { useRef } from "react";
+import chatgpt from "../assets/brands/chatgpt.svg";
+import claude from "../assets/brands/claude.svg";
+import grokBot from "../assets/brands/grok-bot.svg";
+import muse from "../assets/brands/muse.svg";
+import { agentOnboardingPrompt } from "../content/site";
+import { cn } from "../lib/cn";
+import { buttonStyle, useCopy } from "./ui";
 
-type CopyState = "idle" | "copied" | "failed";
+const agents = [
+  { name: "ChatGPT", mark: chatgpt },
+  { name: "Claude", mark: claude },
+  { name: "Grok Bot", mark: grokBot },
+  { name: "Muse", mark: muse },
+] as const;
 
-const copyMessages: Record<CopyState, string> = {
-  idle: "Copy the prompt or select it manually.",
-  copied: "Prompt copied. Paste it into your agent to connect VidChopper.",
-  failed:
-    "Copy failed. Select the prompt manually, then copy it with your keyboard.",
-};
+const copyMessages = {
+  idle: "",
+  copied: "Prompt copied. Paste it into your agent.",
+  failed: "Your browser didn’t allow copying. The prompt is selected, so you can copy it yourself.",
+} as const;
 
+/** One prompt for every agent, under the marks of the agents people ask about. */
 export function AgentOnboarding() {
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const promptRef = useRef<HTMLTextAreaElement>(null);
-
+  const [state, copy] = useCopy(agentOnboardingPrompt);
+  const prompt = useRef<HTMLTextAreaElement>(null);
   const copyPrompt = async () => {
-    try {
-      if (navigator.clipboard?.writeText === undefined) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(agentOnboardingPrompt);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-      promptRef.current?.focus();
-      promptRef.current?.select();
+    if ((await copy()) === "failed") {
+      prompt.current?.focus();
+      prompt.current?.select();
     }
   };
-
   return (
-    <section className="start-paths" aria-labelledby="start-paths-title">
-      <header className="start-paths-heading">
-        <h2 id="start-paths-title">Choose how to start</h2>
-        <p>
-          Download the app, read the human guide, or copy one safe request for
-          your agent.
-        </p>
-      </header>
-      <div className="start-path-grid">
-        <article className="start-card" aria-label="Download VidChopper">
-          <Icon name="download" />
-          <span className="start-card-label">Windows + Mac apps</span>
-          <a
-            className="start-card-action"
-            href={releasePageUrl}
-            aria-label={`Download VidChopper ${releaseVersion}`}
-          >
-            Download
-          </a>
-        </article>
-
-        <article className="start-card" aria-label="Read the VidChopper docs">
-          <Icon name="code" />
-          <span className="start-card-label">Human guide</span>
-          <a
-            className="start-card-action"
-            href={docsUrl}
-            aria-label="Read the docs"
-          >
-            Read docs
-          </a>
-        </article>
-
-        <article className="start-card" aria-label="Onboard your agent">
-          <Icon name="terminal" />
-          <span className="start-card-label">Agent handoff</span>
-          <button
-            className="start-card-action"
-            type="button"
-            onClick={copyPrompt}
-            aria-label="Copy agent prompt"
-          >
-            Copy prompt
-          </button>
-        </article>
-      </div>
-
-      <div className="agent-handoff-detail">
-        <div className="agent-handoff-heading">
-          <p>
-            Works with skill-aware and generic coding agents. The agent finds
-            your VidChopper, connects it, and cuts your videos into new files.
-          </p>
-          <a className="start-card-detail" href={agentSkillUrl}>
-            Inspect the full skill
-          </a>
-        </div>
-        <label className="agent-prompt-label" htmlFor="agent-starter-prompt">
-          Agent starter prompt
-        </label>
-        <textarea
-          id="agent-starter-prompt"
-          ref={promptRef}
-          className="agent-prompt"
-          rows={5}
-          readOnly
-          value={agentOnboardingPrompt}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <p
-          className={`copy-status copy-status-${copyState}`}
-          role="status"
-          aria-live="polite"
-        >
-          {copyMessages[copyState]}
-        </p>
-        <p className="agent-privacy-boundary">
-          The agent runs your local VidChopper. This site receives no media,
-          paths, or clipboard contents.
-        </p>
-      </div>
-    </section>
+    <div className="rounded-lg border bg-panel px-5 pt-5 pb-3">
+      <ul aria-label="Agents this prompt is for" className="grid w-fit grid-cols-2 gap-x-8 gap-y-3 lg:flex lg:gap-x-5">
+        {agents.map((agent) => (
+          <li key={agent.name} className="flex items-center gap-2 font-medium">
+            <img src={agent.mark} alt="" width={24} height={24} className="size-6" />
+            {agent.name}
+          </li>
+        ))}
+      </ul>
+      <textarea
+        ref={prompt}
+        readOnly
+        aria-label="Agent starter prompt"
+        value={agentOnboardingPrompt}
+        className="mt-4 block field-sizing-content min-h-24 w-full resize-none rounded-md border bg-window p-3 wrap-anywhere text-dim md:text-sm"
+      />
+      <button type="button" onClick={() => void copyPrompt()} className={cn(buttonStyle.secondary, "mt-4")}>
+        {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+        Copy agent prompt
+      </button>
+      <p role="status" className="mt-2 min-h-5 text-sm text-dim">
+        {copyMessages[state]}
+      </p>
+    </div>
   );
 }

@@ -68,6 +68,21 @@ auto main() -> int {
     test_support::expect_eq(with_gui.export_settings.nvenc_cq, u8 {41}, "GUI CQ should import");
     test_support::expect_eq(with_gui.export_settings.ffmpeg_threads, u8 {8}, "GUI threads should import");
 
+    // As QSettings writes them.
+    write_text(paths.gui_settings_path,
+        "[tools]\nffmpegPath=\"/opt/tools, new/ffmpeg\"\nffprobePath=C:\\\\Tools\\\\ffprobe.exe\n"
+        "[output]\nnamingPattern=\"%index%, \\\"%name%\\\"\"\n");
+    const CliResolvedSettings quoted_gui = load_cli_settings(paths_with_gui);
+    test_support::expect_eq(quoted_gui.export_settings.ffmpeg_path,
+        std::string {"/opt/tools, new/ffmpeg"},
+        "a quoted GUI value should lose its quotes");
+    test_support::expect_eq(quoted_gui.export_settings.ffprobe_path,
+        std::string {"C:\\Tools\\ffprobe.exe"},
+        "a doubled backslash should be read as one");
+    test_support::expect_eq(quoted_gui.export_settings.naming_pattern,
+        std::string {"%index%, \"%name%\""},
+        "an escaped quote should be read as a quote");
+
     auto arguments = CliArguments {};
     arguments.crf = u8 {31};
     arguments.cq = u8 {32};

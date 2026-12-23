@@ -30,6 +30,9 @@ auto json_lookup() -> void {
     test_support::expect_true(!json_lookup_member("{}", servers, "b").parent_exists, "missing parent");
     test_support::expect_true(json_lookup_member("", servers, "b").valid, "an empty document is valid");
     test_support::expect_true(!json_lookup_member("{\"a\": ", servers, "b").valid, "truncated document is invalid");
+    test_support::expect_eq(json_lookup_member("{\"a\": , \"b\": 1}", servers, "b").error,
+        std::string {"a value is missing at offset 6"},
+        "a refused document says what is wrong and where");
     test_support::expect_true(!json_lookup_member("[1]", servers, "b").valid, "an array root is refused");
     test_support::expect_true(
         json_lookup_member("{\"mcpServers\": 3}", servers, "b").parent_not_object, "non-object parent");

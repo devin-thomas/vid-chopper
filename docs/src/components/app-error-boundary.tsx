@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import {
   agentSkillUrl,
   docsUrl,
+  releaseLinuxDebUrl,
   releaseMacDmgUrl,
   releasePageUrl,
   releaseVersion,
@@ -35,17 +36,18 @@ export class AppErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="noscript-onboarding" data-route-focus>
-        <h1>This page did not render, but the downloads still work.</h1>
+        <h1>This page didn’t load, but the downloads still work</h1>
         <p>
-          Reload to try again, or go straight to the release, the docs, or the
-          agent skill. The site never receives your media or local paths.
+          Reload to try again, or go straight to a download, the guides or the
+          agent skill.
         </p>
         <nav aria-label="Recovery starting points">
           <a href={releaseZipUrl}>Download {releaseVersion} for Windows</a>
           <a href={releaseMacDmgUrl}>Download {releaseVersion} for Mac</a>
+          <a href={releaseLinuxDebUrl}>Download {releaseVersion} for Ubuntu</a>
           <a href={releasePageUrl}>View {releaseVersion} release details</a>
-          <a href={docsUrl}>Read the docs</a>
-          <a href={agentSkillUrl}>Inspect the full skill</a>
+          <a href={docsUrl}>Read the guides</a>
+          <a href={agentSkillUrl}>Read the agent skill</a>
           <a href="/">Reload the site</a>
         </nav>
       </main>
