@@ -118,7 +118,7 @@ describe("Download page", () => {
 
 describe("Other pages", () => {
   it.each([
-    ["/download", "Download VidChopper 1.4.0"],
+    ["/download", "Download VidChopper 1.5.0"],
     ["/releases", "Releases"],
     ["/nothing-here", "This page doesn’t exist"],
   ])("shows %s", (path, heading) => {

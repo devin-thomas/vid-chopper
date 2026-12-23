@@ -3,9 +3,9 @@
   "version": "1.5.0",
   "tag": "v1.5.0",
   "channel": "stable",
-  "publicationStatus": "candidate-pending",
+  "publicationStatus": "release-ready",
   "publishedAt": null,
-  "sourceCommit": null,
+  "sourceCommit": "fc842808a537999c51bc9b950f27a49260b9d380",
   "releaseUrl": "https://github.com/devin-thomas/vid-chopper/releases/tag/v1.5.0",
   "docsUrl": "https://vidchopper.app/docs",
   "cliVersion": "1.5.0",
@@ -14,87 +14,87 @@
   "assets": [
     {
       "name": "VidChopper-1.5.0-windows-x64.zip",
-      "size": null,
-      "sha256": null,
+      "size": 51048514,
+      "sha256": "7423c6c09472cdd8c2d376a733eca5ce8135df273dbb46736f4a843738f72e9e",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip",
-      "status": "pending-windows-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-windows-x64.zip.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 99,
+      "sha256": "aefb376074c51cbe8e8faf22884d132d4e9054aa1160b633632b23d38f9b9d77",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip.sha256",
-      "status": "pending-windows-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-macos-arm64.dmg",
-      "size": null,
-      "sha256": null,
+      "size": 28164802,
+      "sha256": "74454f879c316f4c5f9110e7ddfbadb1be4ec99304c19d6de43ce4971a2070c0",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-macos-arm64.dmg.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 99,
+      "sha256": "0033a306f2a218c5a311d2e5903d698b264473ad1884df6ab9fe8e1ea7488046",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg.sha256",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-macos-arm64-cli.tar.gz",
-      "size": null,
-      "sha256": null,
+      "size": 1750585,
+      "sha256": "682c9b7a7aa5f395eeb6811d8156077e20c9b9fe843b7ce2812ea3f9428147fc",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-macos-arm64-cli.tar.gz.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 106,
+      "sha256": "eceda172426eee1b57b02e00dc3d8b8541c5c63dfaf5b6f84a23ee9aec524a3e",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz.sha256",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64.deb",
-      "size": null,
-      "sha256": null,
+      "size": 21784212,
+      "sha256": "e435f16242f63ad91e69fbd0788c7d02b4b4de2ee333aa197fa40a01f36a8edc",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64.deb.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 97,
+      "sha256": "92ed961e1debfd84f7662b33128411b2df95e3a65ac13b50ef808733239e9ed6",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64.AppImage",
-      "size": null,
-      "sha256": null,
+      "size": 27908600,
+      "sha256": "c54c7e96c960215bfdb618c724bcbd0b57540ddcf71d0cb3a80c543b2056d752",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64.AppImage.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 102,
+      "sha256": "cfe5c1db671434dd96679a76bc56ac7bbc79bb10439c712dfa2e59fc6f51e51a",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64-cli.tar.gz",
-      "size": null,
-      "sha256": null,
+      "size": 3415077,
+      "sha256": "cf9b354654462bb65e7dcda7892ffd874a0271ff65c15f8798b891480b2d950c",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-1.5.0-linux-x64-cli.tar.gz.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 104,
+      "sha256": "3e6b7916c4b960e6e150021c09c2b42f961591809c36e359c48a7b1651a87582",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     }
   ]
 }

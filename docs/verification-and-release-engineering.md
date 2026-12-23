@@ -4,24 +4,24 @@
 
 **Authority:** repository commands and workflows on the release commit
 
-**Supported release hosts:** Windows 10/11 x64 and Apple Silicon macOS 15+
+**Supported release hosts:** Windows 10/11 x64, Apple Silicon macOS 15+ and Ubuntu 24.04 x86-64
 
 This guide defines how VidChopper changes move from a local checkout to a verified release. Run the
 repository-owned commands first, diagnose the first failing stage, and preserve evidence that ties every
 claim to one commit and one candidate artifact. GitHub Actions confirms a clean runner; it does not
 replace local diagnosis.
 
-## 1.4.0 Support Boundary
+## 1.5.0 Support Boundary
 
-`1.4.0` publishes cumulative Windows 10/11 x64 and Apple Silicon macOS binaries after the exact packages
+`1.5.0` publishes Windows 10/11 x64, Apple Silicon macOS and Ubuntu x86-64 binaries after the exact packages
 pass the Full verification tier, the packaged-archive checks and the agent qualification runs on their
-platform. Linux source builds, native core/CLI tests, and GUI compile/launch smoke do not
-produce public Linux packages. The first planned end-user Linux release is `1.3.0`.
+platform. All three ship in the same release: a release with a platform missing
+fails the release checks and is not published.
 
-The required release lanes are Windows x64 and macOS arm64, each run locally, and the
-existing Ubuntu source/CI lanes. A failure in an assigned lane blocks publication. Use the
+The required release lanes are Windows x64, macOS arm64 and Ubuntu x86-64, each run outside hosted
+automation. A failure in an assigned lane blocks publication. Use the
 [support matrix](support-matrix.md) for the platform table and the
-[1.4.0 evidence record](1.4.0-release-evidence.md) for package identity and the checks that ran. The
+[1.5.0 evidence record](1.5.0-release-evidence.md) for package identity and the checks that ran. The
 [1.2.0 evidence record](1.2.0-release-evidence.md) keeps the earlier release's gate fields.
 
 Local runs are the evidence. The release workflow qualifies Windows and aggregates a Mac candidate run from
@@ -37,9 +37,9 @@ recorded in the [ADR index](../knowledge/architecture/decisions/README.md).
 |---|---|---|
 | Is a change ready for review? | Relevant local tier or CI lane, focused tests, and a clean diff | Any unexplained failure or missing prerequisite |
 | Is a PR ready to merge? | Required PR jobs green for the reviewed head commit | Superseded, canceled, skipped-required, or red jobs |
-| Is a package a release candidate? | Windows and Mac automated evidence, one source SHA, and all six file hashes | Candidate bytes differ between stages |
-| Is publication authorized? | Both platforms' Full tier, packaged-archive checks and agent qualification passed, human approval, final metadata, notes, and rollback plan | Missing approval/evidence or mutable artifact identity |
-| Is a release complete? | Tag, commit, release URL, all remote digests, and the Windows and macOS packaged-archive checks on the downloaded bytes | Remote asset or metadata does not match the proven candidate |
+| Is a package a release candidate? | Windows, Mac and Linux automated evidence, one source SHA, and all twelve file hashes | Candidate bytes differ between stages |
+| Is publication authorized? | Every platform's Full tier and packaged-archive checks, and the agent qualification, passed, human approval, final metadata, notes, and rollback plan | Missing approval/evidence or mutable artifact identity |
+| Is a release complete? | Tag, commit, release URL, all remote digests, and the packaged-archive checks on the downloaded bytes | Remote asset or metadata does not match the proven candidate |
 
 ## Bootstrap Policy
 
@@ -236,6 +236,7 @@ sequence is authoritative:
 | `1.1.0` | stable release | Windows 10/11 x64 release with the shared Unix foundation |
 | `1.2.0` | stable release | Cumulative Windows plus Apple Silicon macOS GUI and CLI release |
 | `1.4.0` | stable release | Adds the safe CLI mode, the MCP server and three agent skills on both platforms |
+| `1.5.0` | stable release | Linux packages, and a new app window that shows both sides of every cut |
 
 Do not relabel history to fit obsolete shorthand. The release workflow now publishes through the
 protected stable path without `--prerelease` and asserts `isPrerelease == false` for stable releases.

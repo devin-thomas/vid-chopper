@@ -4,23 +4,27 @@ VidChopper is a local desktop application for turning one source video into chap
 
 The same engine runs from the command line (`VidChopperCLI`) and from an MCP server (`VidChopperMCP`), so a local agent such as Claude Code, Claude Desktop or Codex can cut videos on your computer without the desktop app.
 
-## 1.4.0 Release Boundary
+## 1.5.0 Release Boundary
 
-`1.4.0` is a cumulative Windows 10/11 x64 and Apple Silicon macOS release. It adds a non-destructive command-line mode, the `VidChopperMCP` server for local agents, and three agent skills to the 1.2.0 packages. It publishes a Windows ZIP, a macOS DMG, a standalone Mac CLI archive, and adjacent checksums after the exact packages pass the local verification, the packaged-archive checks on each platform and the agent qualification runs recorded in the release evidence. Intel Macs are not qualified. Linux remains source- and CI-compatible, with no end-user package.
+`1.5.0` is a Windows 10/11 x64, Apple Silicon macOS and Ubuntu x86-64 release. It adds packages for Linux and an app window that shows the frames on both sides of every cut, and keeps the commands, the MCP tools and the ChapterFile format of 1.5.0. It publishes a Windows ZIP, a macOS DMG and Mac CLI archive, a Linux `.deb`, AppImage and CLI archive, and adjacent checksums after the exact packages pass the local verification, the packaged-archive checks on each platform and the agent qualification runs recorded in the release evidence. Intel Macs and Linux on arm64 are not qualified.
 
-`v1.4.0` is the current stable release. See the [1.4.0 support matrix](docs/support-matrix.md), [macOS installation guide](docs/local-macos-install.md), and [release evidence record](docs/1.4.0-release-evidence.md) for the exact boundary and the checks that ran.
+`v1.5.0` is the current stable release. See the [1.5.0 support matrix](docs/support-matrix.md), [macOS installation guide](docs/local-macos-install.md), [Linux installation guide](docs/local-linux-install.md), and [release evidence record](docs/1.5.0-release-evidence.md) for the exact boundary and the checks that ran.
 
 ## Apple Silicon macOS Download
 
-Download the stable [Apple Silicon DMG](https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg) or [standalone Mac CLI archive](https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz). The [macOS installation guide](docs/local-macos-install.md) covers checksum verification, the per-app Gatekeeper approval flow, and optional no-sudo CLI installation. `ffmpeg` and `ffprobe` remain separate local dependencies.
+Download the stable [Apple Silicon DMG](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg) or [standalone Mac CLI archive](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz). The [macOS installation guide](docs/local-macos-install.md) covers checksum verification, the per-app Gatekeeper approval flow, and optional no-sudo CLI installation. `ffmpeg` and `ffprobe` remain separate local dependencies.
 
 The app bundle holds `VidChopperCLI` and `VidChopperMCP` next to the app in `VidChopper.app/Contents/MacOS`. The standalone archive holds the same two programs and `Install CLI.command`, which installs them as `~/.local/bin/vidchopper` and `~/.local/bin/vidchopper-mcp` without `sudo`.
 
+## Linux Download
+
+On Ubuntu 24.04 or 26.04 (x86-64), download the [`.deb` package](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb) and run `sudo apt install ./VidChopper-1.5.0-linux-x64.deb` in the same folder. It installs the app, `vidchopper`, `vidchopper-mcp`, the agent skills and Ubuntu's FFmpeg. There is also an [AppImage](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage) with the app only, and a [command-line archive](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz). The [Linux installation guide](docs/local-linux-install.md) covers all three.
+
 ## Windows Download
 
-If you want to run VidChopper on Windows 10/11 x64 without building from source, use the stable `v1.4.0` GitHub release zip:
+If you want to run VidChopper on Windows 10/11 x64 without building from source, use the stable `v1.5.0` GitHub release zip:
 
-- [Download the `v1.4.0` Windows x64 release zip](https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-windows-x64.zip)
+- [Download the `v1.5.0` Windows x64 release zip](https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip)
 - [Browse all GitHub releases](https://github.com/devin-thomas/vid-chopper/releases)
 - [Open the canonical documentation](https://vidchopper.app/docs)
 
@@ -31,14 +35,14 @@ bundle `ffmpeg` or `ffprobe`, so those still need to be on `PATH` or chosen in t
 
 ### Quick Start
 
-1. Download and unzip `VidChopper-1.4.0-windows-x64.zip`.
+1. Download and unzip `VidChopper-1.5.0-windows-x64.zip`.
 2. Launch `VidChopper.exe`.
 3. Install `ffmpeg` and `ffprobe` separately, or choose their locations in the app under **File > Settings > FFmpeg**.
 4. To let a local agent use VidChopper, open **Help > Connect an agent** in the app, or run `VidChopperCLI.exe agent status` and follow [Connect an agent](#connect-an-agent).
 
-## Project Status - 1.4.0 Stable
+## Project Status - 1.5.0 Stable
 
-The 1.4.0 documentation and evidence boundary covers:
+The 1.5.0 documentation and evidence boundary covers:
 
 - Cumulative Windows 10/11 x64 and Apple Silicon macOS packages built from one set of compiled sources
 - A Qt 6 desktop shell for loading a video, importing embedded chapters, editing chapter timing and names, choosing output locations, and exporting clips
@@ -51,7 +55,7 @@ The 1.4.0 documentation and evidence boundary covers:
 - A staged test suite split into fast unit-level coverage and slower `ffmpeg` integration coverage
 - A Vite + React + TypeScript + Tailwind site in `docs/` for the canonical product, release, and CLI documentation surface, published to `vidchopper.app` through Cloudflare Pages
 
-The stable `v1.4.0` release ships the GUI, the CLI and the MCP server on one shared cross-platform probe/export engine,
+The stable `v1.5.0` release ships the GUI, the CLI and the MCP server on one shared cross-platform probe/export engine,
 packages `VidChopperCLI.exe` and `VidChopperMCP.exe` beside the Windows GUI, and keeps the Apple Silicon DMG and standalone CLI archive.
 Its exact packages passed the local verification and the agent qualification runs recorded in the release evidence.
 Linear's
@@ -261,11 +265,11 @@ ctest --test-dir build/windows-gui-release -C Release -L qt --output-on-failure
 
 ### Release Packaging
 
-The 1.4.0 packages were built and checked on local machines, not by a hosted workflow run:
+The 1.5.0 packages were built and checked on local machines, not by a hosted workflow run:
 
 - `tools/package-windows.ps1`, `tools/package-macos-app.sh --sign` and `tools/package-macos-cli.sh` assemble the ZIP, the DMG and the standalone Mac archive
 - `tools/verify-release-archive.ps1 -E2eTestDirectory` and `tools/verify-macos-candidate.sh` check those exact bytes, including safe mode, agent registration and the MCP end-to-end tests
-- `packaging/releases/1.4.0.json` records each asset's size and SHA-256, and the [release evidence](docs/1.4.0-release-evidence.md) records the checks that ran
+- `packaging/releases/1.5.0.json` records each asset's size and SHA-256, and the [release evidence](docs/1.5.0-release-evidence.md) records the checks that ran
 
 The `Release` and `macOS Candidate` workflows in `.github/workflows/` are disabled. The published release asset is the intended end-user download. Building from source is only necessary for development, debugging, or local modification work.
 
@@ -292,7 +296,7 @@ Those modes cannot be combined. There are no `--ffmpeg` or `--ffprobe` flags; us
 
 VidChopper accepts external FFmpeg and ffprobe from a configured path, `PATH`, common Homebrew locations,
 and standard Unix locations, then validates that each executable runs `-version` and reports a supported
-version. The 1.4.0 source range is FFmpeg/ffprobe `6.1` through major `9.x`; `6.0` and `10.x` or newer are
+version. The 1.5.0 source range is FFmpeg/ffprobe `6.1` through major `9.x`; `6.0` and `10.x` or newer are
 unqualified and blocked. The published 1.1.0 foundation remains qualified through major `8.x`.
 VidChopper never downloads or auto-installs these tools.
 
@@ -301,7 +305,7 @@ Auto, x264, and HEVC NVENC retain their existing persisted meanings. `--crf` cha
 Automatic hardware selection requires a real capability test. If Auto hardware probing fails, the run
 records the reason and resolves to x264 before export. An explicit hardware selection fails visibly
 instead of silently changing the stored preference. HEVC VideoToolbox is supported on qualified Apple
-Silicon Macs in 1.4.0.
+Silicon Macs in 1.5.0.
 
 ## Agent Skills
 
@@ -330,7 +334,7 @@ Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVE
 ## Current Limitations
 
 - The GUI build depends on a Qt 6 SDK; the repository can validate the core without Qt, but not the full GUI executable
-- Intel macOS and end-user Linux packages are not supported in 1.4.0; Linux builds remain source/CI evidence only
+- Intel macOS and Linux on arm64 are not supported in 1.5.0
 - Export currently runs sequentially, which is simpler and safer for accurate progress tracking than concurrent multi-process encoding
 - Frame-mode editing uses the probed video frame rate rounded to a whole-number display FPS for the table editor
 - Existing embedded chapters are imported as editable start/end segments, but advanced source metadata mapping is intentionally conservative
@@ -350,8 +354,8 @@ Chapter boundaries can fall between keyframes. Re-encoding with x264 or HEVC NVE
 - `tests/`: staged native tests
 - `.agents/skills/`: the `vidchopper`, `vidchopper-cli` and `vidchopper-mcp` agent skills; `packaging/agent-skills/` holds their install README
 - `docs/`: canonical Vite + React + TypeScript + Tailwind product/docs site and legacy Pages build
-- `docs/support-matrix.md`: 1.4.0 Windows/macOS support boundary and Linux non-claim
-- `docs/1.4.0-release-evidence.md`: exact packages, the checks that ran on each machine, and the agent qualification runs
+- `docs/support-matrix.md`: 1.5.0 support boundary on Windows, macOS and Linux
+- `docs/1.5.0-release-evidence.md`: exact packages, the checks that ran on each machine, and the agent qualification runs
 - `packaging/windows/`: bundled release notes and third-party runtime notices for the portable zip
 - `.github/workflows/`: CI and release packaging definitions
 

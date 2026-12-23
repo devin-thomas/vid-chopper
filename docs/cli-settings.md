@@ -187,5 +187,5 @@ macOS packaged or source-build CLI:
   --dry-run
 ```
 
-The macOS example applies to the standalone 1.2.0 CLI archive. Linux remains a source/CI qualification
-environment rather than an end-user distribution or release asset.
+The macOS example applies to the standalone 1.2.0 CLI archive. On Linux the
+`.deb` package and the command-line archive install the same program as `vidchopper`.

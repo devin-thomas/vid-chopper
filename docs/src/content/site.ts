@@ -1,4 +1,4 @@
-import currentRelease from "../../../packaging/releases/1.4.0.json";
+import currentRelease from "../../../packaging/releases/1.5.0.json";
 
 export const repositoryUrl = "https://github.com/devin-thomas/vid-chopper";
 export const releasesUrl = `${repositoryUrl}/releases`;
@@ -6,27 +6,27 @@ export const siteUrl = "https://vidchopper.app";
 export const docsUrl = `${siteUrl}/docs`;
 export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;
 export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;
-export const releaseMetadataUrl = `${siteUrl}/releases/v1.4.0/manifest.json`;
+export const releaseMetadataUrl = `${siteUrl}/releases/v1.5.0/manifest.json`;
 export const agentSkillVersion = "1.4.2";
 export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;
 export const agentCliSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
 export const agentMcpSkillUrl = `${siteUrl}/agents/vidchopper-mcp/SKILL.md`;
 export const agentSkillPackageUrl = `${siteUrl}/agents/vidchopper-skills/v${agentSkillVersion}/vidchopper-skills.zip`;
 export const agentOnboardingPrompt = `Read ${agentSkillUrl}, discover my local VidChopper installation, connect the appropriate interface, and use it to process my videos.`;
-export const releaseVersion = "v1.4.0";
+export const releaseVersion = "v1.5.0";
 export const releasePageUrl = `${repositoryUrl}/releases/tag/${releaseVersion}`;
 export const releaseZipUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-windows-x64.zip";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip";
 export const releaseMacDmgUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64.dmg";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg";
 export const releaseMacCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-macos-arm64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz";
 export const releaseLinuxDebUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64.deb";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb";
 export const releaseLinuxAppImageUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64.AppImage";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage";
 export const releaseLinuxCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.4.0/VidChopper-1.4.0-linux-x64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz";
 
 export const versionNumber = releaseVersion.slice(1);
 
@@ -598,6 +598,20 @@ export const releases: readonly Release[] = [
   {
     version: versionNumber,
     date: releaseDate,
+    summary: "VidChopper runs on Linux, and has a new app window that shows both sides of every cut.",
+    changes: [
+      "Downloads for Linux: a package for Ubuntu 24.04 and 26.04, an AppImage and a command-line archive.",
+      "See the last frame of one chapter next to the first frame of the next. Drag the cut, move it one frame at a time or type a time.",
+      "Undo any edit, and drop a video or a chapter file on the window.",
+      "Follow each clip as it exports. If an export stops, export only the clips that are left.",
+      "Existing clips are one question, asked before the export starts.",
+      "Settings in plain words.",
+      "Stopping the command line also stops FFmpeg, and a failed export says why.",
+    ],
+  },
+  {
+    version: "1.4.0",
+    date: "December 5, 2026",
     summary: "Agents can now use VidChopper on your computer.",
     changes: [
       "An MCP server with 13 tools to read videos, plan clips, export and check them. None of them can replace or delete a file.",

@@ -1,9 +1,9 @@
 # Linux Command-Line and MCP Evidence
 
 This record documents the first Linux x86-64 archive of `VidChopperCLI` and `VidChopperMCP`: what was checked, on which systems, and
-what the checks found. Every check is a local run in a Linux container; no hosted workflow run is part of the record. The archive is a
-candidate. It is not published, and it reports version 1.4.0 because the version has not been raised: its sources differ from the
-published 1.4.0 packages, so it must be built again under the next version before it is released.
+what the checks found. Every check is a local run in a Linux container; no hosted workflow run is part of the record. The archive was a
+candidate that reported version 1.4.0 and was never published. The Linux packages of 1.5.0 were built again from later sources; their
+hashes and checks are in the [1.5.0 evidence record](1.5.0-release-evidence.md).
 
 ## Candidate identity
 
@@ -76,6 +76,8 @@ Each fix has a regression test. "Seen on main" says what the source of `main` di
 | A tool behind a multi-program launcher (a snap's `ffmpeg`) was resolved to the launcher and refused | macOS, Linux | tool not found | review, then a test |
 | A chapter title or file name containing "already exists" turned a finished export into a failure | all | export reported as refused | review, then a test |
 | Two `chapters` lists in one YAML ChapterFile were joined without a word | all | both lists exported | review, then a test |
+| Subtitles in a Matroska clip came late by the chapter's start time | all | 30 s late in a chapter that starts at 30 s | media matrix |
+| Claude Desktop's configuration was only looked for in `~/.config` | Linux | ignored `XDG_CONFIG_HOME` | review, then a test |
 | `--use-gui-config` kept the quotes and doubled backslashes QSettings writes around some values | all | quotes in file names | review, then a test |
 | Help and the "Rerun exactly" advice named `VidChopperCLI.exe` on every platform | macOS, Linux | a command that does not exist | packaging check |
 | An unreadable client configuration file with a missing value was refused with an empty reason | all | "not valid JSON: ." | fuzzer |
@@ -86,8 +88,6 @@ the setup dialog test had no Linux layout for its fake machine, and `verify.sh` 
 
 ## Not done
 
-- The `.deb` and the AppImage (VCU-303, VCU-304) hold the GUI and were left alone.
-- WSL2, native Linux arm64 in Docker Desktop and the Steam Deck (VCU-307 to VCU-309) need those machines and were not checked.
+- WSL2, native Linux arm64 in Docker Desktop and the Steam Deck need those machines and were not checked.
 - HEVC NVENC was not tested on Linux: the containers have no NVIDIA GPU. Auto resolved to x264.
-- The fixes marked "all" or "macOS" were built and tested on Linux only. Windows and macOS need their own Full verification.
 - FFmpeg gives an MP4 made from a variable-rate MP4 a constant frame rate by repeating pictures. Every picture is there and on time.
