@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Get-RepoRoot
 # The three agent skills have their own immutable artifact version. The package carries the latest artifacts, and
 # an application release that does not change the skills keeps bundling the same ones.
-$skillVersion = "1.4.2"
+$skillVersion = "2.0.0"
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot "artifacts\release"
 }

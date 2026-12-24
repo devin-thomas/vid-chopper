@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="2.0.0"
 # The agent skills have their own version, and a release that does not change them keeps the latest one.
-SKILL_VERSION="1.4.2"
+SKILL_VERSION="2.0.0"
 ARCHITECTURE="arm64"
 APP_INPUT="${VIDCHOPPER_APP:-$ROOT_DIR/build/macos-gui-release/VidChopper.app}"
 CLI_INPUT=""

@@ -62,11 +62,14 @@ class Server:
 
 
 def open_window(options, folder):
-    window = subprocess.Popen([options.window, "--host", options.video, "--seconds", "600", "--result",
-                               os.path.join(folder, "result.json")], stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, text=True, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
-    if not window.stdout.readline().startswith("ready"):
-        raise SystemExit("the window did not open")
+    with open(os.path.join(folder, "window.log"), "w+", encoding="utf-8") as log:
+        window = subprocess.Popen([options.window, "--host", options.video, "--seconds", "600", "--result",
+                                   os.path.join(folder, "result.json")], stdout=subprocess.PIPE, stderr=log, text=True,
+                                  env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        line = window.stdout.readline()
+        if not line.startswith("ready"):
+            log.seek(0)
+            raise SystemExit(f"the window did not open: {line!r}, exit code {window.poll()}, {log.read()[-500:]}")
     return window
 
 
@@ -100,10 +103,11 @@ def main():
     parser.add_argument("--rounds", type=int, default=30)
     parser.add_argument("--seed", type=int, default=1)
     options = parser.parse_args()
+    options.window, options.mcp, options.video = map(os.path.abspath, (options.window, options.mcp, options.video))
     random_source = random.Random(options.seed)
     problems, slowest_error, slowest_answer, edits = [], 0.0, 0.0, 0
 
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         # The server is killed: one window lives through every round.
         window = open_window(options, folder)
         target = str(window.pid)

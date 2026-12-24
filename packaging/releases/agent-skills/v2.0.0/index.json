@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "vidchopper",
+      "type": "archive",
+      "description": "Connect an agent to VidChopper and choose between its command line and MCP server.",
+      "url": "/agents/vidchopper/v2.0.0/vidchopper.zip",
+      "digest": "sha256:4a96f3361bc06de316465e172a1be92e7dfe9177558a34db0ea242388a5ce0c3"
+    },
+    {
+      "name": "vidchopper-cli",
+      "type": "archive",
+      "description": "Cut local videos into chapter clips with VidChopperCLI in create-only safe mode.",
+      "url": "/agents/vidchopper-cli/v2.0.0/vidchopper-cli.zip",
+      "digest": "sha256:a3113ce2b3e42a10e5aea96f38a3506b480640d549efb4edeefa27853ad98704"
+    },
+    {
+      "name": "vidchopper-mcp",
+      "type": "archive",
+      "description": "Cut local videos into chapter clips through the VidChopper MCP server tools.",
+      "url": "/agents/vidchopper-mcp/v2.0.0/vidchopper-mcp.zip",
+      "digest": "sha256:eb5a4b59b0c5525b959a863a8cfa6100e1f0482f9cba221f4804e72086c4a91b"
+    }
+  ]
+}
