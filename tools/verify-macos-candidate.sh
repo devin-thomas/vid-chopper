@@ -557,6 +557,8 @@ verify_agent_registration "$APP_CLI" "app"
 mcp_export_check "$MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-archive" "archive-mcp"
 mcp_export_check "$APP_MCP" "$SOURCE_VIDEO" "$MEDIA_DIR/mcp-clips-app" "app-mcp"
 safe_cli_check "$CLI" "$SOURCE_VIDEO" "$CHAPTER_FILE" "$MEDIA_DIR/safe-clips" "safe-cli"
+python3 "$(dirname "${BASH_SOURCE[0]}")/verify-live-window.py" --cli "$(dirname "$APP_MCP")/VidChopperCLI" \
+    --folder "$MEDIA_DIR/live"
 
 VIDEOTOOLBOX_STATUS="unavailable"
 if ffmpeg -hide_banner -loglevel error -y \
@@ -637,6 +639,7 @@ jq -n \
         { name: "manifest-and-duration", outcome: "passed" },
         { name: "bundle-contents-and-signatures", outcome: "passed" },
         { name: "mcp-version", outcome: "passed" },
+        { name: "live-editing-in-the-app", outcome: "passed" },
         { name: "skills-match-manifest", outcome: "passed" },
         { name: "install-manifest-verified", outcome: "passed" },
         { name: "agent-register-unregister", outcome: "passed" },

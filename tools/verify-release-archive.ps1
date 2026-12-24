@@ -379,6 +379,11 @@ finally {
     }
 }
 
+& python (Join-Path $PSScriptRoot "verify-live-window.py") --cli (Join-Path $packageRoot "VidChopperCLI.exe") --folder (Join-Path $workspace "live")
+if ($LASTEXITCODE -ne 0) {
+    throw "Live editing in the packaged app failed."
+}
+
 if ([string]::IsNullOrWhiteSpace($EvidencePath)) {
     $EvidencePath = Join-Path $repoRoot "artifacts\release\release-candidate-evidence.json"
 }
@@ -409,6 +414,7 @@ $evidence = [ordered]@{
     chapterBuilderExported = 16
     chapterDurationsVerified = 16
     guiReady = $true
+    liveEditingInTheApp = $true
     packagedCliQtFree = $true
     ffmpegBundled = $false
     runnerOS = [Environment]::OSVersion.VersionString

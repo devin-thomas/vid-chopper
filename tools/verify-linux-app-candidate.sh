@@ -148,7 +148,7 @@ pass "libraries, and the app opens without FFmpeg"
 
 # ---- The app on X11 and Wayland --------------------------------------------------------------------------------------
 
-apt-get install -y -qq --no-install-recommends ffmpeg jq xvfb weston openbox fuse3 x11-utils imagemagick \
+apt-get install -y -qq --no-install-recommends ffmpeg jq python3 xvfb weston openbox fuse3 x11-utils imagemagick \
     desktop-file-utils libglib2.0-bin file > "$WORK_DIR/tools.txt" 2>&1 \
     || fail "apt could not install the test tools." "$(tail -n 20 "$WORK_DIR/tools.txt")"
 SOURCE_VIDEO="$MEDIA_DIR/Übung 01 🎬.mp4"
@@ -245,6 +245,11 @@ as_user vidchopper "$SOURCE_VIDEO" "$MEDIA_DIR/chapters.yaml" --preset ultrafast
 jq -e '.jobStatus == "success" and (.segments | length == 2) and all(.segments[]; .durationVerified == true)' \
     "$MEDIA_DIR/Übung 01 🎬_chapters/vidchopper-manifest.json" >/dev/null || fail "The export did not make two verified clips."
 pass "agent setup and a two-clip export"
+install -m 644 "$(dirname "${BASH_SOURCE[0]}")/verify-live-window.py" "$WORK_DIR/verify-live-window.py"
+as_user env DISPLAY=:97 python3 "$WORK_DIR/verify-live-window.py" --cli /usr/bin/vidchopper --folder "$MEDIA_DIR/live" \
+    > "$WORK_DIR/live.txt" 2>&1 || fail "Live editing in the installed app failed." "$(cat "$WORK_DIR/live.txt")"
+cat "$WORK_DIR/live.txt"
+pass "live editing in the installed app"
 
 # ---- Remove, then the AppImage alone -----------------------------------------------------------------------------------
 
