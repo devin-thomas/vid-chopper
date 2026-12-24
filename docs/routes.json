@@ -105,7 +105,7 @@
       "route": "/releases/v2.0.0/manifest.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "immutable",
-      "sha256": "db619bc3c2a3b50bf5c1a4aba5c70f1d5cb474d8eff307c748c2797637081bb7"
+      "sha256": "d0e6c99d82a4eba6186ac6170f3367db4bb9589f12674d68909c6cd93c04b9dc"
     },
     {
       "source": "packaging/releases/1.5.0.json",

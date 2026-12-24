@@ -18,6 +18,7 @@ two ways to the same connection.
   A new chapter list touches every chapter.
 - **The person comes first.** The person's own edits always apply. While the person drags a cut, agents' edits wait, for 10
   seconds at most. Text being typed stays with its chapter when the list changes around it.
+- **What the person did.** Chapters the person named or cut are marked `edited_by_person`, so an agent knows what to keep.
 - **Undo.** Undo and Redo go through one history, whoever made the change. An agent can take back only its own latest
   step.
 - **Shown means shown.** The reply to an edit comes after the window has painted it, and says how long that took. When the

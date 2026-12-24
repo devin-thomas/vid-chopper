@@ -6,13 +6,13 @@ The detailed local-to-release evidence contract is the
 ## Current Published State
 
 - Branch: `main`
-- Current stable tag: `v1.5.0`
-- Release URL: `https://github.com/devin-thomas/vid-chopper/releases/tag/v1.5.0`
+- Current stable tag: `v2.0.0`
+- Release URL: `https://github.com/devin-thomas/vid-chopper/releases/tag/v2.0.0`
 - Release assets: six packages for Windows, macOS and Linux, each with a `.sha256` file
-- Sizes, hashes and source commit: `packaging/releases/1.5.0.json`
-- Release target commit: `8cc4309a4bfb9039b4f4d7333d09ac5e82d3d44b`
-- Published at: `2026-12-23T03:06:25Z`
-- Checks that ran: `docs/1.5.0-release-evidence.md`
+- Sizes, hashes and source commit: `packaging/releases/2.0.0.json`
+- Release target commit: `520103b4374674c09a5f91a334c47c4272187f60`
+- Published at: `2026-12-24T22:44:46Z`
+- Checks that ran: `docs/2.0.0-release-evidence.md`
 - Canonical docs URL: `https://vidchopper.app/docs`
 
 ## CI Workflow
