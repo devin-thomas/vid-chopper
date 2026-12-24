@@ -95,10 +95,17 @@
       "sha256": "e1bfb8e29c4288b4835cd4e7a958207eee18e0a7ddf79932cecaf8db1269fa45"
     },
     {
-      "source": "packaging/releases/1.5.0.json",
+      "source": "packaging/releases/2.0.0.json",
       "route": "/releases/current.json",
       "contentType": "application/json; charset=utf-8",
       "cache": "stable"
+    },
+    {
+      "source": "packaging/releases/2.0.0.json",
+      "route": "/releases/v2.0.0/manifest.json",
+      "contentType": "application/json; charset=utf-8",
+      "cache": "immutable",
+      "sha256": "b2567da00f1da44cda140be69a48422e193fed0746978807debfd914b2cc4d91"
     },
     {
       "source": "packaging/releases/1.5.0.json",

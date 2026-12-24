@@ -1,4 +1,4 @@
-import currentRelease from "../../../packaging/releases/1.5.0.json";
+import currentRelease from "../../../packaging/releases/2.0.0.json";
 
 export const repositoryUrl = "https://github.com/devin-thomas/vid-chopper";
 export const releasesUrl = `${repositoryUrl}/releases`;
@@ -6,27 +6,27 @@ export const siteUrl = "https://vidchopper.app";
 export const docsUrl = `${siteUrl}/docs`;
 export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;
 export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;
-export const releaseMetadataUrl = `${siteUrl}/releases/v1.5.0/manifest.json`;
+export const releaseMetadataUrl = `${siteUrl}/releases/v2.0.0/manifest.json`;
 export const agentSkillVersion = "2.0.0";
 export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;
 export const agentCliSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
 export const agentMcpSkillUrl = `${siteUrl}/agents/vidchopper-mcp/SKILL.md`;
 export const agentSkillPackageUrl = `${siteUrl}/agents/vidchopper-skills/v${agentSkillVersion}/vidchopper-skills.zip`;
 export const agentOnboardingPrompt = `Read ${agentSkillUrl}, discover my local VidChopper installation, connect the appropriate interface, and use it to process my videos.`;
-export const releaseVersion = "v1.5.0";
+export const releaseVersion = "v2.0.0";
 export const releasePageUrl = `${repositoryUrl}/releases/tag/${releaseVersion}`;
 export const releaseZipUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-windows-x64.zip";
 export const releaseMacDmgUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64.dmg";
 export const releaseMacCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64-cli.tar.gz";
 export const releaseLinuxDebUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.deb";
 export const releaseLinuxAppImageUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.AppImage";
 export const releaseLinuxCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64-cli.tar.gz";
 
 export const versionNumber = releaseVersion.slice(1);
 

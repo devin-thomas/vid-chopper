@@ -10,7 +10,8 @@ VidChopper MCP server, and nothing that explains live editing beyond what the se
 With --screen X,Y,W,H the window opens at that place on the real screen, and the agent's steps are printed as they
 happen, so a screen recorder can film both.
 
-The Anthropic API key is read from standard input and passed on in the environment only. Exit code 0 means every run met
+The Anthropic API key comes from ANTHROPIC_API_KEY or standard input, and is passed on in the environment only. Exit
+code 0 means every run met
 every check.
 """
 
@@ -178,9 +179,9 @@ def main():
     options = parser.parse_args()
     for name in ("window", "mcp", "video", "transcript", "out"):
         setattr(options, name, os.path.abspath(getattr(options, name)))
-    key = sys.stdin.readline().strip()
+    key = os.environ.pop("ANTHROPIC_API_KEY", "") or sys.stdin.readline().strip()
     if not key:
-        raise SystemExit("no API key on standard input")
+        raise SystemExit("no API key")
     passed = 0
     for number in range(1, options.repeat + 1):
         report = run(options, number, key)

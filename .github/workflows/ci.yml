@@ -964,6 +964,9 @@ jobs:
           set -euo pipefail
           ctest --test-dir "${{ matrix.gui_build_dir }}" -L qt --output-on-failure 2>&1 | tee artifacts/ci/ctest-qt.log
 
+      - name: Report how soon an agent's edit is painted
+        run: grep -rh "chapters, .* edits:" build/*/Testing/Temporary/LastTest.log
+
       - name: Generate GUI smoke input
         shell: bash
         run: |
