@@ -31,6 +31,9 @@ Without a window everything works in the background, as below. Never open the ap
 
 ## Choose the interface
 
+The user said "connect": do all of [Connect](#connect) first, also when they ask for a cut in the same message. Its
+last step says how to go on.
+
 1. The user named one: use it, and only it. "Command line", "CLI", "script" mean the command line. "MCP",
    "the tools", "connect MCP" mean MCP. When they named MCP and its tools are not visible in this session,
    connect (below), then stop and tell the user in one sentence to start a new session. Do not cut the video
