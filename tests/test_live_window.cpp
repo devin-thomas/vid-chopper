@@ -20,10 +20,12 @@
 #include "services/process_runner.hpp"
 #include "test_support.hpp"
 
+#include <QAction>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPushButton>
+#include <QRect>
 #include <QStyleFactory>
 #include <QTemporaryDir>
 #include <QTest>
@@ -75,8 +77,12 @@ auto as_agent(Work work) -> decltype(work()) {
 }
 
 struct Desk {
-    explicit Desk(const QString& video)
+    // A window that is placed before it is shown has the scale of the screen it is on.
+    explicit Desk(const QString& video, const QRect& place = {})
         : window {std::make_unique<MainWindow>()} {
+        if (place.isValid()) {
+            window->setGeometry(place);
+        }
         window->setAttribute(Qt::WA_ShowWithoutActivating);
         window->show();
         window->open_path(qstring_to_path(video));
@@ -582,11 +588,19 @@ auto host(const QString& video,
     const QString& frames,
     const QString& geometry,
     const int seconds) -> void {
-    auto desk = Desk {video};
-    if (const QStringList place = geometry.split(','); place.size() == 4) {
-        desk.window->setGeometry(place[0].toInt(), place[1].toInt(), place[2].toInt(), place[3].toInt());
-    } else {
-        desk.window->resize(1280, 800);
+    const QStringList sides = geometry.split(',');
+    const QRect place = sides.size() == 4
+        ? QRect {sides[0].toInt(), sides[1].toInt(), sides[2].toInt(), sides[3].toInt()}
+        : QRect {0, 0, 1280, 800};
+    auto desk = Desk {video, place};
+    if (sides.size() == 4) {
+        // The zoom was chosen for the main screen.
+        for (QAction* action : desk.window->findChildren<QAction*>()) {
+            if (action->text() == "&Fit to this screen") {
+                action->trigger();
+            }
+        }
+        desk.window->setGeometry(place);
     }
     auto events = Json::array();
     auto clock = QElapsedTimer {};
