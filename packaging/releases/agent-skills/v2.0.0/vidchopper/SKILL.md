@@ -36,7 +36,8 @@ Without a window everything works in the background, as below. Never open the ap
    connect (below), then stop and tell the user in one sentence to start a new session. Do not cut the video
    through the command line instead. When they named the command line, use it. When the named one is not
    installed, say so and give the fix from Connect below. Offer the other only as an offer.
-2. Otherwise pick by the job:
+2. The VidChopper MCP tools are visible in this session: use MCP for every job. The user connected it.
+3. Otherwise pick by the job:
 
 | The job | Use |
 | --- | --- |
@@ -46,8 +47,8 @@ Without a window everything works in the background, as below. Never open the ap
 | The user wants progress, status or a way to cancel | MCP |
 | Edits in the open window | MCP, or `VidChopperCLI live` when its tools are not visible |
 
-3. Still unsure: MCP when its tools are already visible in this session, otherwise the CLI.
-4. You chose the interface (step 2 or 3), it is not ready, and the other can do the job: use the other and tell
+4. Still unsure: the CLI.
+5. You chose the interface (steps 2 to 4), it is not ready, and the other can do the job: use the other and tell
    the user in one line which you used and why. Both are create-only. This never applies when the user named
    one: step 1 wins.
 

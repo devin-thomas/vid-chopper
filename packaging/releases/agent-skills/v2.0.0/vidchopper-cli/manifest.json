@@ -9,7 +9,7 @@
   "skillSha256": "7c7080d8b279916a319e4f783df6deac6ef7c0acb9481780b7e1903b324b42e8",
   "skillArchiveSha256": "a2bdca1a73fe1210bb517fe2506123da47d96040172c9d577b35f3a6d5b0aa58",
   "chapterFileSchemaSha256": "dcfd06dc667f66a41916eb83e9b6db9d7aa5225266a44e6f662d5f9fff6379f2",
-  "sourceCommit": "daee50ab05e2ce89bb68844b045920a9c18ef5e7",
+  "sourceCommit": "c3cbd00dac942f173f54cadc0e58f5278c895a3f",
   "repositoryPath": ".agents/skills/vidchopper-cli/SKILL.md",
   "stableUrl": "https://vidchopper.app/agents/vidchopper-cli/SKILL.md",
   "versionedUrl": "https://vidchopper.app/agents/vidchopper-cli/v2.0.0/SKILL.md",
