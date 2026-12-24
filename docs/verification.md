@@ -56,14 +56,15 @@ The Lint lane uses the pinned formatter and static-analysis versions and discove
 
 Pull requests use path filtering so docs-only changes skip the C++ lanes. Workflow, tool, source, test, build, and packaging changes run the full code lanes. Superseded runs for the same pull request are canceled, and a failing lane uploads a short diagnostic tail for seven days.
 
-## Release candidate workflow
+## Release checks
 
-The manual `Release` workflow builds the Windows ZIP, uploads it as a one-day candidate artifact,
-then downloads and extracts that exact archive in a second fresh `windows-2022` job. The clean job
+Releases are built and checked on local machines, not by a hosted workflow. `tools/verify-release-archive.ps1`
+extracts the exact Windows ZIP into an isolated folder. It
 checks the GUI ready marker, the isolated Qt-free CLI, the MCP server's version and tool list, help/version/direct/chop modes, every bundled
 skill example, all 16 chapters from the ChapterBuilder fixture, generated clips, manifest fields, and
 independent clip durations. It also requires the packaged `skills/` inventory (the three skills and the
 package manifest) and `vidchopper-install.json` to match the canonical source, version tuple, and SHA-256 metadata,
-and runs a safe-mode export that must report a collision, not a replacement, when it is repeated. Publication
-is conditional on that job succeeding; both remote ZIP and checksum assets are downloaded again, the
-checksum file is byte-compared with the proven candidate, and the remote ZIP digest is recomputed.
+and runs a safe-mode export that must report a collision, not a replacement, when it is repeated.
+`tools/verify-macos-candidate.sh`, `tools/verify-linux-candidate.sh` and `tools/verify-linux-app-candidate.sh` check the
+other packages. After publication, download every package and checksum file again and compare their hashes with the
+release manifest.

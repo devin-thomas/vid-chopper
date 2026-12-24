@@ -271,7 +271,7 @@ The 1.5.0 packages were built and checked on local machines, not by a hosted wor
 - `tools/verify-release-archive.ps1 -E2eTestDirectory` and `tools/verify-macos-candidate.sh` check those exact bytes, including safe mode, agent registration and the MCP end-to-end tests
 - `packaging/releases/1.5.0.json` records each asset's size and SHA-256, and the [release evidence](docs/1.5.0-release-evidence.md) records the checks that ran
 
-The `Release` and `macOS Candidate` workflows in `.github/workflows/` are disabled. The published release asset is the intended end-user download. Building from source is only necessary for development, debugging, or local modification work.
+The published release asset is the intended end-user download. Building from source is only necessary for development, debugging, or local modification work.
 
 ## Test Strategy
 

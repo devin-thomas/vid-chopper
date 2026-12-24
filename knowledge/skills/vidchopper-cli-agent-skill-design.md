@@ -88,7 +88,7 @@ make VID-51 through VID-53 testable without turning VID-48 into a second roadmap
 | Settings precedence       | `docs/cli-settings.md` and `src/cli/cli_settings.cpp`                                     | Effective-setting and overwrite warnings                   |
 | Safe starter examples     | `examples/chapter-config.json` and `examples/chapter-config.yaml`                         | Small skill examples or canonical pointers                 |
 | ChapterBuilder proof      | `tests/fixtures/chapterbuilder/tns-2xko-36-chapters.json`                                 | Unmodified compatibility smoke fixture                     |
-| Clean release proof       | `tools/verify-release-archive.ps1` and `.github/workflows/release.yml`                    | Packaged skill/example execution gate                      |
+| Clean release proof       | `tools/verify-release-archive.ps1`                                                        | Packaged skill/example execution gate                      |
 | Portable package notes    | `packaging/windows/README.txt`                                                            | Offline skill pointer and prerequisites                    |
 | Release identity/evidence | `packaging/releases/1.0.0.md` and `knowledge/operations/publishing-and-workflows.md` | Version and digest alignment                               |
 | Human entry points        | `README.md` and the React site in `docs/`                                                 | Canonical docs and onboarding links                        |
