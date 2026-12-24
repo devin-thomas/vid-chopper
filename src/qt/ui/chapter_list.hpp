@@ -65,6 +65,8 @@ protected:
 
 private:
     auto show_clip_state(const Content& content) -> void;
+    // The columns have the same width in every row.
+    auto fit_columns() -> void;
     auto update_remove_button() -> void;
 
     TextLabel* number_ {nullptr};

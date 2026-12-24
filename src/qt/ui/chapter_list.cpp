@@ -129,7 +129,6 @@ auto ChapterRow::show_content(const Content& content, const TimeText& times, con
     can_remove_ = content.removable && !content.locked && !content.clip.has_value();
     set_style_property(*this, "chosen", content.chosen);
     number_->set_text(QString::number(content.number));
-    number_->setFixedWidth(number_->fontMetrics().horizontalAdvance("888"));
 
     name_->set_value(name);
     name_->setToolTip(name);
@@ -143,7 +142,6 @@ auto ChapterRow::show_content(const Content& content, const TimeText& times, con
     small_font.setPointSizeF(small_font.pointSizeF() * 0.92);
     for (InlineEdit* edit : {start_, end_}) {
         edit->setFont(small_font);
-        edit->fit_width(widest_time);
         edit->setReadOnly(content.locked);
     }
     name_->setReadOnly(content.locked);
@@ -162,6 +160,8 @@ auto ChapterRow::show_content(const Content& content, const TimeText& times, con
         edit->setAccessibleDescription(has_problem ? problem_->text() : QString {});
     }
     show_clip_state(content);
+    // Last, because the style of a field with or without a problem has its own margins.
+    fit_columns();
     update_remove_button();
 }
 
@@ -214,6 +214,14 @@ void ChapterRow::paintEvent(QPaintEvent* event) {
     painter.drawRoundedRect(QRectF {0, inset, width, height() - 2 * inset}, width / 2, width / 2);
 }
 
+auto ChapterRow::fit_columns() -> void {
+    number_->setFixedWidth(number_->fontMetrics().horizontalAdvance("888"));
+    start_->fit_width(shown_width_);
+    end_->fit_width(shown_width_);
+    // One width for every state, so the lengths beside it stay in line.
+    clip_->setFixedWidth(clip_text_->fontMetrics().horizontalAdvance("Not saved") + theme::scaled(28));
+}
+
 auto ChapterRow::show_clip_state(const Content& content) -> void {
     const bool shown = content.clip.has_value();
     clip_->setVisible(shown);
@@ -221,8 +229,6 @@ auto ChapterRow::show_clip_state(const Content& content) -> void {
     if (!shown) {
         return;
     }
-    // One width for every state, so the lengths beside it stay in line.
-    clip_->setFixedWidth(clip_text_->fontMetrics().horizontalAdvance("Not saved") + theme::scaled(28));
     const ClipLook look = look_of(*content.clip, content.percent);
     clip_icon_->setVisible(!look.icon.isEmpty());
     if (!look.icon.isEmpty()) {

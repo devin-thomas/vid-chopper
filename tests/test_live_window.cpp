@@ -144,6 +144,21 @@ struct Desk {
     live::Endpoint endpoint;
 };
 
+auto test_times_are_readable(const QString& video) -> void {
+    const auto desk = Desk {video};
+    for (const ChapterRow* row : desk.rows()) {
+        for (QWidget* stop : row->tab_stops()) {
+            auto* field = qobject_cast<InlineEdit*>(stop);
+            if (field == nullptr || field == Desk::name_field(*row)) {
+                continue;
+            }
+            const int width = field->width();
+            field->fit_width(field->text());
+            test_support::expect_true(width >= field->width(), "there is room for " + field->text().toStdString());
+        }
+    }
+}
+
 auto test_person_sees_the_edit(const QString& video) -> void {
     auto desk = Desk {video};
     auto claude = live::LiveClient {live::Caller {.id = "claude", .name = "Claude Code"}};
@@ -715,6 +730,7 @@ auto main(int argc, char* argv[]) -> int {
             save_picture(video, picture);
             return 0;
         }
+        test_times_are_readable(video);
         test_person_sees_the_edit(video);
         test_typing_survives_an_agent(video);
         test_drag_holds_the_agent(video);
