@@ -39,12 +39,18 @@ public:
         input_closed_ = std::move(handler);
     }
 
+    // Called with the client's name and version whenever a client says who it is.
+    auto set_client_handler(std::function<void(const std::string&)> handler) -> void {
+        client_ = std::move(handler);
+    }
+
 private:
     const ToolRegistry* registry_ {nullptr};
     ServerIdentity identity_;
     ServerLimits limits_;
     Logger* logger_ {nullptr};
     std::function<void()> input_closed_;
+    std::function<void(const std::string&)> client_;
 };
 
 } // namespace vidchopper::mcp

@@ -177,6 +177,7 @@ Server::Server(const ToolRegistry& registry, ServerIdentity identity, ServerLimi
 
 auto Server::serve(LineReader& reader, LineWriter& writer) -> int {
     auto handler = ProtocolHandler {*registry_, identity_};
+    handler.on_client(client_);
     auto exit_code = 0;
     {
         auto scheduler = CallScheduler {*registry_, handler, writer, limits_};

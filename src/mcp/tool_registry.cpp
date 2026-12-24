@@ -111,6 +111,9 @@ auto call_result_for(const ToolOutcome& outcome) -> Json {
     text["type"] = "text";
     text["text"] = to_wire(structured);
     result["content"] = Json::array({std::move(text)});
+    for (const ToolImage& image : outcome.images) {
+        result["content"].push_back(Json {{"type", "image"}, {"data", image.base64}, {"mimeType", image.mime_type}});
+    }
     result["structuredContent"] = structured;
     result["isError"] = !outcome.ok;
     return result;

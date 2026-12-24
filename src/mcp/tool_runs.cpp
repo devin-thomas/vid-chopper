@@ -6,6 +6,8 @@
 #include "mcp/run_json.hpp"
 #include "mcp/run_registry.hpp"
 #include "mcp/run_tools.hpp"
+#include "mcp/window_runs.hpp"
+#include "mcp/window_tools.hpp"
 #include "services/encoder_capability.hpp"
 #include "services/tool_discovery.hpp"
 
@@ -42,6 +44,13 @@ constexpr auto maximum_wait_seconds = i64 {30};
         false,
         "Call list_export_jobs to see this server's runs. Runs belong to one server session: after a restart, check "
         "old output with verify_outputs and the manifest_path of its manifest.");
+}
+
+// A run is followed the same way wherever it runs: in this server, or in the open window.
+[[nodiscard]] auto status_of(const ToolContext& context, const std::string& run_id, const std::stop_token stop_token)
+    -> std::optional<RunStatus> {
+    return WindowRuns::owns(run_id) && context.window_runs ? context.window_runs->status(run_id, stop_token)
+                                                          : context.runs->status(run_id);
 }
 
 [[nodiscard]] auto policy_for(const ToolContext& context) -> Json {
@@ -121,6 +130,9 @@ constexpr auto maximum_wait_seconds = i64 {30};
     for (schema::Property& property : export_request_properties()) {
         properties.push_back(std::move(property));
     }
+    properties.push_back(schema::Property {.name = "in_background",
+        .definition = schema::boolean_type("Do not use the open window, even when it shows this video. Default false."),
+        .required = false});
     return schema::object_type(properties,
         "Pass exactly one of plan_id, jobs or batch. Examples: {\"plan_id\":\"plan_0123abcd\"} or "
         "{\"jobs\":[{\"source\":\"/Users/me/Videos/event.mp4\",\"chapter_source\":{\"kind\":\"embedded\"}}]}");
@@ -150,6 +162,76 @@ constexpr auto maximum_wait_seconds = i64 {30};
         retry_after_seconds(status).value_or(20));
 }
 
+[[nodiscard]] auto same_chapters(const ResolvedExportJob& job, const std::vector<ChapterSegment>& chapters) -> bool {
+    return std::ranges::equal(job.segments, chapters, [](const PlannedExportSegment& planned, const ChapterSegment& open) {
+        return planned.chapter == open;
+    });
+}
+
+// Starts the export in the window. The window exports the chapters it shows at this revision, or refuses.
+[[nodiscard]] auto start_in_window(const ToolContext& context,
+    const live::OpenWindow& window,
+    const Json& job,
+    const std::stop_token stop_token) -> ToolOutcome {
+    auto output = Json::object();
+    if (job.contains("output_directory")) {
+        const PathArgument directory = path_argument(job["output_directory"], "jobs[0].output_directory");
+        if (directory.failure.has_value()) {
+            return *directory.failure;
+        }
+        output["directory"] = path_to_utf8(*directory.path);
+    }
+    for (const auto& [name, value] : job.value("settings", Json::object()).items()) {
+        // The window checks the length of its clips as its own settings say, and get_export_result checks them again.
+        if (name != "verify") {
+            output[name] = value;
+        }
+    }
+    context.windows->attend(window.endpoint);
+    const live::Answer answer = context.windows->ask(window.endpoint,
+        "export",
+        Json {{"revision", window.state["revision"]}, {"output", std::move(output)}},
+        stop_token);
+    if (!answer.ok()) {
+        return window_failure(answer.failure);
+    }
+    const RunStatus status = context.window_runs->adopt(window, *answer.data);
+    auto artifacts = Json::array();
+    for (const Json& clip : (*answer.data)["export"].value("clips", Json::array())) {
+        artifacts.push_back(Json {{"kind", "media"}, {"path", clip.value("path", std::string {})}, {"job_index", 0}});
+    }
+    auto data = Json::object();
+    data["run_id"] = status.id;
+    data["run"] = run_status_json(status);
+    data["artifacts"] = std::move(artifacts);
+    data["artifacts_omitted"] = 0;
+    data["policy"] = policy_for(context);
+    data["next_step"] = "The export runs in the open window, where the person sees it. " + next_step_text(status);
+    return tool_success(std::move(data));
+}
+
+// The window to export in: it shows this one video with exactly these chapters.
+[[nodiscard]] auto matching_window(const ToolContext& context,
+    const std::vector<ResolvedExportJob>& jobs,
+    std::vector<std::string>& warnings,
+    const std::stop_token stop_token) -> std::optional<live::OpenWindow> {
+    if (!context.windows || !context.window_runs || jobs.size() != 1) {
+        return std::nullopt;
+    }
+    for (live::OpenWindow& window : context.windows->windows(stop_token)) {
+        if (!window.shows(jobs.front().metadata.source_path)) {
+            continue;
+        }
+        if (same_chapters(jobs.front(), window.chapters())) {
+            return std::move(window);
+        }
+        warnings.emplace_back(
+            "The open window shows this video with other chapters, so this export runs in the background. To export what "
+            "the person sees, use chapter_source {\"kind\":\"window\"}.");
+    }
+    return std::nullopt;
+}
+
 [[nodiscard]] auto run_start(
     const ToolContext& context, const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
     RunRegistry& runs = *context.runs;
@@ -158,7 +240,7 @@ constexpr auto maximum_wait_seconds = i64 {30};
 
     if (arguments.contains("plan_id")) {
         for (const char* const other :
-            {"jobs", "batch", "aggregate_json_path", "aggregate_csv_path", "stop_on_first_error"}) {
+            {"jobs", "batch", "aggregate_json_path", "aggregate_csv_path", "stop_on_first_error", "in_background"}) {
             if (arguments.contains(other)) {
                 return tool_failure(error_code::invalid_argument,
                     std::format("plan_id cannot be combined with '{}'.", other),
@@ -196,6 +278,18 @@ constexpr auto maximum_wait_seconds = i64 {30};
         submission.aggregate_csv_path = plan->aggregate_csv_path;
         submission.plan_id = plan_id;
     } else {
+        const bool in_background = arguments.value("in_background", false);
+        const bool one_plain_job = arguments.contains("jobs") && arguments["jobs"].size() == 1
+            && !arguments.contains("aggregate_json_path") && !arguments.contains("aggregate_csv_path");
+        // What the window shows needs no plan of this server: the window has its own folder and settings.
+        if (one_plain_job && !in_background && context.window_runs
+            && arguments["jobs"][0]["chapter_source"]["kind"] == "window") {
+            const live::FoundWindow found = context.windows->find(
+                live::WindowChoice {.source = parse_local_path(arguments["jobs"][0]["source"])}, stop_token);
+            return found.window.has_value()
+                ? start_in_window(context, *found.window, arguments["jobs"][0], stop_token)
+                : window_failure(found.failure);
+        }
         PlanningOutcome outcome = plan_request(context, arguments, stop_token);
         if (outcome.failure.has_value()) {
             return *outcome.failure;
@@ -206,6 +300,13 @@ constexpr auto maximum_wait_seconds = i64 {30};
         submission.aggregate_json_path = planned.aggregate_json_path;
         submission.aggregate_csv_path = planned.aggregate_csv_path;
         warnings = std::move(planned.warnings);
+        if (one_plain_job && !in_background) {
+            if (const std::optional<live::OpenWindow> window =
+                    matching_window(context, submission.jobs, warnings, stop_token);
+                window.has_value()) {
+                return start_in_window(context, *window, arguments["jobs"][0], stop_token);
+            }
+        }
     }
 
     if (std::optional<ToolOutcome> unusable = check_tools_and_encoders(context, submission.jobs, stop_token);
@@ -282,7 +383,9 @@ auto make_start_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefinit
         .description =
             "Start cutting videos into chapter clips in the background and return at once with a run_id. Pass plan_id "
             "from plan_export, or pass jobs or batch exactly as for plan_export. Nothing is overwritten or deleted: "
-            "every clip and manifest is a new file. The export keeps running after this call returns, so do not wait "
+            "every clip and manifest is a new file. When the open VidChopper window shows this one video with the same "
+            "chapters, the export runs there and the person sees it; chapter_source {\"kind\":\"window\"} exports what the "
+            "window shows. The export keeps running after this call returns, so do not wait "
             "for it here. Next: call get_export_status with the run_id and wait_seconds 20 (it waits for progress, so "
             "do not call it back to back without wait_seconds) until terminal is true, then call get_export_result for "
             "the exact paths. A run in state queued waits for a free slot and starts by itself. Errors: OUTPUT_COLLISION (a "
@@ -341,7 +444,8 @@ auto make_list_export_jobs_tool(std::shared_ptr<ToolContext> context) -> ToolDef
         .input_schema = std::move(input),
         .data_schema = std::move(data),
         .annotations = ToolAnnotations {.title = "List export runs", .read_only = true, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token) -> ToolOutcome {
+        .handler = [context = std::move(context)](
+                       const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             auto filter = std::optional<RunState> {};
             if (arguments.contains("state")) {
                 filter = parse_run_state(arguments["state"].get<std::string>());
@@ -356,12 +460,24 @@ auto make_list_export_jobs_tool(std::shared_ptr<ToolContext> context) -> ToolDef
                     "Use the next_cursor value exactly as returned, or leave cursor out to start from the newest run.");
             }
             auto runs = Json::array();
+            auto in_window = size_t {0};
+            // Exports in the window come first, and only on the first page.
+            for (const RunStatus& status : cursor.empty() && context->window_runs
+                     ? context->window_runs->list(stop_token)
+                     : std::vector<RunStatus> {}) {
+                if ((!filter.has_value() || status.state == *filter) && runs.size() < maximum_list_limit) {
+                    runs.push_back(run_status_json(status));
+                    ++in_window;
+                }
+            }
             for (const RunStatus& status : listed->runs) {
-                runs.push_back(run_status_json(status));
+                if (runs.size() < maximum_list_limit) {
+                    runs.push_back(run_status_json(status));
+                }
             }
             auto data = Json::object();
             data["runs"] = std::move(runs);
-            data["total_matching"] = listed->total_matching;
+            data["total_matching"] = listed->total_matching + in_window;
             if (!listed->next_cursor.empty()) {
                 data["next_cursor"] = listed->next_cursor;
             }
@@ -402,13 +518,15 @@ auto make_get_export_status_tool(std::shared_ptr<ToolContext> context) -> ToolDe
         .handler = [context = std::move(context)](
                        const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             const auto run_id = arguments["run_id"].get<std::string>();
-            std::optional<RunStatus> status = context->runs->status(run_id);
+            std::optional<RunStatus> status = status_of(*context, run_id, stop_token);
             if (!status.has_value()) {
                 return run_not_found_failure(run_id);
             }
             const auto wait = arguments.contains("wait_seconds") ? arguments["wait_seconds"].get<i64>() : i64 {0};
             if (wait > 0 && !status->terminal) {
-                status = context->runs->wait_for_progress(run_id, *status, std::chrono::seconds {wait}, stop_token);
+                status = status->in_window
+                    ? context->window_runs->wait(run_id, std::chrono::seconds {wait}, stop_token)
+                    : context->runs->wait_for_progress(run_id, *status, std::chrono::seconds {wait}, stop_token);
                 if (!status.has_value()) {
                     return run_not_found_failure(run_id);
                 }
@@ -440,9 +558,12 @@ auto make_cancel_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefini
         .data_schema = std::move(data),
         .annotations =
             ToolAnnotations {.title = "Cancel export", .read_only = false, .destructive = false, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token) -> ToolOutcome {
+        .handler = [context = std::move(context)](
+                       const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             const auto run_id = arguments["run_id"].get<std::string>();
-            const std::optional<CancelOutcome> cancelled = context->runs->cancel(run_id);
+            const std::optional<CancelOutcome> cancelled = WindowRuns::owns(run_id) && context->window_runs
+                ? context->window_runs->cancel(run_id, stop_token)
+                : context->runs->cancel(run_id);
             if (!cancelled.has_value()) {
                 return run_not_found_failure(run_id);
             }
@@ -510,13 +631,16 @@ auto make_get_export_result_tool(std::shared_ptr<ToolContext> context) -> ToolDe
         .input_schema = std::move(input),
         .data_schema = std::move(data),
         .annotations = ToolAnnotations {.title = "Get export result", .read_only = true, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token) -> ToolOutcome {
+        .handler = [context = std::move(context)](
+                       const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             const auto run_id = arguments["run_id"].get<std::string>();
             const auto offset =
                 arguments.contains("segment_offset") ? arguments["segment_offset"].get<size_t>() : size_t {0};
             const auto limit =
                 arguments.contains("segment_limit") ? arguments["segment_limit"].get<size_t>() : default_segment_limit;
-            const std::optional<RunResult> result = context->runs->result(run_id, offset, limit);
+            const std::optional<RunResult> result = WindowRuns::owns(run_id) && context->window_runs
+                ? context->window_runs->result(run_id, offset, limit, stop_token)
+                : context->runs->result(run_id, offset, limit);
             if (!result.has_value()) {
                 return run_not_found_failure(run_id);
             }
@@ -588,6 +712,7 @@ auto register_run_tools(ToolRegistry& registry, const std::shared_ptr<ToolContex
 
 auto register_all_tools(ToolRegistry& registry, const std::shared_ptr<ToolContext>& context) -> void {
     register_inspection_tools(registry, context);
+    register_window_tools(registry, context);
     register_run_tools(registry, context);
 }
 

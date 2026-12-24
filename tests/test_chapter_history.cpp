@@ -4,6 +4,7 @@
 #include "core/chapter_history.hpp"
 #include "test_support.hpp"
 
+#include <array>
 #include <charconv>
 #include <format>
 #include <iostream>

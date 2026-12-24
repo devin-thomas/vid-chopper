@@ -93,6 +93,10 @@ struct DiscoveryReport {
 
 [[nodiscard]] auto discover_installation(const DiscoveryEnvironment& environment) -> DiscoveryReport;
 
+// The desktop app that was installed together with this program, without starting anything. Looks beside the program
+// first, then in the places the packages install to.
+[[nodiscard]] auto find_desktop_app(const Path& running_executable) -> std::optional<Path>;
+
 // File names of the executables, with the platform's extension, and the aliases the user-local installers create.
 [[nodiscard]] auto mcp_executable_names(ConfigPlatform platform) -> std::vector<std::string>;
 [[nodiscard]] auto cli_executable_names(ConfigPlatform platform) -> std::vector<std::string>;

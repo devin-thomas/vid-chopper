@@ -1,6 +1,7 @@
 #include "core/path_utils.hpp"
 #include "mcp/run_json.hpp"
 #include "mcp/run_registry.hpp"
+#include "mcp/window_runs.hpp"
 #include "mcp/run_tools.hpp"
 #include "mcp/run_verification.hpp"
 
@@ -294,7 +295,9 @@ auto make_verify_outputs_tool(std::shared_ptr<ToolContext> context) -> ToolDefin
             auto data = Json::object();
             if (has_run) {
                 const auto run_id = arguments["run_id"].get<std::string>();
-                const std::optional<RunVerificationSubject> subject = context->runs->verification_subject(run_id);
+                const std::optional<RunVerificationSubject> subject = WindowRuns::owns(run_id) && context->window_runs
+                    ? context->window_runs->verification_subject(run_id, stop_token)
+                    : context->runs->verification_subject(run_id);
                 if (!subject.has_value()) {
                     return tool_failure(error_code::run_not_found,
                         std::format("This server has no export run with the id '{}'.", run_id.substr(0, 80)),

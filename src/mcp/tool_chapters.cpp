@@ -1,6 +1,7 @@
 #include "core/chapter_plan.hpp"
 #include "core/path_utils.hpp"
 #include "mcp/inspection_tools.hpp"
+#include "mcp/window_tools.hpp"
 #include "request/chapter_config.hpp"
 #include "request/chapter_source_selection.hpp"
 #include "services/create_only_export.hpp"
@@ -324,7 +325,7 @@ auto make_validate_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDe
     auto data = schema::object_type({
         {"valid", schema::boolean_type("True when the chapters can be exported from this video."), true},
         {"chapter_source_kind",
-            schema::enum_type({"inline", "file", "embedded"}, "Which kind of chapter source was checked."),
+            schema::enum_type({"inline", "file", "embedded", "window"}, "Which kind of chapter source was checked."),
             true},
         {"source_duration_ms", schema::integer_type("Duration of the video.", 1, 9007199254740991), true},
         {"chapter_count", schema::integer_type("Chapters checked; 0 when they could not be read.", 0, 1000000), true},
@@ -359,7 +360,13 @@ auto make_validate_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDe
                 return *probe.failure;
             }
             const VideoMetadata& metadata = probe.probe->metadata;
-            const Json& chapter_source = arguments["chapter_source"];
+            Json chapter_source = arguments["chapter_source"];
+            const auto given_kind = chapter_source["kind"].get<std::string>();
+            if (std::optional<ToolOutcome> failure =
+                    resolve_window_chapters(*context, arguments["source"], chapter_source, stop_token);
+                failure.has_value()) {
+                return *failure;
+            }
             const auto kind = chapter_source["kind"].get<std::string>();
 
             auto diagnostics = RequestDiagnostics {};
@@ -416,7 +423,7 @@ auto make_validate_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDe
             }
             auto data = Json::object();
             data["valid"] = valid;
-            data["chapter_source_kind"] = kind;
+            data["chapter_source_kind"] = given_kind;
             data["source_duration_ms"] = metadata.duration_ms;
             data["chapter_count"] = chapters.size();
             data["chapters"] = std::move(listed);
@@ -567,6 +574,7 @@ auto make_save_chapter_file_tool(std::shared_ptr<ToolContext> context) -> ToolDe
                     "Check free disk space and permissions, or try a different path.");
             }
 
+            note_chapters_saved(*context, checked.config.chapters, stop_token);
             auto data = Json::object();
             data["path"] = path_to_utf8(path);
             data["format"] = format_name(*format);

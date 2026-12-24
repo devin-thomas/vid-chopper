@@ -1,4 +1,5 @@
 #include "acquisition/agent_command.hpp"
+#include "acquisition/install_discovery.hpp"
 #include "core/path_utils.hpp"
 #include "core/process_arguments.hpp"
 #include "mcp/app.hpp"
@@ -9,6 +10,7 @@
 #include "mcp/server.hpp"
 #include "mcp/shutdown_signals.hpp"
 #include "mcp/stdio_channel.hpp"
+#include "mcp/window_tools.hpp"
 #include "services/child_containment.hpp"
 
 #include <charconv>
@@ -168,6 +170,7 @@ auto main(int argc, char* argv[]) -> int {
     };
     context->runs =
         std::make_shared<RunRegistry>(RunLimits {.active = options.max_concurrent_exports}, context->process_executor);
+    context->find_app = [program]() -> std::optional<Path> { return find_desktop_app(program); };
     auto registry = ToolRegistry {};
     register_all_tools(registry, context);
 
@@ -200,6 +203,9 @@ auto main(int argc, char* argv[]) -> int {
     auto writer = LineWriter {[&channel](const std::string_view bytes) -> bool { return channel->write_bytes(bytes); }};
     auto server = Server {registry, make_server_identity(version), limits, logger};
     server.set_input_closed_handler([runs = context->runs]() -> void { runs->shutdown(); });
+    server.set_client_handler([windows = context->windows](const std::string& client) -> void {
+        windows->set_name(agent_display_name(client));
+    });
     const int exit_code = server.serve(reader, writer);
     // End of input: stop accepting exports, cancel what is queued or running, and wait until every ffmpeg process
     // has been stopped and reaped. Clips that were already finished stay where they are.

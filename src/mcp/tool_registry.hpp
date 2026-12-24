@@ -65,11 +65,18 @@ struct ToolFailure {
     Json details;
 };
 
+// A picture that goes to the agent beside the structured result.
+struct ToolImage {
+    std::string mime_type;
+    std::string base64;
+};
+
 struct ToolOutcome {
     bool ok {false};
     Json data;
     ToolFailure failure;
     std::vector<std::string> warnings;
+    std::vector<ToolImage> images;
 };
 
 [[nodiscard]] auto tool_success(Json data, std::vector<std::string> warnings = {}) -> ToolOutcome;

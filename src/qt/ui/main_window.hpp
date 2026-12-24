@@ -186,6 +186,10 @@ private:
     QString last_load_error_;
     // Opening a folder would come between the person and their work when they did not ask for it.
     bool agent_export_ {false};
+    // Counts the exports of this window, and keeps how the last one ended. An agent may only ask after the person has
+    // gone on editing.
+    u64 export_run_ {0};
+    live::Json finished_export_;
     // Length of the clips this run has finished, to tell how much of the current one is written.
     quint64 finished_media_ms_ {0};
 };

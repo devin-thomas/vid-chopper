@@ -217,7 +217,8 @@ auto MainWindow::describe_for_agents() const -> Json {
         {"duration_ms", metadata->duration_ms},
     };
     if (metadata->frame_rate.valid()) {
-        video["frames_per_second"] = metadata->frame_rate.as_f64();
+        video["frame_rate"] =
+            Json {{"numerator", metadata->frame_rate.numerator}, {"denominator", metadata->frame_rate.denominator}};
     }
     json["video"] = std::move(video);
 
@@ -244,7 +245,7 @@ auto MainWindow::describe_for_agents() const -> Json {
 auto MainWindow::describe_export_for_agents() const -> Json {
     const std::vector<ClipState>& states = exporter_->clip_states();
     if (states.empty()) {
-        return Json {{"state", "none"}};
+        return finished_export_.is_object() ? finished_export_ : Json {{"state", "none"}, {"run", export_run_}};
     }
     const bool complete = std::ranges::all_of(
         states, [](const ClipState state) { return state == ClipState::Saved || state == ClipState::Kept; });
@@ -257,6 +258,8 @@ auto MainWindow::describe_export_for_agents() const -> Json {
         auto clip = Json {
             {"chapter", live::chapter_id_text(document_->ids()[index])},
             {"name", document_->chapters()[index].name},
+            {"start", format_millisecond_timecode(document_->chapters()[index].start_ms)},
+            {"end", format_millisecond_timecode(document_->chapters()[index].end_ms)},
             {"state", clip_state_name(states[index])},
         };
         if (index < exporter_->clip_paths().size() && !exporter_->clip_paths()[index].empty()) {
@@ -270,6 +273,8 @@ auto MainWindow::describe_export_for_agents() const -> Json {
     }
     return Json {
         {"state", state},
+        {"run", export_run_},
+        {"directory", path_to_utf8(session_->output_directory())},
         {"percent", export_total_ms_ == 0 ? u64 {0} : u64 {export_done_ms_ * 100 / export_total_ms_}},
         {"message", qstring_to_utf8(exporter_->failure_summary())},
         {"clips", std::move(clips)},

@@ -4,6 +4,7 @@
 #include "mcp/plan_store.hpp"
 #include "mcp/protocol.hpp"
 #include "mcp/run_registry.hpp"
+#include "mcp/window_tools.hpp"
 #include "services/child_containment.hpp"
 #include "services/encoder_capability.hpp"
 #include "services/tool_discovery.hpp"
@@ -16,7 +17,7 @@ namespace vidchopper::mcp {
 
 namespace {
 
-constexpr auto tool_contract_version = 1;
+constexpr auto tool_contract_version = 2;
 constexpr auto maximum_candidates_listed = size_t {8};
 
 [[nodiscard]] auto operating_system_name() -> std::string {
@@ -224,6 +225,7 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
             }),
             true},
         {"policy", policy_schema(), true},
+        {"windows", open_windows_schema(), true},
         {"features",
             schema::object_type({
                 {"inspection", schema::boolean_type("probe_video, read_chapter_file, validate_chapters."), true},
@@ -284,7 +286,7 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
         .input_schema = std::move(input),
         .data_schema = std::move(data),
         .annotations = ToolAnnotations {.title = "Get capabilities", .read_only = true, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token) -> ToolOutcome {
+        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             const bool check = arguments.value("check_encoders", false);
             const BaseSettings base = load_base_settings(*context);
             const ToolDiscoveryResult tools = discover_media_tools(path_from_utf8(base.settings.ffmpeg_path),
@@ -332,6 +334,7 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
             settings["effective"] = effective_settings_json(base.settings);
             data["settings"] = std::move(settings);
             data["policy"] = policy_json(base);
+            data["windows"] = open_windows_json(*context, stop_token);
 
             data["features"] = Json {{"inspection", true},
                 {"planning", true},

@@ -345,6 +345,11 @@ auto LiveSession::run(Call call, const Time now) -> void {
             parse_revision(call.params, "revision"))));
         return;
     }
+    if (const Json output = call.params.value("output", Json::object()); !output.empty()) {
+        if (refuse(editor_->change_output(output))) {
+            return;
+        }
+    }
     if (!refuse(editor_->start_export())) {
         note(call.caller, "Started the export", now);
         const Json current = state();

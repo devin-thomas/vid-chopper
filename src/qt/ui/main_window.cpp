@@ -1079,6 +1079,8 @@ void MainWindow::start_export() {
 
 auto MainWindow::begin_export(const ExportPlan& plan, const ExportPolicy policy) -> void {
     agent_export_ = policy == ExportPolicy::CreateOnly;
+    ++export_run_;
+    finished_export_ = nullptr;
     notice_->hide();
     log_->append(LogCategory::ExportLifecycle, "Starting export.");
     export_done_ms_ = 0;
@@ -1173,6 +1175,7 @@ void MainWindow::handle_export_finished(const bool success, const QStringList& e
     refresh_actions();
     refresh_clips();
     refresh_export_bar();
+    finished_export_ = describe_export_for_agents();
 }
 
 // ---- Leaving ----------------------------------------------------------------------------------------------

@@ -11,6 +11,13 @@
 
 namespace vidchopper {
 
+enum class StillFormat : bool {
+    // For drawing: one file per frame, several in one read.
+    Bmp = false,
+    // For sending: small, one frame per read.
+    Jpeg = true,
+};
+
 struct StillRequest {
     Path source_path;
     // The first picture is the first frame at or after this time.
@@ -18,10 +25,11 @@ struct StillRequest {
     u32 count {1};
     // Pictures are never enlarged. The height follows from the picture's own shape.
     u32 maximum_width {720};
+    StillFormat format {StillFormat::Bmp};
 };
 
 struct StillResult {
-    // One complete BMP file per frame, in order. Fewer than asked for at the end of the video.
+    // One complete file per frame, in order. Fewer than asked for at the end of the video.
     std::vector<std::string> pictures;
     ProcessResult process;
     std::string error_message;

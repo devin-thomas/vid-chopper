@@ -191,16 +191,22 @@ apply_vidchopper_warnings(vidchopper_acquisition)
 # What an open window and an agent's program say to each other. The window, the command line and the MCP server share it.
 find_package(Threads REQUIRED)
 add_library(vidchopper_live
+    src/live/launch_app.cpp
+    src/live/launch_app.hpp
+    src/live/live_client.cpp
+    src/live/live_client.hpp
     src/live/live_protocol.cpp
     src/live/live_protocol.hpp
     src/live/live_session.cpp
     src/live/live_session.hpp
     src/live/local_channel.cpp
     src/live/local_channel.hpp
+    src/live/window_actions.cpp
+    src/live/window_actions.hpp
 )
 
 target_include_directories(vidchopper_live PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(vidchopper_live PUBLIC vidchopper_core nlohmann_json::nlohmann_json Threads::Threads)
+target_link_libraries(vidchopper_live PUBLIC vidchopper_core vidchopper_services nlohmann_json::nlohmann_json Threads::Threads)
 if(WIN32)
     # The access rules of the named pipe.
     target_link_libraries(vidchopper_live PUBLIC advapi32)
@@ -225,13 +231,15 @@ if(VIDCHOPPER_BUILD_CLI)
         src/cli/command_display.hpp
         src/cli/dry_run_renderer.cpp
         src/cli/dry_run_renderer.hpp
+        src/cli/live_cli.cpp
+        src/cli/live_cli.hpp
         src/cli/safe_cli.cpp
         src/cli/safe_cli.hpp
     )
 
     target_include_directories(vidchopper_cli PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(vidchopper_cli
-        PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition vidchopper_live
         PRIVATE nlohmann_json::nlohmann_json
     )
     apply_vidchopper_display_version(vidchopper_cli)
@@ -286,6 +294,10 @@ if(VIDCHOPPER_BUILD_MCP)
         src/mcp/tool_registry.hpp
         src/mcp/tool_runs.cpp
         src/mcp/tool_verify.cpp
+        src/mcp/window_runs.cpp
+        src/mcp/window_runs.hpp
+        src/mcp/window_tools.cpp
+        src/mcp/window_tools.hpp
     )
 
     target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
