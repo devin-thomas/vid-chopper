@@ -38,6 +38,9 @@ two ways to the same connection.
 in the window. The person sees it there, and it goes on when the agent's session ends. `in_background: true` keeps an export
 in the MCP server, where it ends with the server.
 
+A plan works the same way: `start_export` with its `plan_id` makes the planned files in the window. When a person changed
+the chapters since a plan of the window's chapters, it answers `PLAN_STALE` and creates nothing.
+
 The run of a window export is followed with the same tools as any other. Its status has `in_window: true`.
 
 ## Connection

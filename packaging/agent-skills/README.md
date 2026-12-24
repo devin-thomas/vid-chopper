@@ -1,6 +1,6 @@
 # VidChopper agent skills
 
-This package holds the three VidChopper skills for VidChopper 1.4.0. Each is a folder with a `SKILL.md` and
+This package holds the three VidChopper skills for VidChopper 2.0.0. Each is a folder with a `SKILL.md` and
 works on its own.
 
 | Folder | Use it to |
@@ -9,7 +9,9 @@ works on its own.
 | `vidchopper-cli` | Cut a video into chapter clips with `VidChopperCLI --non-destructive`. |
 | `vidchopper-mcp` | Cut videos through the VidChopper MCP server tools, with background exports. |
 
-Everything runs on your computer. The skills never upload a video, a ChapterFile or a path.
+The last two can also edit chapters in the VidChopper window you have open, while you watch.
+
+VidChopper runs on your computer. It needs no account and no internet connection.
 
 ## Install
 

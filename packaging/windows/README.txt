@@ -16,7 +16,7 @@ To connect an agent, open VidChopper, choose Help, then Connect an agent, or tel
 
 The `skills` folder holds the three VidChopper skills (`vidchopper`, `vidchopper-cli` and `vidchopper-mcp`) with `skills\manifest.json`.
 Copy the three folders into the skills folder your agent reads; `skills\README.md` lists the folders for Claude Code and Codex.
-The skills keep media local and never upload a video, a ChapterFile or a path.
+VidChopper needs no account and no internet connection.
 
 Quick start
 -----------

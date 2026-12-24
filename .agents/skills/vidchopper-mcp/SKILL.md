@@ -44,7 +44,7 @@ step. Use it when the window shows the video, or when they want to watch: then `
    the newest chapters and revision. Keep what the user did and decide again.
 4. Unsure whether a cut is right? `get_frames` with `cuts` shows the frame on each side. Look at the doubtful cuts only.
 5. Export with `start_export` and `"chapter_source": {"kind": "window"}`. It runs in the window, where the user sees it,
-   and goes on when your session ends. Follow it like any other run.
+   and goes on when your session ends. Follow it like any other run. A `plan_id` for the window's chapters works too.
 6. `AGENTS_STOPPED`: the user pressed Stop. Stop, and tell them.
 
 ## Cut a video

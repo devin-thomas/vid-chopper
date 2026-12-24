@@ -56,6 +56,7 @@ id, so prefer the smaller operations. Ids stay with a chapter when others move.
 | Code | Meaning | Do |
 | --- | --- | --- |
 | `NO_WINDOW` | No window is open, or none shows this video. | `live open` when the user wants to see it, else work without a window. |
+| `NO_VIDEO` | The window has no video open. | `live open`. |
 | `SEVERAL_WINDOWS` | More than one fits. | Pass `--window` with an id from the details. |
 | `EDIT_CONFLICT` | The user or another agent changed one of these chapters after your revision. Nothing was changed. | Read the chapters in `details`, keep what they did, and edit again from the revision there. |
 | `INVALID_EDIT` | An operation cannot be done. `details.operation` counts from 1. Nothing was changed. | Fix it. |

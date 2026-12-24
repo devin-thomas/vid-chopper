@@ -60,7 +60,7 @@ manifest is `created`. A manifest failure leaves the clips in place and the run 
 | `OUTPUT_COLLISION` | A planned path exists, would replace an input, or another run reserved it. Nothing was created. | New `output_directory`, unless the user fixed the destination. |
 | `OUTPUT_PATH_TOO_LONG` | A planned path is longer than the file system allows. | Use a shorter `output_directory`. |
 | `PERMISSION_DENIED` | The destination is not writable. | Pick another folder. |
-| `PLAN_NOT_FOUND`, `PLAN_STALE` | The plan id is unknown, evicted or out of date. | Plan again. |
+| `PLAN_NOT_FOUND`, `PLAN_STALE` | The plan id is unknown, evicted or out of date, or the user changed the chapters in the window since. | Read the window again, then plan again. |
 | `RUN_NOT_FOUND` | No such run in this server session. | `list_export_jobs`; ids reset on restart. |
 | `QUEUE_FULL`, `RUN_LIMIT_REACHED` | Too many runs are waiting or kept. | Try again later; report if it persists. |
 | `EXPORT_FAILED` | A clip failed to render. | Read `get_export_result`. |
@@ -76,6 +76,7 @@ manifest is `created`. A manifest failure leaves the clips in place and the run 
 | Code | Meaning | Do |
 | --- | --- | --- |
 | `NO_WINDOW` | No window is open, or none shows this video. | `open_in_window` when the user wants to see it, else work without a window. |
+| `NO_VIDEO` | The window has no video open. | `open_in_window`. |
 | `SEVERAL_WINDOWS` | More than one fits. | Pass `window` with an id from the details. |
 | `EDIT_CONFLICT` | The user or another agent changed one of these chapters after your revision. Nothing was changed. | Read the chapters in `details`, keep what they did, and edit again from the revision there. |
 | `INVALID_EDIT` | An operation cannot be done. `details.operation` counts from 1. Nothing was changed. | Fix it. |

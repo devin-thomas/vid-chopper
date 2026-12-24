@@ -33,7 +33,6 @@ inline constexpr auto nothing_to_undo = std::string_view {"NOTHING_TO_UNDO"};
 inline constexpr auto exporting = std::string_view {"EXPORTING"};
 inline constexpr auto unsaved_changes = std::string_view {"UNSAVED_CHANGES"};
 inline constexpr auto person_busy = std::string_view {"PERSON_BUSY"};
-inline constexpr auto window_busy = std::string_view {"WINDOW_BUSY"};
 inline constexpr auto stopped = std::string_view {"AGENTS_STOPPED"};
 inline constexpr auto open_failed = std::string_view {"PROBE_FAILED"};
 inline constexpr auto too_many_waiting = std::string_view {"QUEUE_FULL"};

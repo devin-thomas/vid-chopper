@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "skillName": "vidchopper-cli",
-  "skillBlobSha": "83e9689871d293dbd6a1a7f35eee2693c8cbfedb",
+  "skillBlobSha": "cfd54e06e1118975ad634cb97f231ef284aa9907",
   "auditComplete": true,
   "resources": [
     {
@@ -42,6 +42,12 @@
     },
     {
       "key": "reference-6",
+      "path": "references/live.md",
+      "gitBlobSha": "08b39d5a1b04f92359634c618a2ac0a5eef64980",
+      "required": "optional"
+    },
+    {
+      "key": "reference-7",
       "path": "references/manifests.md",
       "gitBlobSha": "2d70a9372310f14c5d43fe60244aca424fece121",
       "required": "optional"
