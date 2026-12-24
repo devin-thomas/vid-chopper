@@ -3,9 +3,9 @@
   "version": "2.0.0",
   "tag": "v2.0.0",
   "channel": "stable",
-  "publicationStatus": "candidate-pending",
+  "publicationStatus": "release-ready",
   "publishedAt": null,
-  "sourceCommit": null,
+  "sourceCommit": "7bf0bb22e77b771ae0269031b68c032cfc7d9dd9",
   "releaseUrl": "https://github.com/devin-thomas/vid-chopper/releases/tag/v2.0.0",
   "docsUrl": "https://vidchopper.app/docs",
   "cliVersion": "2.0.0",
@@ -14,87 +14,87 @@
   "assets": [
     {
       "name": "VidChopper-2.0.0-windows-x64.zip",
-      "size": null,
-      "sha256": null,
+      "size": 51434992,
+      "sha256": "fa36c89be1b3179b7e4e83e036d899d8f4f2adfa8be4192357827f7da40944a0",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-windows-x64.zip",
-      "status": "pending-windows-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-windows-x64.zip.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 99,
+      "sha256": "d8b38db550e8c6bab00721388fdac3e2560e249d2772fe39233ecc48bed98de6",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-windows-x64.zip.sha256",
-      "status": "pending-windows-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-macos-arm64.dmg",
-      "size": null,
-      "sha256": null,
+      "size": 28874755,
+      "sha256": "f9eae3b07f1f6cebe142ddf8300ab4635c5a0ca797f49cd0ba359be4c6cb0093",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64.dmg",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-macos-arm64.dmg.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 99,
+      "sha256": "13fe1b4e36b726b0a8523018f15e2594d8c513be89c424dcdc453f9f76f0e5e9",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64.dmg.sha256",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-macos-arm64-cli.tar.gz",
-      "size": null,
-      "sha256": null,
+      "size": 2024243,
+      "sha256": "a37ff4ef9ce2a0beccb537981a62e7bbe043fed027f5e19d902262396daff126",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64-cli.tar.gz",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-macos-arm64-cli.tar.gz.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 106,
+      "sha256": "de579059f0b2a33061fb6ce52c09e802b81cb0ccb0dd1436a512c8e72d9d1e91",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64-cli.tar.gz.sha256",
-      "status": "pending-macos-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64.deb",
-      "size": null,
-      "sha256": null,
+      "size": 22048176,
+      "sha256": "5fd0e706a941f5c445dbb50a618ad71cc426163a526ea2fb32a9c20754ff55a8",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.deb",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64.deb.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 97,
+      "sha256": "ae3f5732be1ff35716e181f68d1d440b8e6d461e56b50e401649a3124d6ef66d",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.deb.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64.AppImage",
-      "size": null,
-      "sha256": null,
+      "size": 28142072,
+      "sha256": "84e072f30525fb7102fc6abb5128f7737118236750542c01d445337c52a2cc5b",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.AppImage",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64.AppImage.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 102,
+      "sha256": "27d770241f573995cc6ff9a1e107e896b2a45e84c1dc6e8c28fcccc3e01a03db",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.AppImage.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64-cli.tar.gz",
-      "size": null,
-      "sha256": null,
+      "size": 3844669,
+      "sha256": "5c27bc106bbdb494cf7c298db99118cb5992869b79235e3be892f943f010ded9",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64-cli.tar.gz",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     },
     {
       "name": "VidChopper-2.0.0-linux-x64-cli.tar.gz.sha256",
-      "size": null,
-      "sha256": null,
+      "size": 104,
+      "sha256": "4fd3697add94d48c9ed854e80c9b6817bf03814f6f1ba6b5d838f6a11e298fca",
       "url": "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64-cli.tar.gz.sha256",
-      "status": "pending-linux-qualification"
+      "status": "qualified"
     }
   ]
 }
