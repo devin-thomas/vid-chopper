@@ -61,6 +61,7 @@ public:
 
     // While the person holds a cut, nobody else may change the chapters.
     auto set_held(bool held) -> void;
+    [[nodiscard]] auto is_held() const noexcept -> bool;
 
 signals:
     // Also when only the way back changed, for example after saving.

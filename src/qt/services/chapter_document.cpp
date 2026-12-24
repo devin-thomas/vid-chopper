@@ -198,6 +198,10 @@ auto ChapterDocument::set_held(const bool held) -> void {
     }
 }
 
+auto ChapterDocument::is_held() const noexcept -> bool {
+    return held_;
+}
+
 auto ChapterDocument::edit(const QString& description,
     std::vector<ChapterSegment> chapters,
     std::vector<ChapterId> ids,

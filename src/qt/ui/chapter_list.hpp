@@ -35,6 +35,8 @@ public:
         // Set while and after an export.
         std::optional<ClipState> clip;
         int percent {0};
+
+        [[nodiscard]] auto operator==(const Content&) const -> bool = default;
     };
 
     explicit ChapterRow(QWidget* parent);
@@ -76,6 +78,10 @@ private:
     TextLabel* clip_text_ {nullptr};
     TextLabel* problem_ {nullptr};
     bool chosen_ {false};
+    // What show_content() drew last. With 255 chapters, drawing only what changed is what makes an edit feel instant.
+    std::optional<Content> shown_;
+    QString shown_width_;
+    int shown_zoom_ {0};
     ChapterId chapter_id_ {0};
     bool can_remove_ {false};
     bool agent_mark_ {false};

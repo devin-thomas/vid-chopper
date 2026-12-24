@@ -505,8 +505,8 @@ if(VIDCHOPPER_BUILD_GUI)
         list(APPEND VIDCHOPPER_PLATFORM_RESOURCES "${VIDCHOPPER_MACOS_ICON}")
     endif()
 
-    qt_add_executable(VidChopper ${VIDCHOPPER_GUI_EXECUTABLE_OPTIONS}
-        src/qt/main.cpp
+    # Everything but main(), so a test can open the real window.
+    qt_add_library(vidchopper_gui OBJECT
         src/qt/app_settings.cpp
         src/qt/app_settings.hpp
         src/qt/demo_launch_options.hpp
@@ -568,10 +568,9 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/zoom_policy.cpp
         src/qt/ui/zoom_policy.hpp
         resources/app_icon.qrc
-        ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
-
-    target_link_libraries(VidChopper PRIVATE
+    target_include_directories(vidchopper_gui PUBLIC "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(vidchopper_gui PUBLIC
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
@@ -581,6 +580,15 @@ if(VIDCHOPPER_BUILD_GUI)
         vidchopper_acquisition
         vidchopper_live
     )
+    apply_vidchopper_display_version(vidchopper_gui)
+    apply_vidchopper_warnings(vidchopper_gui)
+
+    qt_add_executable(VidChopper ${VIDCHOPPER_GUI_EXECUTABLE_OPTIONS}
+        src/qt/main.cpp
+        ${VIDCHOPPER_PLATFORM_RESOURCES}
+    )
+
+    target_link_libraries(VidChopper PRIVATE vidchopper_gui)
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)
 
@@ -658,6 +666,18 @@ if(VIDCHOPPER_BUILD_GUI)
         add_test(NAME qt.vidchopper_test_chapter_document COMMAND vidchopper_test_chapter_document)
         set_tests_properties(qt.vidchopper_test_chapter_document PROPERTIES
             LABELS "qt"
+        )
+
+        add_executable(vidchopper_test_live_window tests/test_live_window.cpp)
+        target_include_directories(vidchopper_test_live_window PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+        target_link_libraries(vidchopper_test_live_window PRIVATE vidchopper_gui Qt6::Test)
+        apply_vidchopper_display_version(vidchopper_test_live_window)
+        apply_vidchopper_warnings(vidchopper_test_live_window)
+        add_test(NAME qt.vidchopper_test_live_window COMMAND vidchopper_test_live_window)
+        set_tests_properties(qt.vidchopper_test_live_window PROPERTIES
+            LABELS "qt"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+            SKIP_RETURN_CODE 77
         )
 
         add_executable(vidchopper_test_still_loader

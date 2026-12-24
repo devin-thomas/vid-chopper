@@ -116,6 +116,13 @@ ChapterRow::ChapterRow(QWidget* parent)
 }
 
 auto ChapterRow::show_content(const Content& content, const TimeText& times, const QString& widest_time) -> void {
+    // The width also tells the way times are written and the length of the video.
+    if (shown_ == content && shown_width_ == widest_time && shown_zoom_ == theme::zoom()) {
+        return;
+    }
+    shown_ = content;
+    shown_width_ = widest_time;
+    shown_zoom_ = theme::zoom();
     const ChapterSegment& chapter = content.chapter;
     const QString name = utf8_to_qstring(chapter.name);
     chosen_ = content.chosen;
@@ -167,6 +174,7 @@ auto ChapterRow::set_chapter_id(const ChapterId id) -> void {
         return;
     }
     chapter_id_ = id;
+    shown_.reset();
     // Text being typed for one chapter must never land on another.
     for (InlineEdit* edit : {name_, start_, end_}) {
         edit->restore();
