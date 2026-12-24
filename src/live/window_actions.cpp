@@ -249,8 +249,8 @@ auto hint_for(const Failure& failure) -> std::string {
         {code::window_closed, "Open the video in a window again, or work without one."},
         {code::window_silent, "Read the window before you repeat an edit: it may have been made."},
         {code::conflict,
-            "The details hold the newest chapters and revision. Decide again from them, keep what the person did, and "
-            "send a new edit with that revision."},
+            "The details hold the newest chapters and revision. Keep what the person did, send a new edit with that "
+            "revision, and go on with the task. Do not wait for the person to finish."},
         {code::exporting, "Follow the export, or cancel it."},
         {code::unsaved_changes,
             "Ask the person, or save the chapters to a chapter file or export them, then open the video."},

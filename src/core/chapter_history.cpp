@@ -381,6 +381,10 @@ auto ChapterHistory::push(SnapshotPointer next, ChangeRecord record, const int g
     const bool merges = gesture != no_gesture && position_ > 0 && steps_.back().gesture == gesture
         && clean_position_ != std::optional<size_t> {position_};
     if (merges) {
+        // Dragging a cut is one change to whoever reads what happened, however many revisions it took.
+        if (changes_.size() > 1 && changes_[changes_.size() - 2].revision == steps_.back().record.revision) {
+            changes_.erase(changes_.end() - 2);
+        }
         steps_.back().after = std::move(next);
         steps_.back().record.revision = record.revision;
         return;

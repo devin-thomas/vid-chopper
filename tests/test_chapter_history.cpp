@@ -170,9 +170,14 @@ auto test_gestures_and_clean_state() -> void {
         move_edge(chapters, 1, ChapterEdge::Start, time);
         static_cast<void>(history.edit("Move cut", chapters, history.ids(), 1, gesture));
     };
+    const Revision opened_at = history.revision();
     drag(21000, 1);
     drag(22000, 1);
+    const Revision halfway = history.revision();
     drag(23000, 1);
+    const std::vector<ChangeRecord> seen = history.changes_since(opened_at);
+    test_support::expect_true(seen.size() == 1 && seen.front().revision == history.revision(), "a drag is one change");
+    test_support::expect_eq(history.changes_since(halfway).size(), size_t {1}, "also for who read it halfway");
     test_support::expect_true(history.undo(), "a drag is one step");
     test_support::expect_eq(history.chapters()[1].start_ms, u64 {20000}, "back where it began");
     test_support::expect_true(!history.can_undo() && history.is_clean(), "which is the saved state");
