@@ -37,6 +37,8 @@ auto set_home(const Path& home, const Path& roaming) -> void {
     _wputenv_s(L"LOCALAPPDATA", (home / "AppData" / "Local").c_str());
 #else
     setenv("HOME", path_to_utf8(home).c_str(), 1);
+    // On Linux this variable wins over HOME, and some machines set it.
+    unsetenv("XDG_CONFIG_HOME");
     static_cast<void>(roaming);
 #endif
 }
