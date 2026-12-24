@@ -105,7 +105,7 @@ def main():
     options = parser.parse_args()
     options.window, options.mcp, options.video = map(os.path.abspath, (options.window, options.mcp, options.video))
     random_source = random.Random(options.seed)
-    problems, slowest_error, slowest_answer, edits = [], 0.0, 0.0, 0
+    problems, slowest_error, slowest_answer, slowest_end, edits = [], 0.0, 0.0, 0.0, 0
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         # The server is killed: one window lives through every round.
@@ -150,6 +150,9 @@ def main():
             killed = time.monotonic()
             window.kill()
             window.wait()
+            # A busy system can take a while to end a process. The agent can only know once it is gone.
+            gone = time.monotonic()
+            slowest_end = max(slowest_end, gone - killed)
             agent.join(timeout=30)
             edits += sum(1 for _, answer in log if answer and "shown" in answer.get("data", {}))
             begin = time.monotonic()
@@ -157,9 +160,9 @@ def main():
             took = time.monotonic() - begin
             server.end()
             when, last = log[-1]
-            slowest_error = max(slowest_error, when - killed, took)
-            if agent.is_alive() or last is None or last.get("ok") or when - killed > 1.0:
-                problems.append(f"window round {number}: the call ended {when - killed:.2f} s later with {last}")
+            slowest_error = max(slowest_error, when - gone, took)
+            if agent.is_alive() or last is None or last.get("ok") or when - gone > 1.0:
+                problems.append(f"window round {number}: the call ended {when - gone:.2f} s later with {last}")
             if again is None or again.get("ok") or took > 1.0:
                 problems.append(f"window round {number}: the next call took {took:.2f} s and gave {again}")
 
@@ -167,7 +170,7 @@ def main():
         print(problem[:600])
     print(f"{2 * options.rounds} kills during {edits} edits, {len(problems)} problems; the window answered a new server "
           f"within {slowest_answer * 1000:.0f} ms, and an agent knew that the window was gone within "
-          f"{slowest_error * 1000:.0f} ms")
+          f"{slowest_error * 1000:.0f} ms. Ending a killed window took the system up to {slowest_end * 1000:.0f} ms")
     return 1 if problems else 0
 
 
