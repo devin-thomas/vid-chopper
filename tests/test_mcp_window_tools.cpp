@@ -223,6 +223,55 @@ auto test_export_in_the_window() -> void {
     test_support::expect_true(!fourth["data"]["run"]["in_window"].get<bool>(), "the background can be asked for");
 }
 
+// Planning first is what the server tells an agent to do, so a plan of the window's chapters has to run there.
+auto test_export_a_plan_in_the_window() -> void {
+    auto fixture = Fixture {};
+    const auto plan_for = [&fixture](const Json& chapter_source, const char* const folder) -> Json {
+        return fixture.call("plan_export",
+            Json {{"jobs",
+                Json::array({Json {{"source", fixture.talk()},
+                    {"chapter_source", chapter_source},
+                    {"settings", Json {{"crf", 21}}},
+                    {"output_directory", path_to_utf8(fixture.root.path() / folder)}}})}});
+    };
+    const auto start = [&fixture](const Json& plan, const bool in_background = false) -> Json {
+        auto arguments = Json {{"plan_id", plan["data"]["plan_id"]}};
+        if (in_background) {
+            arguments["in_background"] = true;
+        }
+        return fixture.call("start_export", arguments);
+    };
+    const Json plan = plan_for(Json {{"kind", "window"}}, "clips");
+    const Json started = start(plan);
+    test_support::expect_eq(Fixture::error(started), std::string {}, "the plan starts");
+    test_support::expect_true(started["data"]["run"]["in_window"].get<bool>(), "in the window");
+    const Json output = fixture.window->last_output;
+    test_support::expect_eq(output["directory"].get<std::string>(),
+        path_to_utf8(fixture.root.path() / "clips"),
+        "in the folder of the plan");
+    test_support::expect_eq(output["planned"]["crf"].get<int>(), 21, "with the settings of the plan");
+    fixture.window->finish_export("succeeded");
+
+    const Json stale = plan_for(Json {{"kind", "window"}}, "stale");
+    auto other = Json::array();
+    for (const ChapterSegment& chapter : fixture.window->chapters()) {
+        other.push_back(vidchopper::mcp::chapter_json(chapter));
+    }
+    const Json renamed = fixture.call("edit_chapters",
+        fixture.here(Json {{"base_revision", fixture.call("get_window", fixture.here())["data"]["revision"]},
+            {"operations", Json::array({Json {{"op", "rename"}, {"id", "c1"}, {"name", "Changed since"}}})}}));
+    test_support::expect_eq(Fixture::error(renamed), std::string {}, "a chapter changes after the plan");
+    test_support::expect_eq(
+        Fixture::error(start(stale)), std::string {"PLAN_STALE"}, "a plan of chapters that are gone does not run");
+    test_support::expect_eq(Fixture::error(start(stale, true)), std::string {}, "unless the background is asked for");
+
+    const Json inline_plan = plan_for(Json {{"kind", "inline"}, {"chapters", other}}, "inline");
+    const Json beside = start(inline_plan);
+    test_support::expect_true(
+        !beside["data"]["run"]["in_window"].get<bool>(), "a plan with chapters of its own runs in the background");
+    test_support::expect_true(!beside["warnings"].empty(), "and the agent is told why");
+}
+
 auto test_window_closed_during_export() -> void {
     auto fixture = Fixture {};
     const Json started = fixture.call("start_export",
@@ -273,6 +322,7 @@ auto main() -> int {
         test_saving_and_opening();
         test_window_chapters_in_other_tools();
         test_export_in_the_window();
+        test_export_a_plan_in_the_window();
         test_window_closed_during_export();
         test_frames();
         test_names();

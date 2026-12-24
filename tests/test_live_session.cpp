@@ -5,6 +5,7 @@
 //
 //   vidchopper_test_live_session [--depth N] [--part I --parts N]
 #include "live/live_session.hpp"
+#include "live/planned_settings.hpp"
 #include "test_support.hpp"
 
 #include <array>
@@ -795,6 +796,50 @@ auto explore(std::vector<int>& path, const size_t depth, const int part, const i
 
 } // namespace
 
+auto test_planned_settings() -> void {
+    const auto planned = ExportSettings {
+        .naming_pattern = "%name% (%index%)",
+        .x264_preset = "medium",
+        .nvenc_preset = "p7",
+        .video_toolbox_preset = "quality",
+        .encoder_kind = EncoderKind::HevcVideoToolbox,
+        .audio_mode = AudioMode::Aac,
+        .container_mode = ContainerMode::Mkv,
+        .seek_mode = SeekMode::Fast,
+        .index_padding = 3,
+        .x264_crf = 30,
+        .nvenc_cq = 31,
+        .video_toolbox_quality = 70,
+        .ffmpeg_threads = 4,
+        .aac_bitrate_kbps = 256,
+        .auto_detect_gpu = false,
+        .sanitize_file_names = false,
+        .stop_on_first_error = false,
+        .write_json_manifest = false,
+        .write_csv_manifest = true,
+        .verify_output_durations = false,
+        .copy_source_metadata = false,
+    };
+    const Json json = live::planned_settings_json(planned);
+    auto settings = ExportSettings {};
+    test_support::expect_true(
+        live::apply_planned_settings(Json::parse(json.dump()), settings), "the settings of a plan are read");
+    test_support::expect_true(settings == planned, "and are what the plan had");
+    for (const auto& [name, value] : json.items()) {
+        Json without = json;
+        without.erase(name);
+        Json wrong = json;
+        wrong[name] = Json::array();
+        auto unchanged = ExportSettings {};
+        test_support::expect_true(!live::apply_planned_settings(without, unchanged), "a plan without " + name);
+        test_support::expect_true(!live::apply_planned_settings(wrong, unchanged), "a plan with a wrong " + name);
+        test_support::expect_true(unchanged == ExportSettings {}, "changes nothing");
+    }
+    Json too_high = json;
+    too_high["crf"] = 52;
+    test_support::expect_true(!live::apply_planned_settings(too_high, settings), "a value out of range is refused");
+}
+
 auto main(int argc, char* argv[]) -> int {
     const auto arguments = std::vector<std::string> {argv + 1, argv + argc};
     try {
@@ -807,6 +852,7 @@ auto main(int argc, char* argv[]) -> int {
         test_stop_and_presence();
         test_open_and_export_rules();
         test_bad_requests();
+        test_planned_settings();
         auto path = std::vector<int> {};
         auto result = Exploration {};
         const int depth = number_after(arguments, "--depth", 4);

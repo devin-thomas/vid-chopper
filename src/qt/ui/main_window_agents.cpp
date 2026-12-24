@@ -2,6 +2,7 @@
 #include "core/encoder_model.hpp"
 #include "core/timecode.hpp"
 #include "live/live_protocol.hpp"
+#include "live/planned_settings.hpp"
 #include "qt/path_utils.hpp"
 #include "qt/services/chapter_document.hpp"
 #include "qt/services/live_window.hpp"
@@ -319,6 +320,12 @@ auto MainWindow::change_output_for_agent(const Json& changes) -> std::optional<F
             directory = value.is_string() ? path_from_utf8(value.get<std::string>()) : Path {};
             if (!directory->is_absolute()) {
                 return invalid("'directory' must be the full path of a folder.");
+            }
+            continue;
+        }
+        if (name == "planned") {
+            if (!live::apply_planned_settings(value, settings)) {
+                return invalid("'planned' must hold every setting of the plan.");
             }
             continue;
         }

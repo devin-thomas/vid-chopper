@@ -46,6 +46,8 @@ struct StoredPlan {
     // The CLI settings file at planning time, so a later edit to it makes the plan stale.
     Path settings_path;
     FileStamp settings_stamp;
+    // The chapters were read from an open window, so the plan is only good while that window still shows them.
+    bool from_window {false};
 };
 
 // Process-local, bounded and thread-safe. The oldest plan is evicted when the store is full, and a lookup of an

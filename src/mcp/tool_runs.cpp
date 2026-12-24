@@ -1,5 +1,6 @@
 #include "core/encoder_model.hpp"
 #include "core/path_utils.hpp"
+#include "live/planned_settings.hpp"
 #include "mcp/inspection_tools.hpp"
 #include "mcp/plan_store.hpp"
 #include "mcp/request_arguments.hpp"
@@ -122,8 +123,8 @@ constexpr auto maximum_wait_seconds = i64 {30};
 [[nodiscard]] auto start_input_schema() -> Json {
     auto properties = std::vector<schema::Property> {
         {"plan_id",
-            schema::string_type("A plan_id from plan_export. Use it alone: it cannot be combined with jobs, batch or "
-                                "any other field.",
+            schema::string_type("A plan_id from plan_export. It cannot be combined with any other field but "
+                                "in_background.",
                 1,
                 128),
             false},
@@ -172,24 +173,8 @@ constexpr auto maximum_wait_seconds = i64 {30};
 // Starts the export in the window. The window exports the chapters it shows at this revision, or refuses.
 [[nodiscard]] auto start_in_window(const ToolContext& context,
     const live::OpenWindow& window,
-    const Json& job,
+    Json output,
     const std::stop_token stop_token) -> ToolOutcome {
-    auto output = Json::object();
-    if (job.contains("output_directory")) {
-        const PathArgument directory = path_argument(job["output_directory"], "jobs[0].output_directory");
-        if (directory.failure.has_value()) {
-            return *directory.failure;
-        }
-        output["directory"] = path_to_utf8(*directory.path);
-    }
-    // Kept in a variable: items() only refers to the object it is called on.
-    const Json settings = job.value("settings", Json::object());
-    for (const auto& [name, value] : settings.items()) {
-        // The window checks the length of its clips as its own settings say, and get_export_result checks them again.
-        if (name != "verify") {
-            output[name] = value;
-        }
-    }
     context.windows->attend(window.endpoint);
     const live::Answer answer = context.windows->ask(window.endpoint,
         "export",
@@ -213,37 +198,71 @@ constexpr auto maximum_wait_seconds = i64 {30};
     return tool_success(std::move(data));
 }
 
-// The window to export in: it shows this one video with exactly these chapters.
-[[nodiscard]] auto matching_window(const ToolContext& context,
+// Starts a job as it was requested: what it does not say is as the window has it.
+[[nodiscard]] auto start_request_in_window(const ToolContext& context,
+    const live::OpenWindow& window,
+    const Json& job,
+    const std::stop_token stop_token) -> ToolOutcome {
+    auto output = Json::object();
+    if (job.contains("output_directory")) {
+        const PathArgument directory = path_argument(job["output_directory"], "jobs[0].output_directory");
+        if (directory.failure.has_value()) {
+            return *directory.failure;
+        }
+        output["directory"] = path_to_utf8(*directory.path);
+    }
+    // Kept in a variable: items() only refers to the object it is called on.
+    const Json settings = job.value("settings", Json::object());
+    for (const auto& [name, value] : settings.items()) {
+        // The window checks the length of its clips as its own settings say, and get_export_result checks them again.
+        if (name != "verify") {
+            output[name] = value;
+        }
+    }
+    return start_in_window(context, window, std::move(output), stop_token);
+}
+
+struct WindowMatch {
+    // The window to export in: it shows this one video with exactly these chapters.
+    std::optional<live::OpenWindow> window;
+    // A window shows the video with other chapters.
+    bool other_chapters {false};
+};
+
+[[nodiscard]] auto match_window(const ToolContext& context,
     const std::vector<ResolvedExportJob>& jobs,
-    std::vector<std::string>& warnings,
-    const std::stop_token stop_token) -> std::optional<live::OpenWindow> {
+    const std::stop_token stop_token) -> WindowMatch {
+    auto match = WindowMatch {};
     if (!context.windows || !context.window_runs || jobs.size() != 1) {
-        return std::nullopt;
+        return match;
     }
     for (live::OpenWindow& window : context.windows->windows(stop_token)) {
         if (!window.shows(jobs.front().metadata.source_path)) {
             continue;
         }
         if (same_chapters(jobs.front(), window.chapters())) {
-            return std::move(window);
+            match.window = std::move(window);
+            return match;
         }
-        warnings.emplace_back(
-            "The open window shows this video with other chapters, so this export runs in the background. To export what "
-            "the person sees, use chapter_source {\"kind\":\"window\"}.");
+        match.other_chapters = true;
     }
-    return std::nullopt;
+    return match;
 }
+
+constexpr auto other_chapters_warning = std::string_view {
+    "The open window shows this video with other chapters, so this export runs in the background. To export what the "
+    "person sees, use chapter_source {\"kind\":\"window\"}."};
 
 [[nodiscard]] auto run_start(
     const ToolContext& context, const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
     RunRegistry& runs = *context.runs;
     auto submission = RunSubmission {};
     auto warnings = std::vector<std::string> {};
+    const bool in_background = arguments.value("in_background", false);
 
     if (arguments.contains("plan_id")) {
         for (const char* const other :
-            {"jobs", "batch", "aggregate_json_path", "aggregate_csv_path", "stop_on_first_error", "in_background"}) {
+            {"jobs", "batch", "aggregate_json_path", "aggregate_csv_path", "stop_on_first_error"}) {
             if (arguments.contains(other)) {
                 return tool_failure(error_code::invalid_argument,
                     std::format("plan_id cannot be combined with '{}'.", other),
@@ -275,13 +294,32 @@ constexpr auto maximum_wait_seconds = i64 {30};
                 "Call plan_export again and start from the new plan_id. Nothing was created.",
                 Json {{"changes", std::move(listed)}});
         }
+        if (!in_background && !plan->aggregate_json_path.has_value() && !plan->aggregate_csv_path.has_value()) {
+            const WindowMatch match = match_window(context, plan->resolution.jobs, stop_token);
+            if (match.window.has_value()) {
+                const ResolvedExportJob& job = plan->resolution.jobs.front();
+                return start_in_window(context,
+                    *match.window,
+                    Json {{"directory", path_to_utf8(job.output_directory)},
+                        {"planned", live::planned_settings_json(job.settings)}},
+                    stop_token);
+            }
+            if (match.other_chapters && plan->from_window) {
+                return tool_failure(error_code::plan_stale,
+                    "The chapters in the window changed since the plan was made.",
+                    true,
+                    "Call get_window to see what changed, then plan_export again. Nothing was created.");
+            }
+            if (match.other_chapters) {
+                warnings.emplace_back(other_chapters_warning);
+            }
+        }
         submission.jobs = plan->resolution.jobs;
         submission.identities = plan->resolution.identities;
         submission.aggregate_json_path = plan->aggregate_json_path;
         submission.aggregate_csv_path = plan->aggregate_csv_path;
         submission.plan_id = plan_id;
     } else {
-        const bool in_background = arguments.value("in_background", false);
         const bool one_plain_job = arguments.contains("jobs") && arguments["jobs"].size() == 1
             && !arguments.contains("aggregate_json_path") && !arguments.contains("aggregate_csv_path");
         // What the window shows needs no plan of this server: the window has its own folder and settings.
@@ -289,8 +327,9 @@ constexpr auto maximum_wait_seconds = i64 {30};
             && arguments["jobs"][0]["chapter_source"]["kind"] == "window") {
             const live::FoundWindow found = context.windows->find(
                 live::WindowChoice {.source = parse_local_path(arguments["jobs"][0]["source"])}, stop_token);
-            return found.window.has_value() ? start_in_window(context, *found.window, arguments["jobs"][0], stop_token)
-                                            : window_failure(found.failure);
+            return found.window.has_value()
+                ? start_request_in_window(context, *found.window, arguments["jobs"][0], stop_token)
+                : window_failure(found.failure);
         }
         PlanningOutcome outcome = plan_request(context, arguments, stop_token);
         if (outcome.failure.has_value()) {
@@ -303,10 +342,12 @@ constexpr auto maximum_wait_seconds = i64 {30};
         submission.aggregate_csv_path = planned.aggregate_csv_path;
         warnings = std::move(planned.warnings);
         if (one_plain_job && !in_background) {
-            if (const std::optional<live::OpenWindow> window =
-                    matching_window(context, submission.jobs, warnings, stop_token);
-                window.has_value()) {
-                return start_in_window(context, *window, arguments["jobs"][0], stop_token);
+            const WindowMatch match = match_window(context, submission.jobs, stop_token);
+            if (match.window.has_value()) {
+                return start_request_in_window(context, *match.window, arguments["jobs"][0], stop_token);
+            }
+            if (match.other_chapters) {
+                warnings.emplace_back(other_chapters_warning);
             }
         }
     }

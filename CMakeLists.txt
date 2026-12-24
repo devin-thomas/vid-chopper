@@ -201,6 +201,8 @@ add_library(vidchopper_live
     src/live/live_session.hpp
     src/live/local_channel.cpp
     src/live/local_channel.hpp
+    src/live/planned_settings.cpp
+    src/live/planned_settings.hpp
     src/live/window_actions.cpp
     src/live/window_actions.hpp
 )

@@ -3,6 +3,9 @@
 // The person is mouse and key events. The agents are LiveClients on their own threads, over the real pipe or socket.
 //
 //   vidchopper_test_live_window [--seconds N] [--seed S] [--edits N] [--picture FILE]
+//
+// With --host VIDEO it is only the window and the person, for an agent that runs somewhere else: see
+// tools/agent-qualification/live.py. --frames FOLDER saves what the window looks like ten times a second.
 #include "live/live_client.hpp"
 #include "qt/path_utils.hpp"
 #include "qt/services/chapter_document.hpp"
@@ -18,6 +21,7 @@
 
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QPushButton>
 #include <QStyleFactory>
 #include <QTemporaryDir>
@@ -549,6 +553,99 @@ auto save_picture(const QString& video, const QString& file) -> void {
     test_support::expect_true(desk.window->grab().save(file), "the picture is saved");
 }
 
+// The window and the person, until the agent has exported or the time is up. The person names one chapter and moves one
+// cut while the agent works. Writes what came of it as JSON.
+auto host(const QString& video, const QString& result_file, const QString& frames, const int seconds) -> void {
+    auto desk = Desk {video};
+    desk.window->resize(1280, 800);
+    auto events = Json::array();
+    auto clock = QElapsedTimer {};
+    clock.start();
+    const auto note = [&](const std::string& who, const std::string& what) {
+        events.push_back(Json {{"ms", clock.elapsed()}, {"who", who}, {"what", what}});
+    };
+    auto agent_edits = 0;
+    QObject::connect(desk.document, &ChapterDocument::edited_by_agent, desk.document, [&]() {
+        ++agent_edits;
+        note("agent", desk.document->history().undo_step()->label);
+    });
+    std::cout << "ready " << QCoreApplication::applicationPid() << std::endl;
+
+    auto picture = 0;
+    auto picture_clock = QElapsedTimer {};
+    picture_clock.start();
+    const auto watch = [&](const auto& condition, const int milliseconds) -> bool {
+        return wait_for(
+            [&]() {
+                if (!frames.isEmpty() && picture_clock.elapsed() >= 100) {
+                    picture_clock.restart();
+                    desk.window->grab().save(
+                        QStringLiteral("%1/%2.jpg").arg(frames).arg(++picture, 6, 10, QLatin1Char('0')), "JPG", 90);
+                }
+                return condition() || clock.elapsed() > seconds * 1000;
+            },
+            milliseconds);
+    };
+    const auto pause = [&](const int milliseconds) {
+        const qint64 end = clock.elapsed() + milliseconds;
+        static_cast<void>(watch([&]() { return clock.elapsed() >= end; }, milliseconds + 1000));
+    };
+
+    // The agent has read the chapters when its name appears. The person gets in before its first edit.
+    static_cast<void>(watch([&]() { return desk.bar->isVisible(); }, seconds * 1000));
+    note("window", "an agent is here");
+    const std::string own_name = "Hello from the person";
+    InlineEdit* field = Desk::name_field(*desk.rows().front());
+    QTest::mouseClick(field, Qt::LeftButton);
+    field->selectAll();
+    for (const char letter : own_name) {
+        QTest::keyClick(field, letter);
+        pause(60);
+    }
+    QTest::keyClick(field, Qt::Key_Return);
+    note("person", "named the first chapter");
+    static_cast<void>(watch([&]() { return agent_edits > 0; }, seconds * 1000));
+    pause(1500);
+    auto dragged = false;
+    if (desk.document->count() > 2) {
+        const QPoint grip = desk.cut_position(2);
+        QTest::mousePress(desk.filmstrip, Qt::LeftButton, {}, grip);
+        dragged = desk.document->is_held();
+        for (auto step = 1; step <= 8; ++step) {
+            QTest::mouseMove(desk.filmstrip, grip + QPoint {step, 0});
+            pause(60);
+        }
+        QTest::mouseRelease(desk.filmstrip, Qt::LeftButton, {}, grip + QPoint {8, 0});
+        note("person", "moved a cut");
+    }
+    const auto exported = [&]() {
+        for (const QPushButton* button : desk.window->findChildren<QPushButton*>()) {
+            if (button->isVisible()
+                && (button->text().trimmed().startsWith("Show in ") || button->text().trimmed() == "Show folder")) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const bool finished = watch(exported, seconds * 1000) && exported();
+    note("window", finished ? "the export is finished" : "the time is up");
+    pause(2500);
+
+    auto chapters = Json::array();
+    for (auto index = 0; index < desk.document->count(); ++index) {
+        chapters.push_back(live::chapter_json(
+            desk.document->chapters()[static_cast<size_t>(index)], desk.document->ids()[static_cast<size_t>(index)]));
+    }
+    auto file = QFile {result_file};
+    test_support::expect_true(file.open(QIODevice::WriteOnly), "the result can be written");
+    file.write(QByteArray::fromStdString(Json {{"agent_edits", agent_edits},
+        {"exported", finished},
+        {"dragged", dragged},
+        {"own_name", own_name},
+        {"chapters", chapters},
+        {"events", events}}.dump(2)));
+}
+
 [[nodiscard]] auto option(const QStringList& arguments, const QString& name, const QString& fallback) -> QString {
     const qsizetype index = arguments.indexOf(name);
     return index >= 0 && index + 1 < arguments.size() ? arguments.at(index + 1) : fallback;
@@ -571,6 +668,19 @@ auto main(int argc, char* argv[]) -> int {
     QApplication::setStyle(QStyleFactory::create("Fusion"));
     theme::apply(application);
     const QStringList arguments = QApplication::arguments();
+
+    if (const QString hosted = option(arguments, "--host", {}); !hosted.isEmpty()) {
+        try {
+            host(hosted,
+                option(arguments, "--result", "result.json"),
+                option(arguments, "--frames", {}),
+                option(arguments, "--seconds", "300").toInt());
+        } catch (const std::exception& error) {
+            std::cerr << "FAILED: " << error.what() << '\n';
+            return 1;
+        }
+        return 0;
+    }
 
     const QString video = folder.filePath("talk.mp4");
     const ProcessResult made = run_process(ProcessRequest {

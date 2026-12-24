@@ -284,6 +284,7 @@ auto plan_request(
     const bool stop_on_first_error = arguments.value("stop_on_first_error", false);
 
     Json jobs = arguments.value("jobs", Json::array());
+    planned.from_window = jobs.size() == 1 && jobs[0]["chapter_source"]["kind"] == "window";
     for (Json& job : jobs) {
         if (std::optional<ToolOutcome> failure =
                 resolve_window_chapters(context, job["source"], job["chapter_source"], stop_token);
