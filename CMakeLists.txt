@@ -61,6 +61,8 @@ endfunction()
 add_library(vidchopper_core
     src/core/chapter_edit.cpp
     src/core/chapter_edit.hpp
+    src/core/chapter_history.cpp
+    src/core/chapter_history.hpp
     src/core/chapter_plan.cpp
     src/core/chapter_plan.hpp
     src/core/command_builder.cpp
@@ -186,6 +188,27 @@ apply_vidchopper_display_version(vidchopper_acquisition)
 target_compile_features(vidchopper_acquisition PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_acquisition)
 
+# What an open window and an agent's program say to each other. The window, the command line and the MCP server share it.
+find_package(Threads REQUIRED)
+add_library(vidchopper_live
+    src/live/live_protocol.cpp
+    src/live/live_protocol.hpp
+    src/live/live_session.cpp
+    src/live/live_session.hpp
+    src/live/local_channel.cpp
+    src/live/local_channel.hpp
+)
+
+target_include_directories(vidchopper_live PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(vidchopper_live PUBLIC vidchopper_core nlohmann_json::nlohmann_json Threads::Threads)
+if(WIN32)
+    # The access rules of the named pipe.
+    target_link_libraries(vidchopper_live PUBLIC advapi32)
+endif()
+apply_vidchopper_display_version(vidchopper_live)
+target_compile_features(vidchopper_live PUBLIC cxx_std_20)
+apply_vidchopper_warnings(vidchopper_live)
+
 if(VIDCHOPPER_BUILD_CLI)
     add_library(vidchopper_cli
         src/cli/batch_resolver.hpp
@@ -269,8 +292,7 @@ if(VIDCHOPPER_BUILD_MCP)
     target_link_libraries(vidchopper_mcp
         PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition nlohmann_json::nlohmann_json
     )
-    find_package(Threads REQUIRED)
-    target_link_libraries(vidchopper_mcp PUBLIC Threads::Threads)
+    target_link_libraries(vidchopper_mcp PUBLIC vidchopper_live Threads::Threads)
     apply_vidchopper_display_version(vidchopper_mcp)
     target_compile_features(vidchopper_mcp PUBLIC cxx_std_20)
     apply_vidchopper_warnings(vidchopper_mcp)
@@ -308,6 +330,9 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_timecode_extended tests/test_timecode_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_format_parse_golden tests/test_format_parse_golden.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan tests/test_chapter_plan.cpp fast)
+    add_vidchopper_test(vidchopper_test_chapter_history tests/test_chapter_history.cpp fast)
+    add_vidchopper_test(vidchopper_test_live_session tests/test_live_session.cpp fast vidchopper_live)
+    add_vidchopper_test(vidchopper_test_live_channel tests/test_live_channel.cpp fast vidchopper_live)
     add_vidchopper_test(vidchopper_test_chapter_plan_extended tests/test_chapter_plan_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_golden tests/test_chapter_plan_golden.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_edit tests/test_chapter_edit.cpp fast)
