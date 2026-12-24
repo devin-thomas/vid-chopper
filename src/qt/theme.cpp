@@ -202,6 +202,12 @@ QProgressBar::chunk { background-color: @accentText; border-radius: {2}px; }
 
 } // namespace
 
+auto paint_on_one_thread() -> void {
+    if (!qEnvironmentVariableIsSet("QT_NO_GUI_THREADPOOL")) {
+        qputenv("QT_NO_GUI_THREADPOOL", "1");
+    }
+}
+
 auto apply(QApplication& app) -> void {
     auto palette = QPalette {};
     palette.setColor(QPalette::Window, window);

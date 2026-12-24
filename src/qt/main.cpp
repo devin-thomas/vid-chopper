@@ -50,6 +50,7 @@ namespace {
 } // namespace
 
 auto main(int argc, char* argv[]) -> int {
+    vidchopper::theme::paint_on_one_thread();
     // Qt retains the native Windows command line as Unicode. Convert that canonical list to UTF-8
     // before the shared parser turns demo paths into std::filesystem::path values.
     auto app = QApplication {argc, argv};

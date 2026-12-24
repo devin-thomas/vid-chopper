@@ -27,6 +27,10 @@ inline constexpr auto good = QColor {0x66, 0xcf, 0xa3};
 inline constexpr auto warning = QColor {0xeb, 0xb8, 0x68};
 inline constexpr auto bad = QColor {0xff, 0x94, 0x90};
 
+// Call this before the application is created. Qt hands every fill of more than a few lines to several threads and
+// waits for them. The window paints hundreds of small fills, so that waiting takes longer than the painting, and on a
+// busy computer many times longer.
+auto paint_on_one_thread() -> void;
 // The app is dark on every system, whatever the system theme is.
 auto apply(QApplication& app) -> void;
 // Everything that is not text follows the zoom: the style sheet, and the sizes from scaled().
