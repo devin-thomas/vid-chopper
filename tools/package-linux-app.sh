@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.5.0"
+VERSION="2.0.0"
 BUILD_DIR="$ROOT_DIR/build/linux-gui-release"
 QT_DIR="${Qt6_ROOT:-}"
 CLI_ARCHIVE="$ROOT_DIR/dist/linux/VidChopper-$VERSION-linux-x64-cli.tar.gz"

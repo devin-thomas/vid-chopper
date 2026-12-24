@@ -249,10 +249,10 @@ auto MainWindow::describe_export_for_agents() const -> Json {
     }
     const bool complete = std::ranges::all_of(
         states, [](const ClipState state) { return state == ClipState::Saved || state == ClipState::Kept; });
-    const std::string_view state = exporting()      ? "running"
-        : exporter_->was_cancelled()                ? "cancelled"
+    const std::string_view state = exporting()               ? "running"
+        : exporter_->was_cancelled()                         ? "cancelled"
         : complete && exporter_->failure_summary().isEmpty() ? "succeeded"
-                                                    : "failed";
+                                                             : "failed";
     auto clips = Json::array();
     for (auto index = size_t {0}; index < states.size() && index < document_->ids().size(); ++index) {
         auto clip = Json {
@@ -300,9 +300,9 @@ auto MainWindow::open_for_agent(const std::string& path, std::function<void(std:
         }
     }
     const auto answer = [this, done](const bool opened) -> void {
-        done(opened ? std::string {}
-                    : last_load_error_.isEmpty() ? std::string {"The person cancelled reading the video."}
-                                                 : qstring_to_utf8(last_load_error_));
+        done(opened                          ? std::string {}
+                : last_load_error_.isEmpty() ? std::string {"The person cancelled reading the video."}
+                                             : qstring_to_utf8(last_load_error_));
     };
     last_load_error_.clear();
     if (!request_video_load(source, answer)) {
@@ -373,13 +373,15 @@ auto MainWindow::start_export_for_agent() -> std::optional<Failure> {
         }
         return Failure {
             .code = "OUTPUT_COLLISION",
-            .message = "Files with these names exist already, and an agent never replaces a file. Choose another folder.",
+            .message =
+                "Files with these names exist already, and an agent never replaces a file. Choose another folder.",
             .details = Json {{"collisions", std::move(collisions)}},
         };
     }
     if (!admission.ok()) {
         return Failure {.code = "PERMISSION_DENIED",
-            .message = admission.errors.empty() ? "The clips can't be saved in this folder." : admission.errors.front()};
+            .message =
+                admission.errors.empty() ? "The clips can't be saved in this folder." : admission.errors.front()};
     }
     begin_export(ExportPlan {.settings = export_settings(), .output_directory = session_->output_directory()},
         ExportPolicy::CreateOnly);

@@ -128,7 +128,8 @@ public:
 
 private:
     [[nodiscard]] static auto now() -> vidchopper::live::LiveSession::Time {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch());
     }
     auto post(std::function<void()> task) -> void {
         {
@@ -153,8 +154,7 @@ private:
             auto task = std::function<void()> {};
             {
                 auto lock = std::unique_lock {mutex_};
-                wake_.wait_for(
-                    lock, std::chrono::milliseconds {20}, [this]() { return closing_ || !tasks_.empty(); });
+                wake_.wait_for(lock, std::chrono::milliseconds {20}, [this]() { return closing_ || !tasks_.empty(); });
                 if (tasks_.empty()) {
                     if (closing_) {
                         return;
@@ -203,7 +203,10 @@ private:
                 {"name", chapter.name},
                 {"start", vidchopper::format_millisecond_timecode(chapter.start_ms)},
                 {"end", vidchopper::format_millisecond_timecode(chapter.end_ms)},
-                {"state", saved ? "saved" : export_state_ == "running" ? "waiting" : "not_saved"},
+                {"state",
+                    saved                            ? "saved"
+                        : export_state_ == "running" ? "waiting"
+                                                     : "not_saved"},
                 {"path", output_folder + "/" + chapter.name + ".mp4"}});
         }
         json["export"] = Json {{"state", export_state_},

@@ -65,7 +65,10 @@ auto LiveWindow::start() -> std::string {
                     [this, connection, arrived, line = std::move(line), reply]() {
                         if (!reply.caller_left()) {
                             session_.request(
-                                connection, line, [reply](std::string answer) { reply.send(std::move(answer)); }, arrived);
+                                connection,
+                                line,
+                                [reply](std::string answer) { reply.send(std::move(answer)); },
+                                arrived);
                             schedule();
                         }
                     },

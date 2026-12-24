@@ -286,7 +286,8 @@ auto make_get_capabilities_tool(std::shared_ptr<ToolContext> context) -> ToolDef
         .input_schema = std::move(input),
         .data_schema = std::move(data),
         .annotations = ToolAnnotations {.title = "Get capabilities", .read_only = true, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
+        .handler = [context = std::move(context)](
+                       const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
             const bool check = arguments.value("check_encoders", false);
             const BaseSettings base = load_base_settings(*context);
             const ToolDiscoveryResult tools = discover_media_tools(path_from_utf8(base.settings.ffmpeg_path),

@@ -341,8 +341,8 @@ struct LocalServer::Implementation {
             collect_finished();
             if (clients.size() < maximum_connections) {
                 Client& client = clients.emplace_back();
-                client.thread = std::thread {
-                    [this, &client, connection = ++last_connection, served = std::move(pipe)]() -> void {
+                client.thread =
+                    std::thread {[this, &client, connection = ++last_connection, served = std::move(pipe)]() -> void {
                         serve(served, connection);
                         client.finished.store(true);
                     }};
@@ -398,8 +398,10 @@ auto LocalServer::start(ServerHandlers handlers) -> std::string {
     if (!first.valid()) {
         return std::format("The connection for agents could not be opened (error {}).", GetLastError());
     }
-    implementation_->listener = std::thread {
-        [server = implementation_.get(), pipe = std::move(first)]() mutable -> void { server->listen(std::move(pipe)); }};
+    implementation_->listener =
+        std::thread {[server = implementation_.get(), pipe = std::move(first)]() mutable -> void {
+            server->listen(std::move(pipe));
+        }};
     return {};
 }
 
@@ -420,14 +422,8 @@ namespace {
 [[nodiscard]] auto belongs_to_this_user(const HANDLE pipe) -> bool {
     auto owner = PSID {nullptr};
     auto descriptor = LocalMemory {};
-    if (GetSecurityInfo(pipe,
-            SE_KERNEL_OBJECT,
-            OWNER_SECURITY_INFORMATION,
-            &owner,
-            nullptr,
-            nullptr,
-            nullptr,
-            &descriptor.pointer)
+    if (GetSecurityInfo(
+            pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr, &descriptor.pointer)
         != ERROR_SUCCESS) {
         return false;
     }
@@ -487,7 +483,8 @@ auto call(const std::string& address,
         if (!transfer.read(pipe.get(), buffer.data(), buffer.size())) {
             return CallResult {.status = CallStatus::Closed};
         }
-        while (WaitForSingleObject(transfer.event(), static_cast<DWORD>(next_wait(deadline).count())) != WAIT_OBJECT_0) {
+        while (
+            WaitForSingleObject(transfer.event(), static_cast<DWORD>(next_wait(deadline).count())) != WAIT_OBJECT_0) {
             const bool cancelled = stop_token.stop_requested();
             if (cancelled || Clock::now() >= deadline) {
                 transfer.cancel(pipe.get());
@@ -778,8 +775,8 @@ struct LocalServer::Implementation {
             }
             prepare(peer.get());
             Client& client = clients.emplace_back();
-            client.thread =
-                std::thread {[this, &client, connection = ++last_connection, served = std::move(peer)]() mutable -> void {
+            client.thread = std::thread {
+                [this, &client, connection = ++last_connection, served = std::move(peer)]() mutable -> void {
                     serve(served, connection);
                     served = Descriptor {};
                     client.finished.store(true);
@@ -796,8 +793,8 @@ auto list_endpoints() -> std::vector<Endpoint> {
     }
     auto error = std::error_code {};
     for (auto entry = std::filesystem::directory_iterator {folder, error};
-        !error && entry != std::filesystem::directory_iterator {};
-        entry.increment(error)) {
+         !error && entry != std::filesystem::directory_iterator {};
+         entry.increment(error)) {
         const std::string name = entry->path().filename().string();
         if (!name.ends_with(socket_suffix)) {
             continue;

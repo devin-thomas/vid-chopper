@@ -61,7 +61,8 @@ auto test_read_edit_undo() -> void {
     const Json operations = Json::array({Json {{"op", "rename"}, {"id", first}, {"name", "Intro"}},
         Json {{"op", "split"}, {"at", "00:00:05.000"}, {"name", "Outro"}}});
     const Json edit = fixture.call("edit_chapters",
-        fixture.here(Json {{"base_revision", read["data"]["revision"]}, {"label", "Name them"}, {"operations", operations}}));
+        fixture.here(
+            Json {{"base_revision", read["data"]["revision"]}, {"label", "Name them"}, {"operations", operations}}));
     test_support::expect_eq(Fixture::error(edit), std::string {}, "an edit works");
     test_support::expect_true(edit["data"]["shown"].get<bool>(), "and was shown");
     test_support::expect_eq(fixture.window->chapters().size(), size_t {4}, "the window has the new chapter");
@@ -108,7 +109,8 @@ auto test_waiting_and_errors() -> void {
     test_support::expect_eq(Fixture::error(fixture.call("get_window", Json {{"source", fixture.other()}})),
         std::string {"NO_WINDOW"},
         "a video that is not open");
-    test_support::expect_eq(Fixture::error(fixture.call("open_in_window", fixture.here(Json {{"source", fixture.other()}}))),
+    test_support::expect_eq(
+        Fixture::error(fixture.call("open_in_window", fixture.here(Json {{"source", fixture.other()}}))),
         std::string {"UNSAVED_CHANGES"},
         "unsaved edits are not dropped");
     fixture.window->stop_agents();
@@ -126,7 +128,8 @@ auto test_saving_and_opening() -> void {
         chapters.push_back(Json {{"name", chapter["name"]}, {"start", chapter["start"]}, {"end", chapter["end"]}});
     }
     const std::string file = path_to_utf8(fixture.root.path() / "talk.chapters.json");
-    test_support::expect_eq(Fixture::error(fixture.call("save_chapter_file", Json {{"path", file}, {"chapters", chapters}})),
+    test_support::expect_eq(
+        Fixture::error(fixture.call("save_chapter_file", Json {{"path", file}, {"chapters", chapters}})),
         std::string {},
         "the chapters can be saved");
     test_support::expect_true(!fixture.window->unsaved(), "and the window knows it");
@@ -138,16 +141,16 @@ auto test_saving_and_opening() -> void {
 auto test_window_chapters_in_other_tools() -> void {
     auto fixture = Fixture {};
     fixture.window->rename_first("Mine");
-    const Json valid = fixture.call(
-        "validate_chapters", Json {{"source", fixture.talk()}, {"chapter_source", {{"kind", "window"}}}});
+    const Json valid =
+        fixture.call("validate_chapters", Json {{"source", fixture.talk()}, {"chapter_source", {{"kind", "window"}}}});
     test_support::expect_true(valid["data"]["valid"].get<bool>(), "the window's chapters can be checked");
     test_support::expect_eq(
         valid["data"]["chapters"][0]["name"].get<std::string>(), std::string {"Mine"}, "as they are now");
     const Json plan = fixture.call("plan_export",
         Json {{"jobs", Json::array({Json {{"source", fixture.talk()}, {"chapter_source", {{"kind", "window"}}}}})}});
     test_support::expect_eq(Fixture::error(plan), std::string {}, "and planned");
-    const Json missing = fixture.call(
-        "validate_chapters", Json {{"source", fixture.other()}, {"chapter_source", {{"kind", "window"}}}});
+    const Json missing =
+        fixture.call("validate_chapters", Json {{"source", fixture.other()}, {"chapter_source", {{"kind", "window"}}}});
     test_support::expect_eq(Fixture::error(missing), std::string {"NO_WINDOW"}, "only for the video that is open");
 }
 
@@ -204,7 +207,8 @@ auto test_export_in_the_window() -> void {
     const std::string second_id = second["data"]["run_id"].get<std::string>();
     const Json cancelled = fixture.call("cancel_export", Json {{"run_id", second_id}});
     test_support::expect_true(cancelled["data"]["cancel_accepted"].get<bool>(), "the window's export can be cancelled");
-    test_support::expect_eq(fixture.call("get_export_status", Json {{"run_id", second_id}})["data"]["state"].get<std::string>(),
+    test_support::expect_eq(
+        fixture.call("get_export_status", Json {{"run_id", second_id}})["data"]["state"].get<std::string>(),
         std::string {"cancelled"},
         "and ends as cancelled");
 
@@ -215,8 +219,7 @@ auto test_export_in_the_window() -> void {
     test_support::expect_true(!third["data"]["run"]["in_window"].get<bool>(), "other chapters run in the background");
     test_support::expect_true(!third["warnings"].empty(), "and the agent is told why");
     same["output_directory"] = path_to_utf8(fixture.root.path() / "fourth");
-    const Json fourth =
-        fixture.call("start_export", Json {{"jobs", Json::array({same})}, {"in_background", true}});
+    const Json fourth = fixture.call("start_export", Json {{"jobs", Json::array({same})}, {"in_background", true}});
     test_support::expect_true(!fourth["data"]["run"]["in_window"].get<bool>(), "the background can be asked for");
 }
 
@@ -242,8 +245,8 @@ auto test_frames() -> void {
     test_support::expect_eq(Fixture::error(fixture.call("get_frames", fixture.here())),
         std::string {"INVALID_ARGUMENT"},
         "frames need a time or a cut");
-    test_support::expect_eq(
-        Fixture::error(fixture.call("get_frames", fixture.here(Json {{"cuts", Json::array({Json {{"chapter", "c99"}}})}}))),
+    test_support::expect_eq(Fixture::error(fixture.call(
+                                "get_frames", fixture.here(Json {{"cuts", Json::array({Json {{"chapter", "c99"}}})}}))),
         std::string {"INVALID_ARGUMENT"},
         "and a chapter that is there");
     fixture.window->frames = false;

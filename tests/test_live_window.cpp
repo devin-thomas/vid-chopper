@@ -85,8 +85,8 @@ struct Desk {
             .address = live->address(), .process_id = static_cast<u64>(QCoreApplication::applicationPid())};
     }
 
-    [[nodiscard]] auto ask(live::LiveClient& agent, const std::string& method, Json params = Json::object())
-        -> live::Answer {
+    [[nodiscard]] auto ask(
+        live::LiveClient& agent, const std::string& method, Json params = Json::object()) -> live::Answer {
         return as_agent([&]() { return agent.ask(endpoint, method, params); });
     }
     [[nodiscard]] auto id(const int index) const -> std::string {
@@ -124,8 +124,7 @@ struct Desk {
         for (auto index = size_t {0}; index < shown.size(); ++index) {
             const InlineEdit* field = name_field(*shown[index]);
             if (shown[index]->chapter_id() != document->ids()[index]
-                || (!field->isModified()
-                    && field->text() != utf8_to_qstring(document->chapters()[index].name))) {
+                || (!field->isModified() && field->text() != utf8_to_qstring(document->chapters()[index].name))) {
                 return false;
             }
         }
@@ -178,7 +177,8 @@ auto test_typing_survives_an_agent(const QString& video) -> void {
         "edit",
         Json {{"base_revision", (*state.data)["revision"]},
             {"operations",
-                Json::array({Json {{"op", "remove"}, {"id", desk.id(0)}}, Json {{"op", "split"}, {"at", "00:00:28.000"}}})}});
+                Json::array(
+                    {Json {{"op", "remove"}, {"id", desk.id(0)}}, Json {{"op", "split"}, {"at", "00:00:28.000"}}})}});
     test_support::expect_true(edit.ok(), "the agent can edit elsewhere meanwhile");
     test_support::expect_true(field->hasFocus() && field->text() == "My own na", "the typing goes on");
     QTest::keyClicks(field, "me");
@@ -198,7 +198,8 @@ auto test_typing_survives_an_agent(const QString& video) -> void {
         Json {{"base_revision", (*again.data)["revision"]},
             {"operations", Json::array({Json {{"op", "remove"}, {"id", desk.id(1)}}})}});
     test_support::expect_true(removal.ok(), "the agent removes it");
-    QTest::keyClick(desk.window->focusWidget() == nullptr ? desk.window.get() : desk.window->focusWidget(), Qt::Key_Return);
+    QTest::keyClick(
+        desk.window->focusWidget() == nullptr ? desk.window.get() : desk.window->focusWidget(), Qt::Key_Return);
     test_support::expect_eq(desk.document->count(), names_before - 1, "it is gone");
     for (const ChapterSegment& chapter : desk.document->chapters()) {
         test_support::expect_true(chapter.name.find("lost") == std::string::npos, "its text lands on no other chapter");
@@ -346,7 +347,8 @@ auto agent_session(const live::Endpoint endpoint,
 auto test_everybody_at_once(const QString& video, const int seconds, const u64 seed) -> void {
     auto desk = Desk {video};
     auto random = std::mt19937_64 {seed};
-    const auto below = [&random](const int limit) -> int { return static_cast<int>(random() % static_cast<u64>(limit)); };
+    const auto below = [&random](
+                           const int limit) -> int { return static_cast<int>(random() % static_cast<u64>(limit)); };
     auto observed = Observed {};
 
     auto changes = u64 {0};
@@ -405,8 +407,7 @@ auto test_everybody_at_once(const QString& video, const int seconds, const u64 s
                 QApplication::processEvents(QEventLoop::AllEvents, 3);
             }
             for (const ChangeRecord& change : desk.document->history().changes_since(held_at)) {
-                test_support::expect_true(
-                    !holds || change.origin.is_person(), "nobody changes anything during a drag");
+                test_support::expect_true(!holds || change.origin.is_person(), "nobody changes anything during a drag");
             }
             QTest::mouseRelease(desk.filmstrip, Qt::LeftButton, {}, grip);
             drags += holds ? 1 : 0;
@@ -474,8 +475,9 @@ auto measure_paint(const QString& video, const int edits) -> void {
     const u64 length = desk.document->duration_ms() / 255;
     for (auto index = u64 {0}; index < 255; ++index) {
         const auto time = [](const u64 ms) { return std::format("00:00:{:02}.{:03}", ms / 1000, ms % 1000); };
-        chapters.push_back(
-            {{"name", std::format("Chapter {}", index + 1)}, {"start", time(index * length)}, {"end", time((index + 1) * length)}});
+        chapters.push_back({{"name", std::format("Chapter {}", index + 1)},
+            {"start", time(index * length)},
+            {"end", time((index + 1) * length)}});
     }
     desk.document->set_rules(0, 255);
     const live::Answer state = desk.ask(claude, "state");
@@ -502,7 +504,8 @@ auto measure_paint(const QString& video, const int edits) -> void {
                         Json::array({Json {{"op", "rename"},
                             {"id", ids[static_cast<size_t>(edit * 37) % 255]},
                             {"name", std::format("Edit {}", edit)}}})}});
-            whole.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count());
+            whole.push_back(
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count());
             if (!answer.ok() || !(*answer.data)["shown"].get<bool>()) {
                 return false;
             }
@@ -515,8 +518,9 @@ auto measure_paint(const QString& video, const int edits) -> void {
     std::ranges::sort(shown);
     std::ranges::sort(whole);
     const size_t last = shown.size() * 99 / 100;
-    std::cout << std::format("255 chapters, {} edits: painted after {} ms (median), {} ms (99 of 100), {} ms (slowest); "
-                             "whole call {:.1f} ms, {:.1f} ms, {:.1f} ms\n",
+    std::cout << std::format(
+        "255 chapters, {} edits: painted after {} ms (median), {} ms (99 of 100), {} ms (slowest); "
+        "whole call {:.1f} ms, {:.1f} ms, {:.1f} ms\n",
         edits,
         shown[shown.size() / 2],
         shown[last],
@@ -571,8 +575,19 @@ auto main(int argc, char* argv[]) -> int {
     const QString video = folder.filePath("talk.mp4");
     const ProcessResult made = run_process(ProcessRequest {
         .executable = "ffmpeg",
-        .arguments = {"-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=30", "-c:v", "libx264", "-preset",
-            "ultrafast", "-pix_fmt", "yuv420p", qstring_to_utf8(video)},
+        .arguments = {"-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=640x360:r=30:d=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            qstring_to_utf8(video)},
         .timeout = 60s,
     });
     if (!made.ok()) {

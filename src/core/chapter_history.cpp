@@ -188,7 +188,8 @@ auto ChapterHistory::perform(
                 return {};
             },
             [&](const SplitChapter& split) -> std::string {
-                const std::optional<size_t> added = split_chapter(next.chapters, split.milliseconds, minimum_length_ms_);
+                const std::optional<size_t> added =
+                    split_chapter(next.chapters, split.milliseconds, minimum_length_ms_);
                 if (!added.has_value()) {
                     return std::format("A split at {} is outside every chapter or leaves one half shorter than {} s.",
                         format_millisecond_timecode(split.milliseconds),
@@ -213,9 +214,8 @@ auto ChapterHistory::perform(
                 return {};
             },
             [&](const AddChapter& add) -> std::string {
-                const auto after = std::ranges::find_if(next.chapters, [&add](const ChapterSegment& chapter) -> bool {
-                    return chapter.start_ms > add.chapter.start_ms;
-                });
+                const auto after = std::ranges::find_if(next.chapters,
+                    [&add](const ChapterSegment& chapter) -> bool { return chapter.start_ms > add.chapter.start_ms; });
                 const std::ptrdiff_t offset = after - next.chapters.begin();
                 next.chapters.insert(after, add.chapter);
                 next.ids.insert(next.ids.begin() + offset, ++last_id_);
@@ -316,8 +316,10 @@ auto ChapterHistory::apply(const ChapterBatch& batch) -> BatchResult {
         if (known) {
             continue;
         }
-        std::string message = std::format(
-            "Chapter {} (\"{}\"): {}", problem.chapter_index + 1, next.chapters[problem.chapter_index].name, problem.message);
+        std::string message = std::format("Chapter {} (\"{}\"): {}",
+            problem.chapter_index + 1,
+            next.chapters[problem.chapter_index].name,
+            problem.message);
         if (stale) {
             return conflict({}, "The chapters changed since. " + message);
         }
@@ -334,9 +336,8 @@ auto ChapterHistory::apply(const ChapterBatch& batch) -> BatchResult {
     const std::optional<size_t> kept = current_->selected < 0
         ? std::nullopt
         : position_of(next.ids, current_->ids[static_cast<size_t>(current_->selected)]);
-    next.selected = kept.has_value()
-        ? static_cast<int>(*kept)
-        : std::clamp(current_->selected, 0, static_cast<int>(next.chapters.size()) - 1);
+    next.selected = kept.has_value() ? static_cast<int>(*kept)
+                                     : std::clamp(current_->selected, 0, static_cast<int>(next.chapters.size()) - 1);
     if (batch.select_touched) {
         for (auto index = size_t {0}; index < next.ids.size(); ++index) {
             if (std::ranges::find(changes, next.ids[index]) != changes.end()) {
@@ -384,7 +385,8 @@ auto ChapterHistory::push(SnapshotPointer next, ChangeRecord record, const int g
         steps_.back().record.revision = record.revision;
         return;
     }
-    steps_.push_back(Step {.record = std::move(record), .before = before, .after = std::move(next), .gesture = gesture});
+    steps_.push_back(
+        Step {.record = std::move(record), .before = before, .after = std::move(next), .gesture = gesture});
     ++position_;
     if (steps_.size() > maximum_steps) {
         steps_.pop_front();

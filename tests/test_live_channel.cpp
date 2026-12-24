@@ -42,7 +42,8 @@ auto test_request_and_reply() -> void {
     test_support::expect_true(listed != endpoints.end(), "the window can be found");
     const std::string address = server.address();
     server.stop();
-    test_support::expect_true(call(address, "hello", 1s).status == CallStatus::NotFound, "nothing is there after it closes");
+    test_support::expect_true(
+        call(address, "hello", 1s).status == CallStatus::NotFound, "nothing is there after it closes");
     const std::vector<Endpoint> left = list_endpoints();
     test_support::expect_true(
         std::ranges::find(left, address, &Endpoint::address) == left.end(), "and it is not listed any more");

@@ -44,10 +44,18 @@ auto test_edit_session() -> void {
     test_support::expect_eq(error_of(shown), std::string {}, "the window can be read");
     const auto revision = shown.document["data"]["revision"].get<std::string>();
     const auto chapter = shown.document["data"]["chapters"][0]["id"].get<std::string>();
-    const std::string operations =
-        Json::array({Json {{"op", "rename"}, {"id", chapter}, {"name", "Intro"}}}).dump();
-    const Run edited = run({"edit", "--window", id, "--as", "Tester", "--base-revision", revision, "--label", "Name it",
-        "--operations", operations});
+    const std::string operations = Json::array({Json {{"op", "rename"}, {"id", chapter}, {"name", "Intro"}}}).dump();
+    const Run edited = run({"edit",
+        "--window",
+        id,
+        "--as",
+        "Tester",
+        "--base-revision",
+        revision,
+        "--label",
+        "Name it",
+        "--operations",
+        operations});
     test_support::expect_eq(error_of(edited), std::string {}, "and edited");
     test_support::expect_true(edited.document["data"]["shown"].get<bool>(), "the reply comes after the paint");
     test_support::expect_eq(window.chapters()[0].name, std::string {"Intro"}, "the window has the edit");
@@ -55,9 +63,11 @@ auto test_edit_session() -> void {
     const Run stale = run({"edit", "--window", id, "--base-revision", revision, "--operations", operations});
     test_support::expect_eq(error_of(stale), std::string {"EDIT_CONFLICT"}, "a stale edit is refused");
     test_support::expect_true(stale.code == CliExitCode::ValidationError, "with exit code 1");
+    test_support::expect_eq(error_of(run({"undo", "--window", id, "--as", "Somebody"})),
+        std::string {"NOTHING_TO_UNDO"},
+        "undo goes by name");
     test_support::expect_eq(
-        error_of(run({"undo", "--window", id, "--as", "Somebody"})), std::string {"NOTHING_TO_UNDO"}, "undo goes by name");
-    test_support::expect_eq(error_of(run({"undo", "--window", id, "--as", "Tester"})), std::string {}, "each call is one");
+        error_of(run({"undo", "--window", id, "--as", "Tester"})), std::string {}, "each call is one");
     test_support::expect_eq(window.chapters()[0].name, std::string {"One"}, "the edit is gone");
     test_support::expect_eq(
         error_of(run({"select", chapter, "--edge", "end", "--window", id})), std::string {}, "a chapter can be shown");
@@ -75,8 +85,9 @@ auto test_output_and_export() -> void {
         window.finish_export("succeeded");
     }};
     const Run exported = run({"export", "--window", id, "--wait", "30"});
-    test_support::expect_eq(
-        exported.document["data"]["export"]["state"].get<std::string>(), std::string {"succeeded"}, "and followed to the end");
+    test_support::expect_eq(exported.document["data"]["export"]["state"].get<std::string>(),
+        std::string {"succeeded"},
+        "and followed to the end");
 }
 
 auto test_mistakes() -> void {

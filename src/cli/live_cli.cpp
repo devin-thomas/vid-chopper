@@ -96,9 +96,8 @@ struct Options {
 // Every option takes a value, and an unknown one is refused: a typo must not change what a command does.
 [[nodiscard]] auto parse_options(const std::vector<std::string>& arguments) -> Options {
     constexpr auto everywhere = std::array<std::string_view, 3> {"--window", "--source", "--as"};
-    constexpr auto output =
-        std::array<std::string_view, 8> {"--output-directory", "--container", "--audio", "--encoder", "--crf", "--cq",
-            "--preset", "--threads"};
+    constexpr auto output = std::array<std::string_view, 8> {
+        "--output-directory", "--container", "--audio", "--encoder", "--crf", "--cq", "--preset", "--threads"};
     const auto allowed = std::map<std::string_view, std::vector<std::string_view>> {
         {"list", {}},
         {"open", {}},
@@ -108,8 +107,16 @@ struct Options {
         {"select", {"--edge"}},
         {"output", {output.begin(), output.end()}},
         {"export",
-            {"--revision", "--wait", "--output-directory", "--container", "--audio", "--encoder", "--crf", "--cq",
-                "--preset", "--threads"}},
+            {"--revision",
+                "--wait",
+                "--output-directory",
+                "--container",
+                "--audio",
+                "--encoder",
+                "--crf",
+                "--cq",
+                "--preset",
+                "--threads"}},
         {"cancel", {}},
         {"frames", {"--save-to", "--cut", "--at", "--width"}},
     };
@@ -121,7 +128,8 @@ struct Options {
     options.command = arguments[1];
     const auto command = allowed.find(options.command);
     if (command == allowed.end()) {
-        options.error = std::format("There is no command '{}'. `VidChopperCLI live --help` lists them.", options.command);
+        options.error =
+            std::format("There is no command '{}'. `VidChopperCLI live --help` lists them.", options.command);
         return options;
     }
     for (auto index = size_t {2}; index < arguments.size(); ++index) {
@@ -145,8 +153,9 @@ struct Options {
     const size_t expected = options.command == "open" || options.command == "select" ? 1 : 0;
     if (options.values.size() != expected) {
         options.error = options.command == "open" ? "Name one video: live open <video>."
-            : options.command == "select"         ? "Name one chapter: live select <chapter-id>."
-                                                  : std::format("'live {}' takes no '{}'.", options.command, options.values.front());
+            : options.command == "select"
+            ? "Name one chapter: live select <chapter-id>."
+            : std::format("'live {}' takes no '{}'.", options.command, options.values.front());
     }
     return options;
 }
@@ -321,8 +330,8 @@ private:
         }
         Json data = live::describe_window(opened.window->state);
         data["started_app"] = opened.started_app;
-        return succeeded(std::move(data),
-            opened.warning.empty() ? std::vector<std::string> {} : std::vector {opened.warning});
+        return succeeded(
+            std::move(data), opened.warning.empty() ? std::vector<std::string> {} : std::vector {opened.warning});
     }
 
     [[nodiscard]] auto show(const live::OpenWindow& window) -> Result {
@@ -341,7 +350,8 @@ private:
                 {},
                 std::chrono::seconds {one_wait_seconds + 10});
             if (!answer.ok() || answer.data->value("changed", false) || left <= one_wait_seconds) {
-                return answer.ok() ? succeeded(live::describe_window(*answer.data)) : Result {.failure = answer.failure};
+                return answer.ok() ? succeeded(live::describe_window(*answer.data))
+                                   : Result {.failure = answer.failure};
             }
         }
     }
@@ -401,7 +411,8 @@ private:
     }
 
     [[nodiscard]] auto frames() -> Result {
-        const std::optional<i64> width = parse_number(options_.text("--width", std::to_string(live::default_frame_width)));
+        const std::optional<i64> width =
+            parse_number(options_.text("--width", std::to_string(live::default_frame_width)));
         if (!options_.has("--save-to") || !width.has_value()) {
             return failed(width.has_value() ? "Name a folder with --save-to." : "--width must be a whole number.");
         }
@@ -441,7 +452,8 @@ private:
             file.write(frame.jpeg.data(), static_cast<std::streamsize>(frame.jpeg.size()));
             file.close();
             if (!file) {
-                return failed(std::format("The frame could not be saved to {}.", path_to_utf8(path)), "PERMISSION_DENIED");
+                return failed(
+                    std::format("The frame could not be saved to {}.", path_to_utf8(path)), "PERMISSION_DENIED");
             }
             saved.push_back(Json {
                 {"path", path_to_utf8(path)},

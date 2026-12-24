@@ -233,8 +233,7 @@ auto load_app_settings(QSettings& settings) -> SettingsLoadResult {
     values.confirm_remove_chapters = load_boolean(
         settings, "confirmations/confirmRemoveChapters", values.confirm_remove_chapters, result.diagnostics);
     values.confirm_exit = load_boolean(settings, "confirmations/confirmExit", values.confirm_exit, result.diagnostics);
-    values.agents_see_frames =
-        load_boolean(settings, "agents/seeFrames", values.agents_see_frames, result.diagnostics);
+    values.agents_see_frames = load_boolean(settings, "agents/seeFrames", values.agents_see_frames, result.diagnostics);
 
     result.values.zoom_percent = ZoomPolicy::clamp(load_integer<int>(settings,
         "ui/zoomPercent",

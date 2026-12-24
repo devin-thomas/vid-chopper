@@ -153,7 +153,7 @@ check_text_policy() {
     fi
 
     status=0
-    matches="$(git -C "$REPO_ROOT" grep -n -E '#include[[:space:]]*[<"]Q[^>"]*[>"]' -- src/core src/services src/request src/acquisition src/cli src/mcp)" || status=$?
+    matches="$(git -C "$REPO_ROOT" grep -n -E '#include[[:space:]]*[<"]Q[^>"]*[>"]' -- src/core src/services src/request src/acquisition src/live src/cli src/mcp)" || status=$?
     grep_status_ok "$status" || fail "Static policy checks" "git grep failed while checking the Qt-free boundary."
     if [[ -n "$matches" ]]; then
         fail "Static policy checks" "Qt-free boundary violations:" "$matches"

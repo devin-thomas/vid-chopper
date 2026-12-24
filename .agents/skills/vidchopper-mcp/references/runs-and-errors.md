@@ -6,6 +6,7 @@
 - [Status fields](#status-fields)
 - [Result fields](#result-fields)
 - [Error codes](#error-codes)
+- [Window error codes](#window-error-codes)
 - [Limits](#limits)
 
 ## Run states
@@ -18,7 +19,8 @@ final state. If a run finishes before your cancel arrives, you see its real fina
 
 `get_export_status` returns `data` with: `state`, `terminal`, `percent` (0 to 100 from the planned clip lengths),
 `phase`, `clips` (`requested`, `published`, `running`, `failed`, `cancelled`, `not_started`), `current`,
-`messages`, `error_count`, `queue_position` while queued, `retry_after_seconds`, `summary` once final.
+`messages`, `error_count`, `queue_position` while queued, `retry_after_seconds`, `summary` once final, and `in_window`.
+`in_window` true means the export runs in the open window: it goes on when this session ends.
 While `terminal` is false, call again with `wait_seconds` set to `retry_after_seconds` (up to 30).
 
 ## Result fields
@@ -68,6 +70,24 @@ manifest is `created`. A manifest failure leaves the clips in place and the run 
 | `SHUTTING_DOWN` | The server is stopping. | Reconnect in a new session. |
 | `RESULT_TOO_LARGE` | The answer exceeds the server's size limit. | Ask for fewer clips with `segment_limit`. |
 | `INTERNAL_ERROR` | A fault in the server. | Report `message`; do not retry blindly. |
+
+## Window error codes
+
+| Code | Meaning | Do |
+| --- | --- | --- |
+| `NO_WINDOW` | No window is open, or none shows this video. | `open_in_window` when the user wants to see it, else work without a window. |
+| `SEVERAL_WINDOWS` | More than one fits. | Pass `window` with an id from the details. |
+| `EDIT_CONFLICT` | The user or another agent changed one of these chapters after your revision. Nothing was changed. | Read the chapters in `details`, keep what they did, and edit again from the revision there. |
+| `INVALID_EDIT` | An operation cannot be done. `details.operation` counts from 1. Nothing was changed. | Fix it. |
+| `NOTHING_TO_UNDO` | The latest change is not yours. | Make a new edit. |
+| `EXPORTING` | The window is exporting. | Follow it, or `cancel_export`. |
+| `UNSAVED_CHANGES` | The window holds edits that were not saved. | Ask the user, or save or export first. |
+| `PERSON_BUSY` | The user is moving a cut. | Try again. |
+| `AGENTS_STOPPED` | The user pressed Stop. | Stop and tell them. |
+| `FRAMES_OFF`, `FRAMES_UNAVAILABLE` | The user turned frames off, or none could be read. | Work from times and names. |
+| `WINDOW_CLOSED`, `WINDOW_NOT_RESPONDING` | The window went away, or is busy. | `get_window` before you repeat an edit. |
+| `APP_NOT_FOUND` | The desktop app is not installed with this server. | Ask the user to open VidChopper. |
+| `VERSION_MISMATCH` | The app and the server are different versions. | Tell the user which to update. |
 
 `error.retryable` is true when changing the request (for example the destination) can work.
 

@@ -73,8 +73,9 @@ auto run_status_schema() -> Json {
                 true},
             {"plan_id", schema::string_type("The plan this run was started from.", 1, 128), false},
             {"in_window",
-                schema::boolean_type("True when the export runs in the open VidChopper window. The person sees it there, and it "
-                                     "goes on when this session ends."),
+                schema::boolean_type(
+                    "True when the export runs in the open VidChopper window. The person sees it there, and it "
+                    "goes on when this session ends."),
                 true},
             {"retry_after_seconds",
                 schema::integer_type("Call get_export_status again with wait_seconds set to this. Absent when the run "

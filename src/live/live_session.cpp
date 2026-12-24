@@ -46,8 +46,7 @@ constexpr auto tag_letters = std::string_view {"0123456789abcdefghijklmnopqrstuv
 }
 
 [[nodiscard]] auto is_change(const std::string_view method) -> bool {
-    constexpr auto methods =
-        std::array<std::string_view, 6> {"edit", "undo", "open", "output", "export", "mark_saved"};
+    constexpr auto methods = std::array<std::string_view, 6> {"edit", "undo", "open", "output", "export", "mark_saved"};
     return std::ranges::find(methods, method) != methods.end();
 }
 
@@ -173,8 +172,8 @@ auto LiveSession::on_agents_changed(std::function<void()> callback) -> void {
     agents_changed_ = std::move(callback);
 }
 
-auto LiveSession::request(const u64 connection, const std::string_view line, ReplyFunction reply, const Time now)
-    -> void {
+auto LiveSession::request(
+    const u64 connection, const std::string_view line, ReplyFunction reply, const Time now) -> void {
     now_ = now;
     const auto refuse = [&reply](const std::string_view error, std::string message, const bool retryable = false) {
         reply(failure_reply(
@@ -188,7 +187,8 @@ auto LiveSession::request(const u64 connection, const std::string_view line, Rep
     if (message["live"].get<i64>() != protocol_version) {
         const bool window_is_older = message["live"].get<i64>() > protocol_version;
         refuse(code::version_mismatch,
-            std::format("The open window is VidChopper {} and speaks another version than the agent's tools. Update {}.",
+            std::format(
+                "The open window is VidChopper {} and speaks another version than the agent's tools. Update {}.",
                 options_.app_version,
                 window_is_older ? "the app, then open it again" : "the VidChopper command line and MCP server"));
         return;
@@ -257,8 +257,8 @@ auto LiveSession::run(Call call, const Time now) -> void {
     if (call.method == "attend") {
         note(call.caller, {}, now);
         ++agents_[call.caller.id].attending;
-        attendances_.push_back(Attendance {
-            .connection = call.connection, .agent = call.caller.id, .reply = std::move(call.reply)});
+        attendances_.push_back(
+            Attendance {.connection = call.connection, .agent = call.caller.id, .reply = std::move(call.reply)});
         announce_agents();
         return;
     }
@@ -339,10 +339,9 @@ auto LiveSession::run(Call call, const Time now) -> void {
         return;
     }
     // export
-    if (call.params.contains("revision")
-        && parse_revision(call.params, "revision") != editor_->history().revision()) {
-        call.reply(failure_reply(conflict(BatchResult {.message = "The chapters changed since."},
-            parse_revision(call.params, "revision"))));
+    if (call.params.contains("revision") && parse_revision(call.params, "revision") != editor_->history().revision()) {
+        call.reply(failure_reply(
+            conflict(BatchResult {.message = "The chapters changed since."}, parse_revision(call.params, "revision"))));
         return;
     }
     if (const Json output = call.params.value("output", Json::object()); !output.empty()) {
@@ -361,8 +360,7 @@ auto LiveSession::run(Call call, const Time now) -> void {
 auto LiveSession::run_edit(Call call, const Time now) -> void {
     const ParsedOperations parsed = parse_operations(call.params.value("operations", Json {}));
     if (!parsed.error.empty()) {
-        call.reply(
-            failure_reply(Failure {.code = std::string {code::invalid_request}, .message = parsed.error}));
+        call.reply(failure_reply(Failure {.code = std::string {code::invalid_request}, .message = parsed.error}));
         return;
     }
     if (text_of(call.params, "base_revision").empty()) {
@@ -611,7 +609,8 @@ auto LiveSession::advance(const Time now) -> void {
 
 auto LiveSession::next_deadline() const -> std::optional<Time> {
     auto next = std::optional<Time> {};
-    const auto consider = [&next](const Time time) -> void { next = next.has_value() ? (std::min)(*next, time) : time; };
+    const auto consider = [&next](
+                              const Time time) -> void { next = next.has_value() ? (std::min)(*next, time) : time; };
     if (!waiting_.empty() && !opening_.has_value()) {
         consider(waiting_.front().received + maximum_hold);
     }

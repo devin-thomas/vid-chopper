@@ -47,10 +47,11 @@ constexpr auto maximum_wait_seconds = i64 {30};
 }
 
 // A run is followed the same way wherever it runs: in this server, or in the open window.
-[[nodiscard]] auto status_of(const ToolContext& context, const std::string& run_id, const std::stop_token stop_token)
-    -> std::optional<RunStatus> {
+[[nodiscard]] auto status_of(const ToolContext& context,
+    const std::string& run_id,
+    const std::stop_token stop_token) -> std::optional<RunStatus> {
     return WindowRuns::owns(run_id) && context.window_runs ? context.window_runs->status(run_id, stop_token)
-                                                          : context.runs->status(run_id);
+                                                           : context.runs->status(run_id);
 }
 
 [[nodiscard]] auto policy_for(const ToolContext& context) -> Json {
@@ -163,9 +164,9 @@ constexpr auto maximum_wait_seconds = i64 {30};
 }
 
 [[nodiscard]] auto same_chapters(const ResolvedExportJob& job, const std::vector<ChapterSegment>& chapters) -> bool {
-    return std::ranges::equal(job.segments, chapters, [](const PlannedExportSegment& planned, const ChapterSegment& open) {
-        return planned.chapter == open;
-    });
+    return std::ranges::equal(job.segments,
+        chapters,
+        [](const PlannedExportSegment& planned, const ChapterSegment& open) { return planned.chapter == open; });
 }
 
 // Starts the export in the window. The window exports the chapters it shows at this revision, or refuses.
@@ -288,9 +289,8 @@ constexpr auto maximum_wait_seconds = i64 {30};
             && arguments["jobs"][0]["chapter_source"]["kind"] == "window") {
             const live::FoundWindow found = context.windows->find(
                 live::WindowChoice {.source = parse_local_path(arguments["jobs"][0]["source"])}, stop_token);
-            return found.window.has_value()
-                ? start_in_window(context, *found.window, arguments["jobs"][0], stop_token)
-                : window_failure(found.failure);
+            return found.window.has_value() ? start_in_window(context, *found.window, arguments["jobs"][0], stop_token)
+                                            : window_failure(found.failure);
         }
         PlanningOutcome outcome = plan_request(context, arguments, stop_token);
         if (outcome.failure.has_value()) {
@@ -465,8 +465,8 @@ auto make_list_export_jobs_tool(std::shared_ptr<ToolContext> context) -> ToolDef
             auto in_window = size_t {0};
             // Exports in the window come first, and only on the first page.
             for (const RunStatus& status : cursor.empty() && context->window_runs
-                     ? context->window_runs->list(stop_token)
-                     : std::vector<RunStatus> {}) {
+                    ? context->window_runs->list(stop_token)
+                    : std::vector<RunStatus> {}) {
                 if ((!filter.has_value() || status.state == *filter) && runs.size() < maximum_list_limit) {
                     runs.push_back(run_status_json(status));
                     ++in_window;

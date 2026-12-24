@@ -65,8 +65,9 @@ The allowed edges are:
 | `services` | `core` and service ports | Qt, QObject, QString, QProcess, UI state |
 | `platform/windows` | service ports, `core`, Win32 | Qt or presentation policy |
 | `request` | `services`, `core` | Qt, `cli`, and `qt` adapter |
-| `cli` adapter | `request`, `services`, `core` | Qt and `qt` adapter |
-| `qt` adapter | `services`, `core`, Qt | `cli` adapter or duplicated workflow |
+| `live` | `services`, `core` | Qt, `cli`, `mcp` and `qt` adapter |
+| `cli` adapter | `live`, `request`, `services`, `core` | Qt and `qt` adapter |
+| `qt` adapter | `live`, `services`, `core`, Qt | `cli` adapter or duplicated workflow |
 | executables | adapters and concrete services | domain decisions or orchestration |
 
 The target build graph is `vidchopper_core <- vidchopper_services <- adapters <- executables`.

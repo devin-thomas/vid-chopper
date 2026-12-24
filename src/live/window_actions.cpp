@@ -29,9 +29,8 @@ constexpr auto frame_threads = size_t {4};
 // Adds the frames on both sides of a cut. Returns what is wrong with the choice, or nothing.
 [[nodiscard]] auto add_cut(const Json& state, const CutChoice& cut, std::vector<Frame>& frames) -> std::string {
     const Json chapters = state.value("chapters", Json::array());
-    const auto chapter = std::ranges::find_if(chapters, [&cut](const Json& candidate) -> bool {
-        return candidate.value("id", std::string {}) == cut.chapter;
-    });
+    const auto chapter = std::ranges::find_if(chapters,
+        [&cut](const Json& candidate) -> bool { return candidate.value("id", std::string {}) == cut.chapter; });
     if (chapter == chapters.end()) {
         return std::format("There is no chapter {} in the window. Read its chapters again.", cut.chapter);
     }
@@ -96,8 +95,7 @@ auto describe_window(const Json& state) -> Json {
 auto open_video(LiveClient& client, const OpenRequest& request, const std::stop_token stop_token) -> OpenResult {
     std::vector<OpenWindow> windows = client.windows(stop_token);
     if (!request.window.empty()) {
-        std::erase_if(
-            windows, [&request](const OpenWindow& window) -> bool { return window.id() != request.window; });
+        std::erase_if(windows, [&request](const OpenWindow& window) -> bool { return window.id() != request.window; });
         if (windows.empty()) {
             return OpenResult {.failure = no_window_failure()};
         }
@@ -108,8 +106,8 @@ auto open_video(LiveClient& client, const OpenRequest& request, const std::stop_
         return OpenResult {.window = std::move(*showing)};
     }
     // A window without a video, then the only window there is.
-    auto target = std::ranges::find_if(
-        windows, [](const OpenWindow& window) -> bool { return !window.source().has_value(); });
+    auto target =
+        std::ranges::find_if(windows, [](const OpenWindow& window) -> bool { return !window.source().has_value(); });
     if (target == windows.end() && windows.size() == 1) {
         target = windows.begin();
     }
@@ -164,8 +162,8 @@ auto read_frames(LiveClient& client, const FramesRequest& request, const std::st
         return refuse(wrong("Name times in the video, or cuts of the open window."));
     }
     if (request.width < minimum_frame_width || request.width > maximum_frame_width) {
-        return refuse(wrong(
-            std::format("Frames can be {} to {} pixels wide.", minimum_frame_width, maximum_frame_width)));
+        return refuse(
+            wrong(std::format("Frames can be {} to {} pixels wide.", minimum_frame_width, maximum_frame_width)));
     }
 
     const FoundWindow found = client.find(request.choice, stop_token);
@@ -200,9 +198,8 @@ auto read_frames(LiveClient& client, const FramesRequest& request, const std::st
         }
     }
     if (wanted.size() > maximum_frames) {
-        return refuse(wrong(std::format("That is {} frames. One call reads at most {}, and a cut takes two.",
-            wanted.size(),
-            maximum_frames)));
+        return refuse(wrong(std::format(
+            "That is {} frames. One call reads at most {}, and a cut takes two.", wanted.size(), maximum_frames)));
     }
 
     auto stills = StillService {request.ffmpeg, request.executor};
@@ -268,8 +265,8 @@ auto hint_for(const Failure& failure) -> std::string {
             "Work from the chapter times and names. Only the person can turn frames on, in VidChopper's Settings, Agents."},
         {code::frames_unavailable, "Check the times against the length of the video, and whether FFmpeg works."},
     }};
-    const auto found =
-        std::ranges::find(hints, std::string_view {failure.code}, &std::pair<std::string_view, std::string_view>::first);
+    const auto found = std::ranges::find(
+        hints, std::string_view {failure.code}, &std::pair<std::string_view, std::string_view>::first);
     return found == hints.end() ? std::string {} : std::string {found->second};
 }
 

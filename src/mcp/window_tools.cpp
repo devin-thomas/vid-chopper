@@ -88,9 +88,7 @@ constexpr auto maximum_wait_seconds = i64 {30};
         {"visible", schema::boolean_type("False when the window is hidden or minimised."), true},
         {"source", schema::string_type("The open video. Absent when none is open.", 1, maximum_path_characters), false},
         {"duration", schema::string_type("Length of the video as HH:MM:SS.mmm.", 1, 32), false},
-        {"revision",
-            revision_type("Pass this as base_revision to edit_chapters. Every change gives a new one."),
-            true},
+        {"revision", revision_type("Pass this as base_revision to edit_chapters. Every change gives a new one."), true},
         {"chapters", live_chapters_schema("The chapters as the person sees them now, in order."), true},
         {"selected", schema::string_type("Id of the chapter the person is looking at.", 2, 24), false},
         {"unsaved_changes",
@@ -154,8 +152,7 @@ struct Asked {
         return Asked {.failure = window_failure(found.failure)};
     }
     context.windows->attend(found.window->endpoint);
-    live::Answer answer =
-        context.windows->ask(found.window->endpoint, method, std::move(parameters), stop_token);
+    live::Answer answer = context.windows->ask(found.window->endpoint, method, std::move(parameters), stop_token);
     if (!answer.ok()) {
         return Asked {.window = std::move(found.window), .failure = window_failure(answer.failure)};
     }
@@ -183,13 +180,14 @@ struct Asked {
                 "Split the chapter at this time. name is for the second half."),
             schema::object_type({{"op", schema::const_type("remove"), true}, {"id", chapter_id_type(), true}},
                 "Remove a chapter. That part of the video is then not exported."),
-            schema::object_type(
-                {{"op", schema::const_type("add"), true}, {"name", name, true}, {"start", time, true}, {"end", time, true}},
+            schema::object_type({{"op", schema::const_type("add"), true},
+                                    {"name", name, true},
+                                    {"start", time, true},
+                                    {"end", time, true}},
                 "Add a chapter where there is a gap."),
-            schema::object_type({{"op", schema::const_type("replace"), true},
-                                    {"chapters",
-                                        schema::array_type(chapter, maximum_chapters, "All chapters, in order.", 1),
-                                        true}},
+            schema::object_type(
+                {{"op", schema::const_type("replace"), true},
+                    {"chapters", schema::array_type(chapter, maximum_chapters, "All chapters, in order.", 1), true}},
                 "Replace the whole list."),
         },
         "One change.");
@@ -198,8 +196,7 @@ struct Asked {
 // ---- Frames -------------------------------------------------------------------------------------------------
 
 [[nodiscard]] auto base64(const std::string_view bytes) -> std::string {
-    constexpr auto letters =
-        std::string_view {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
+    constexpr auto letters = std::string_view {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
     auto result = std::string {};
     result.reserve((bytes.size() + 2) / 3 * 4);
     for (auto index = size_t {0}; index < bytes.size(); index += 3) {
@@ -224,7 +221,8 @@ struct Asked {
         .use_gui_config = true,
         .config_options = options,
     });
-    const bool app_allows = !app.ok() || !app.loaded.loaded_gui_settings || app.loaded.export_settings.agents_see_frames;
+    const bool app_allows =
+        !app.ok() || !app.loaded.loaded_gui_settings || app.loaded.export_settings.agents_see_frames;
     return base.settings.agents_see_frames && app_allows;
 }
 
@@ -323,9 +321,7 @@ auto window_failure(const live::Failure& failure) -> ToolOutcome {
 auto open_windows_schema() -> Json {
     return schema::array_type(schema::object_type({
                                   {"window", schema::string_type("Id of the window.", 1, 24), true},
-                                  {"source",
-                                      schema::string_type("The open video.", 1, maximum_path_characters),
-                                      false},
+                                  {"source", schema::string_type("The open video.", 1, maximum_path_characters), false},
                               }),
         maximum_windows_listed,
         "VidChopper windows the person has open. When one shows the video you work on, work in it with get_window and "
@@ -373,9 +369,8 @@ auto resolve_window_chapters(const ToolContext& context,
     return std::nullopt;
 }
 
-auto note_chapters_saved(const ToolContext& context,
-    const std::vector<ChapterSegment>& chapters,
-    const std::stop_token stop_token) -> void {
+auto note_chapters_saved(
+    const ToolContext& context, const std::vector<ChapterSegment>& chapters, const std::stop_token stop_token) -> void {
     if (!context.windows) {
         return;
     }
@@ -453,8 +448,8 @@ auto make_open_in_window_tool(std::shared_ptr<ToolContext> context) -> ToolDefin
             "Example: {\"source\":\"/Users/me/Videos/event.mp4\"}"),
         .data_schema = std::move(data),
         .annotations = ToolAnnotations {.title = "Open in the window", .read_only = false, .idempotent = true},
-        .handler = [context = std::move(context)](const Json& arguments,
-                       const std::stop_token stop_token) -> ToolOutcome { return run_open(*context, arguments, stop_token); },
+        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token stop_token)
+            -> ToolOutcome { return run_open(*context, arguments, stop_token); },
     };
 }
 
@@ -486,7 +481,8 @@ auto make_edit_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDefini
                     schema::array_type(edit_operation_schema(), maximum_operations, "Applied in order.", 1),
                     true},
                 {"label",
-                    schema::string_type("What this does, in a few words. The person sees it, for example in Undo.", 1, 120),
+                    schema::string_type(
+                        "What this does, in a few words. The person sees it, for example in Undo.", 1, 120),
                     false},
                 window_property(),
                 {"source", path_property_schema("Choose the window that has this video open."), false},
@@ -647,8 +643,10 @@ auto make_get_frames_tool(std::shared_ptr<ToolContext> context) -> ToolDefinitio
                         1),
                     false},
                 {"at",
-                    schema::array_type(
-                        schema::string_type("Time as HH:MM:SS.mmm.", 1, 32), live::maximum_frames, "Times in the video.", 1),
+                    schema::array_type(schema::string_type("Time as HH:MM:SS.mmm.", 1, 32),
+                        live::maximum_frames,
+                        "Times in the video.",
+                        1),
                     false},
                 {"source", path_property_schema("The video. Not needed when one window is open."), false},
                 {"width", schema::integer_type("Picture width in pixels. Default 480.", 160, 960), false},
@@ -658,20 +656,19 @@ auto make_get_frames_tool(std::shared_ptr<ToolContext> context) -> ToolDefinitio
         .data_schema = schema::object_type({
             {"source", schema::string_type("The video.", 1, maximum_path_characters), true},
             {"frames",
-                schema::array_type(schema::object_type({
-                                       {"image", schema::integer_type("Which of the images it is, from 1.", 1, 12), true},
-                                       {"time", schema::string_type("Time of the frame.", 1, 32), true},
-                                       {"shows", schema::string_type("What it is.", 1, 256), true},
-                                   }),
+                schema::array_type(
+                    schema::object_type({
+                        {"image", schema::integer_type("Which of the images it is, from 1.", 1, 12), true},
+                        {"time", schema::string_type("Time of the frame.", 1, 32), true},
+                        {"shows", schema::string_type("What it is.", 1, 256), true},
+                    }),
                     live::maximum_frames,
                     "The images that follow, in order."),
                 true},
         }),
         .annotations = ToolAnnotations {.title = "Look at frames", .read_only = true, .idempotent = true},
-        .handler = [context = std::move(context)](
-                       const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
-            return run_get_frames(*context, arguments, stop_token);
-        },
+        .handler = [context = std::move(context)](const Json& arguments, const std::stop_token stop_token)
+            -> ToolOutcome { return run_get_frames(*context, arguments, stop_token); },
     };
 }
 
@@ -689,8 +686,8 @@ auto register_window_tools(ToolRegistry& registry, const std::shared_ptr<ToolCon
                     return std::nullopt;
                 }
                 const ExportSettings settings = load_base_settings(*locked).settings;
-                const ToolDiscoveryResult tools = discover_media_tools(
-                    path_from_utf8(settings.ffmpeg_path), path_from_utf8(settings.ffprobe_path));
+                const ToolDiscoveryResult tools =
+                    discover_media_tools(path_from_utf8(settings.ffmpeg_path), path_from_utf8(settings.ffprobe_path));
                 return tools.ffprobe.ok() ? std::optional<Path> {tools.ffprobe.selected_path} : std::nullopt;
             });
     }

@@ -1,4 +1,4 @@
-VidChopper 1.5.0 for Linux x86-64
+VidChopper 2.0.0 for Linux x86-64
 =================================
 
 VidChopper cuts a video into chapters. It runs on Ubuntu 24.04 and 26.04
@@ -6,7 +6,7 @@ VidChopper cuts a video into chapters. It runs on Ubuntu 24.04 and 26.04
 
 Ubuntu package
 --------------
-    sudo apt install ./VidChopper-1.5.0-linux-x64.deb
+    sudo apt install ./VidChopper-2.0.0-linux-x64.deb
 
 It installs the app, the `vidchopper` command line, the `vidchopper-mcp`
 server for agents and the three agent skills under /opt/vidchopper, and adds
@@ -19,12 +19,12 @@ removes all of it. Your settings in ~/.config and your clips stay.
 
 AppImage
 --------
-    chmod +x VidChopper-1.5.0-linux-x64.AppImage
-    ./VidChopper-1.5.0-linux-x64.AppImage
+    chmod +x VidChopper-2.0.0-linux-x64.AppImage
+    ./VidChopper-2.0.0-linux-x64.AppImage
 
 The AppImage holds the app only and installs nothing. For the command line and
 the MCP server, use the .deb package or the archive
-VidChopper-1.5.0-linux-x64-cli.tar.gz.
+VidChopper-2.0.0-linux-x64-cli.tar.gz.
 
 FFmpeg
 ------

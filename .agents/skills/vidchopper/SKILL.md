@@ -3,18 +3,31 @@ name: vidchopper
 description: "Cut local videos into chapter clips with VidChopper, and connect an agent to the VidChopper installed on this computer. Use when the user mentions VidChopper, asks to connect or set it up, or asks to split, chop or cut a video into chapters, segments or clips. Start here: it chooses the command line or the MCP server, then continues with vidchopper-cli or vidchopper-mcp."
 license: MIT
 metadata:
-  vidchopper.skill-contract-version: "2"
-  vidchopper.product-version: "1.4.0"
+  vidchopper.skill-contract-version: "3"
+  vidchopper.product-version: "2.0.0"
 ---
 
 # VidChopper
 
 VidChopper cuts a local video into one clip per chapter. It runs on the user's computer, and so do you.
-Keep the video, ChapterFile, paths and clips there. If you run somewhere that cannot read the user's files,
-give the user the commands to run themselves and stop.
+It needs no account and no internet connection. If you run somewhere that cannot read the user's files, give the
+user the commands to run themselves and stop.
 
 Every VidChopper export is create-only: it never overwrites, replaces or deletes a file. A direct request to
 cut a video is enough permission. Run it, verify it, report it. Do not ask for a preview or a second yes.
+
+## Work where the user is looking
+
+The desktop app can be open while you work. Then you and the user share its window: they see each of your edits as
+you make it, can change things at the same time, and can undo your step. Work in the window when it already shows the
+video, or when the user wants to watch, see or check the edits. Both interfaces can do it:
+
+- MCP: `get_capabilities` lists open windows; continue with "Work in the open window" in
+  [vidchopper-mcp](../vidchopper-mcp/SKILL.md).
+- Command line: `VidChopperCLI live list`; continue with "Work in the open window" in
+  [vidchopper-cli](../vidchopper-cli/SKILL.md).
+
+Without a window everything works in the background, as below. Never open the app unless the user wants to see it.
 
 ## Choose the interface
 
@@ -31,6 +44,7 @@ cut a video is enough permission. Run it, verify it, report it. Do not ask for a
 | Structured or interactive work: chapters still to make, check or change (times typed in chat, an even split, a look at the video first) | MCP: [vidchopper-mcp](../vidchopper-mcp/SKILL.md) |
 | More than one video | MCP |
 | The user wants progress, status or a way to cancel | MCP |
+| Edits in the open window | MCP, or `VidChopperCLI live` when its tools are not visible |
 
 3. Still unsure: MCP when its tools are already visible in this session, otherwise the CLI.
 4. You chose the interface (step 2 or 3), it is not ready, and the other can do the job: use the other and tell
@@ -68,8 +82,9 @@ program is found, give the user the release page `https://vidchopper.app/release
 
 ## Check versions
 
-This skill matches VidChopper 1.4.0 or newer. Run `<program> --version` once.
+This skill matches VidChopper 2.0.0 or newer. Run `<program> --version` once.
 
+- 1.4.0 to 1.5.0: everything here works except the open window, `live`, `get_frames` and the chapter source `window`.
 - Older than 1.4.0: the command line has no safe mode. Do not pass it new flags and do not call that install
   non-destructive. Tell the user to update, or use the MCP server if it is 1.4.0 or newer.
 - The user asked for the earlier review-first workflow: use

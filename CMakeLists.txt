@@ -5,7 +5,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version for m
 
 project(
     VidChopper
-    VERSION 1.5.0
+    VERSION 2.0.0
     DESCRIPTION "Qt desktop app for splitting videos into chapter clips with ffmpeg"
     LANGUAGES CXX
 )
@@ -18,7 +18,7 @@ option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
 option(VIDCHOPPER_STATIC_RUNTIME "Link the C++ runtime into the executables, for the Linux package" OFF)
 option(VIDCHOPPER_BUILD_FUZZERS "Build the libFuzzer targets in tests/fuzz (Clang only)" OFF)
 set(VIDCHOPPER_SANITIZERS "" CACHE STRING "Sanitizers for every target, in the form -fsanitize takes (Clang and GCC)")
-set(VIDCHOPPER_DISPLAY_VERSION "1.5.0" CACHE STRING "User-facing version string")
+set(VIDCHOPPER_DISPLAY_VERSION "2.0.0" CACHE STRING "User-facing version string")
 
 if(APPLE)
     if(NOT "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")

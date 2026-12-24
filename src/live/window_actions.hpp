@@ -9,7 +9,8 @@
 #include <string>
 #include <vector>
 
-// What an agent does with a window that takes more than one request. The MCP server and the command line offer the same.
+// What an agent does with a window that takes more than one request. The MCP server and the command line offer the
+// same.
 namespace vidchopper::live {
 
 namespace code {
@@ -76,7 +77,8 @@ struct FramesResult {
 };
 
 // Reads the frames at the given times, and the two frames beside each given cut of the window.
-[[nodiscard]] auto read_frames(LiveClient& client, const FramesRequest& request, std::stop_token stop_token) -> FramesResult;
+[[nodiscard]] auto read_frames(
+    LiveClient& client, const FramesRequest& request, std::stop_token stop_token) -> FramesResult;
 
 // The next thing to do about a failure, in one sentence for an agent. Empty when the message says it all.
 [[nodiscard]] auto hint_for(const Failure& failure) -> std::string;

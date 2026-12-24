@@ -1,17 +1,15 @@
 ---
 name: vidchopper-cli
-description: Run VidChopperCLI in create-only safe mode (--non-destructive) to cut a local video into chapter clips, and check the clips afterwards. Use when the user asks for the VidChopper command line or CLI, or when the vidchopper skill picks the command line for a quick one-shot cut from a ChapterFile, from chapters embedded in the video, or from times the user gave.
+description: Run VidChopperCLI in create-only safe mode (--non-destructive) to cut a local video into chapter clips, check the clips afterwards, and edit chapters live in the open VidChopper window (VidChopperCLI live). Use when the user asks for the VidChopper command line or CLI, or when the vidchopper skill picks the command line for a quick one-shot cut from a ChapterFile, from chapters embedded in the video, or from times the user gave.
 license: MIT
 metadata:
-  vidchopper.skill-contract-version: "2"
-  vidchopper.cli-version: "1.4.0"
+  vidchopper.skill-contract-version: "3"
+  vidchopper.cli-version: "2.0.0"
   vidchopper.chapterfile-schema-version: "1"
   vidchopper.export-manifest-schema-version: "1"
 ---
 
 # VidChopper CLI
-
-Keep the video, ChapterFile, paths, clips and manifests on the user's computer. Never upload them.
 
 Run every export with `--non-destructive`. That mode only creates new files: nothing that exists is overwritten,
 replaced, skipped or renamed, no settings file is written, and nothing asks for confirmation. The user's request to
@@ -21,7 +19,7 @@ cut the video is the permission. Do not ask for a preview or a second yes.
 
 1. Find it: `VidChopperCLI` (Windows `VidChopperCLI.exe`), or `vidchopper` on macOS. If you cannot, follow the
    Connect section of the `vidchopper` skill.
-2. Run `VidChopperCLI --version`. This skill needs 1.4.0 or newer, whose `--help` lists `--non-destructive`.
+2. Run `VidChopperCLI --version`. `live` needs 2.0.0. The rest needs 1.4.0, whose `--help` lists `--non-destructive`.
    An older program has no safe mode: do not use it with these flags and do not call it non-destructive. Tell the
    user to update, or use the `vidchopper-mcp` skill if the MCP server is 1.4.0 or newer.
 3. FFmpeg and ffprobe 6.1 through 9.x must be installed. `VidChopperCLI agent status` reports them. Give the user
@@ -56,6 +54,28 @@ VidChopperCLI "/Videos/talk.mp4" "/Videos/talk.chapters.json" --non-destructive 
 Run `--dry-run --non-destructive` only when the user asks to see the plan first. It creates nothing and lists
 every path and collision.
 
+## Work in the open window
+
+`VidChopperCLI live` works in the VidChopper window the user has open. They see each edit as you make it. Use it when
+the window shows the video, or when they want to watch. Every command prints one JSON document with `ok`.
+
+```sh
+VidChopperCLI live list
+VidChopperCLI live open "/Videos/talk.mp4"
+VidChopperCLI live show
+VidChopperCLI live edit --base-revision k3f9a-12 --label "Name the chapters" --operations '[{"op":"rename","id":"c1","name":"Intro"}]'
+VidChopperCLI live export --output-directory "/Videos/talk clips" --wait 600
+```
+
+1. `live show` gives the chapters with their ids and the `revision` to edit from.
+2. Send related changes in one `live edit`: all apply or none, and the user undoes them in one step. The reply comes
+   when the change is on their screen, with the next `revision`.
+3. `EDIT_CONFLICT` means the user changed one of those chapters first. Nothing was changed. `error.details` has the
+   newest chapters and revision: keep what the user did and decide again.
+4. `AGENTS_STOPPED` means the user pressed Stop. Stop, and tell them.
+
+[references/live.md](references/live.md) has every command, operation and error.
+
 ## Handle a collision
 
 Exit `1` with `error.code` `OUTPUT_COLLISION` means a planned path is taken. Nothing was created.
@@ -79,6 +99,7 @@ A manifest that fails to write leaves the clips in place. Report both facts.
 
 ## Load only what you need
 
+- [references/live.md](references/live.md): working in the open window.
 - [references/cli.md](references/cli.md): every flag, settings files, encoders, folders of videos, exit codes, older
   versions.
 - [references/chapterfile.md](references/chapterfile.md): the ChapterFile format and writing one from typed times.

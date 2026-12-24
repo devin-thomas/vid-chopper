@@ -279,7 +279,8 @@ auto test_reply_waits_for_the_paint() -> void {
     auto claude = Agent {.id = "claude"};
     desk.read(claude);
     const u64 state = desk.send(claude, "state");
-    test_support::expect_eq(desk.replies[state]["data"]["selected"], Json(first_id(desk)), "the state names the choice");
+    test_support::expect_eq(
+        desk.replies[state]["data"]["selected"], Json(first_id(desk)), "the state names the choice");
     const u64 edit = desk.edit(claude, rename(first_id(desk), "Intro"));
     test_support::expect_eq(desk.name(0), std::string {"Intro"}, "the edit is made at once");
     test_support::expect_eq(desk.error(edit), std::string {"none"}, "but the reply waits");
@@ -390,8 +391,7 @@ auto test_waiting_for_the_person() -> void {
     desk.editor.person("Mine");
     desk.session.changed(desk.now);
     test_support::expect_true(desk.replies[wait]["data"]["changed"].get<bool>(), "the person's edit ends the wait");
-    const u64 quiet =
-        desk.send(claude, "wait", Json {{"revision", desk.session.revision_text()}, {"seconds", 5}});
+    const u64 quiet = desk.send(claude, "wait", Json {{"revision", desk.session.revision_text()}, {"seconds", 5}});
     desk.now += Time {5000};
     desk.session.advance(desk.now);
     test_support::expect_true(!desk.replies[quiet]["data"]["changed"].get<bool>(), "a quiet wait ends on time");
@@ -418,7 +418,8 @@ auto test_stop_and_presence() -> void {
     desk.session.stop_agents(desk.now);
     desk.editor.stopped = true;
     test_support::expect_eq(desk.error(attendance), std::string {"AGENTS_STOPPED"}, "Stop ends the connection");
-    test_support::expect_eq(desk.error(desk.send(claude, "state")), std::string {"AGENTS_STOPPED"}, "and refuses reads");
+    test_support::expect_eq(
+        desk.error(desk.send(claude, "state")), std::string {"AGENTS_STOPPED"}, "and refuses reads");
     test_support::expect_true(desk.session.agents(desk.now).empty(), "nobody is here");
     desk.editor.stopped = false;
     desk.session.allow_agents();
@@ -442,7 +443,8 @@ auto test_open_and_export_rules() -> void {
     const u64 behind = desk.edit(claude, rename(first_id(desk), "Intro"));
     desk.editor.open_now();
     desk.editor.opened({});
-    test_support::expect_eq(desk.error(behind), std::string {"EDIT_CONFLICT"}, "an edit for the video before is refused");
+    test_support::expect_eq(
+        desk.error(behind), std::string {"EDIT_CONFLICT"}, "an edit for the video before is refused");
     desk.paint();
     test_support::expect_eq(desk.error(open), std::string {}, "the video is open");
 
@@ -453,8 +455,9 @@ auto test_open_and_export_rules() -> void {
     const u64 started = desk.send(claude, "export", Json {{"revision", claude.revision}});
     desk.paint();
     test_support::expect_eq(desk.error(started), std::string {}, "the export starts");
-    test_support::expect_eq(
-        desk.error(desk.edit(claude, rename(first_id(desk), "Intro"))), std::string {"EXPORTING"}, "no edits during it");
+    test_support::expect_eq(desk.error(desk.edit(claude, rename(first_id(desk), "Intro"))),
+        std::string {"EXPORTING"},
+        "no edits during it");
     desk.editor.video_open = false;
     desk.editor.is_exporting = false;
     test_support::expect_eq(
@@ -475,7 +478,8 @@ auto test_bad_requests() -> void {
     test_support::expect_eq(raw("{\"live\":1,\"method\":\"edit\"}"),
         std::string {"INVALID_ARGUMENT"},
         "a request without a sender never passes for the person");
-    test_support::expect_eq(raw("{\"live\":1,\"caller\":3,\"params\":[]}"), std::string {"INVALID_ARGUMENT"}, "odd types");
+    test_support::expect_eq(
+        raw("{\"live\":1,\"caller\":3,\"params\":[]}"), std::string {"INVALID_ARGUMENT"}, "odd types");
     test_support::expect_eq(desk.error(desk.send(claude, "format_disk")), std::string {"INVALID_ARGUMENT"}, "unknown");
     for (const Json& operations : {Json::array(),
              Json {{"op", "rename"}},
@@ -710,7 +714,8 @@ private:
             if (reply.is_null()) {
                 continue;
             }
-            const Json& body = reply["ok"].get<bool>() ? reply["data"] : reply["error"].value("details", Json::object());
+            const Json& body =
+                reply["ok"].get<bool>() ? reply["data"] : reply["error"].value("details", Json::object());
             if (body.contains("shown") && body["shown"].get<bool>()) {
                 const std::string revision = body["revision"].get<std::string>();
                 test_support::expect_true(
@@ -775,8 +780,8 @@ auto explore(std::vector<int>& path, const size_t depth, const int part, const i
     }
 }
 
-[[nodiscard]] auto number_after(const std::vector<std::string>& arguments, const std::string_view name, const int fallback)
-    -> int {
+[[nodiscard]] auto number_after(
+    const std::vector<std::string>& arguments, const std::string_view name, const int fallback) -> int {
     for (auto index = size_t {0}; index + 1 < arguments.size(); ++index) {
         if (arguments[index] == name) {
             auto value = fallback;

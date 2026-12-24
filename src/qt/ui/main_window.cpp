@@ -991,7 +991,8 @@ void MainWindow::open_command_box() {
 void MainWindow::show_about() {
     QMessageBox::about(this,
         "About VidChopper",
-        QStringLiteral("VidChopper %1\n\nSplits a video into one file per chapter. Your videos stay on this computer.")
+        QStringLiteral(
+            "VidChopper %1\n\nSplits a video into one file per chapter. It needs no account and no internet connection.")
             .arg(QStringLiteral(VIDCHOPPER_DISPLAY_VERSION)));
 }
 

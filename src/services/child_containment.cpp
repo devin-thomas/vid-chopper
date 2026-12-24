@@ -47,7 +47,8 @@ auto install_job_object() -> ContainmentStatus {
     }
     auto limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {};
     limits.BasicLimitInformation.LimitFlags =
-        // The desktop app may leave the job: the person keeps working in it after the agent has gone. FFmpeg never asks to.
+        // The desktop app may leave the job: the person keeps working in it after the agent has gone. FFmpeg never asks
+        // to.
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
     if (SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) == FALSE) {
         const DWORD code = GetLastError();

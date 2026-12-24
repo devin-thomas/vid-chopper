@@ -32,9 +32,8 @@ public:
 
     [[nodiscard]] auto status(std::string_view run_id, std::stop_token stop_token) -> std::optional<RunStatus>;
     // Waits until the export has made real progress, ends, or the time is up.
-    [[nodiscard]] auto wait(std::string_view run_id,
-        std::chrono::seconds timeout,
-        std::stop_token stop_token) -> std::optional<RunStatus>;
+    [[nodiscard]] auto wait(
+        std::string_view run_id, std::chrono::seconds timeout, std::stop_token stop_token) -> std::optional<RunStatus>;
     [[nodiscard]] auto result(std::string_view run_id,
         size_t segment_offset,
         size_t segment_limit,

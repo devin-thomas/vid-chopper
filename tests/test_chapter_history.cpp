@@ -38,10 +38,8 @@ const auto agent = EditOrigin {.id = "a", .name = "Agent"};
 const auto other_agent = EditOrigin {.id = "b", .name = "Other"};
 
 [[nodiscard]] auto batch(const ChapterHistory& history, std::vector<ChapterOperation> operations) -> ChapterBatch {
-    return ChapterBatch {.base_revision = history.revision(),
-        .origin = agent,
-        .label = "Batch",
-        .operations = std::move(operations)};
+    return ChapterBatch {
+        .base_revision = history.revision(), .origin = agent, .label = "Batch", .operations = std::move(operations)};
 }
 
 auto rename_by_person(ChapterHistory& history, const size_t index, const std::string& name) -> void {
@@ -79,8 +77,8 @@ auto test_invalid_batch_changes_nothing() -> void {
         batch(history, {RenameChapter {.id = ids[0], .name = "Intro"}, RenameChapter {.id = 99, .name = "Nobody"}}));
     test_support::expect_true(result.status == BatchStatus::Invalid, "an unknown chapter is refused");
     test_support::expect_true(result.operation == size_t {1}, "the failing operation is named");
-    const BatchResult overlap = history.apply(
-        batch(history, {AddChapter {.chapter = {.name = "Extra", .start_ms = 10000, .end_ms = 15000}}}));
+    const BatchResult overlap =
+        history.apply(batch(history, {AddChapter {.chapter = {.name = "Extra", .start_ms = 10000, .end_ms = 15000}}}));
     test_support::expect_true(overlap.status == BatchStatus::Invalid, "a chapter over another one is refused");
     const BatchResult blank = history.apply(batch(history, {RenameChapter {.id = ids[1], .name = "  "}}));
     test_support::expect_true(blank.status == BatchStatus::Invalid, "a blank name is refused");
@@ -93,8 +91,8 @@ auto test_conflicts() -> void {
     const auto ids = history.ids();
     const ChapterBatch stale_same = batch(history, {RenameChapter {.id = ids[0], .name = "Intro"}});
     const ChapterBatch stale_other = batch(history, {RenameChapter {.id = ids[2], .name = "Outro"}});
-    const ChapterBatch stale_cut = batch(
-        history, {MoveChapterEdge {.id = ids[1], .edge = ChapterEdge::Start, .milliseconds = 22000}});
+    const ChapterBatch stale_cut =
+        batch(history, {MoveChapterEdge {.id = ids[1], .edge = ChapterEdge::Start, .milliseconds = 22000}});
     const ChapterBatch stale_list = batch(history, {ReplaceChapters {.chapters = three_chapters()}});
     rename_by_person(history, 0, "Mine");
 
@@ -278,7 +276,8 @@ auto person_edit(Random& random, ChapterHistory& history) -> bool {
         chapters[index].name = std::format("P{}", random.below(50));
         return history.edit("Rename", chapters, ids, chosen);
     case 1:
-        move_edge(chapters, index, random.below(2) == 0 ? ChapterEdge::Start : ChapterEdge::End, random.below(61) * 1000);
+        move_edge(
+            chapters, index, random.below(2) == 0 ? ChapterEdge::Start : ChapterEdge::End, random.below(61) * 1000);
         return history.edit("Change time", chapters, ids, chosen);
     case 2:
         if (const auto added = split_chapter(chapters, random.below(61) * 1000, 1000); added.has_value()) {
@@ -406,7 +405,8 @@ auto run_session(const u64 seed, Counts& counts) -> void {
         test_support::expect_true(!changed || history.revision() > revision, "every change is a new revision");
         test_support::expect_true(history.revision() <= revision + 1, "and only one");
         test_support::expect_eq(history.chapters().size(), history.ids().size(), "every chapter has an id");
-        test_support::expect_true(history.selected() >= 0 && history.selected() < static_cast<int>(history.ids().size()),
+        test_support::expect_true(
+            history.selected() >= 0 && history.selected() < static_cast<int>(history.ids().size()),
             "a chapter is chosen");
         test_support::expect_eq(history.can_undo(), !model.undo.empty(), "undo is offered when it works");
         test_support::expect_eq(history.can_redo(), !model.redo.empty(), "redo too");
@@ -418,8 +418,8 @@ auto run_session(const u64 seed, Counts& counts) -> void {
     }
 }
 
-[[nodiscard]] auto number_after(const std::vector<std::string>& arguments, const std::string_view name, const u64 fallback)
-    -> u64 {
+[[nodiscard]] auto number_after(
+    const std::vector<std::string>& arguments, const std::string_view name, const u64 fallback) -> u64 {
     for (auto index = size_t {0}; index + 1 < arguments.size(); ++index) {
         if (arguments[index] == name) {
             auto value = fallback;

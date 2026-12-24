@@ -15,8 +15,8 @@ namespace {
 using live::Json;
 
 constexpr auto run_prefix = std::string_view {"run_window_"};
-// A wait ends when the export has moved on by this many points, as for the runs of this server. An answer for every clip
-// would cost an agent a turn each.
+// A wait ends when the export has moved on by this many points, as for the runs of this server. An answer for every
+// clip would cost an agent a turn each.
 constexpr auto reported_progress = 25;
 
 [[nodiscard]] auto utc_text(const std::chrono::system_clock::time_point time) -> std::string {
@@ -64,9 +64,8 @@ auto finish(RunResult& result, const std::chrono::system_clock::time_point start
 
 } // namespace
 
-WindowRuns::WindowRuns(std::shared_ptr<live::LiveClient> client,
-    ProcessExecutor executor,
-    std::function<std::optional<Path>()> ffprobe)
+WindowRuns::WindowRuns(
+    std::shared_ptr<live::LiveClient> client, ProcessExecutor executor, std::function<std::optional<Path>()> ffprobe)
     : client_ {std::move(client)}
     , executor_ {std::move(executor)}
     , ffprobe_ {std::move(ffprobe)} {
@@ -311,7 +310,8 @@ auto WindowRuns::result(const std::string_view run_id,
     return page;
 }
 
-auto WindowRuns::cancel(const std::string_view run_id, const std::stop_token stop_token) -> std::optional<CancelOutcome> {
+auto WindowRuns::cancel(
+    const std::string_view run_id, const std::stop_token stop_token) -> std::optional<CancelOutcome> {
     std::optional<Record> record = refreshed(run_id, stop_token);
     if (!record.has_value()) {
         return std::nullopt;
