@@ -635,17 +635,25 @@ auto host(const QString& video,
     QTest::keyClick(field, Qt::Key_Return);
     note("person", "named the first chapter");
     static_cast<void>(watch([&]() { return agent_edits > 0; }, seconds * 1000));
-    pause(1500);
-    auto dragged = false;
-    if (desk.document->count() > 2) {
-        const QPoint grip = desk.cut_position(2);
+    // The second change comes while the agent plans its export, after it has looked at the window again.
+    auto own_cuts = Json::array();
+    for (const auto& [cut, wait] : {std::pair {2, 1500}, std::pair {3, 3500}}) {
+        pause(wait);
+        if (cut >= desk.document->count()) {
+            continue;
+        }
+        const ChapterId moved = desk.document->ids()[static_cast<size_t>(cut)];
+        const QPoint grip = desk.cut_position(cut);
         QTest::mousePress(desk.filmstrip, Qt::LeftButton, {}, grip);
-        dragged = desk.document->is_held();
         for (auto step = 1; step <= 8; ++step) {
             QTest::mouseMove(desk.filmstrip, grip + QPoint {step, 0});
             pause(60);
         }
         QTest::mouseRelease(desk.filmstrip, Qt::LeftButton, {}, grip + QPoint {8, 0});
+        if (const int place = desk.document->index_of(moved); place >= 0) {
+            own_cuts.push_back(
+                live::chapter_json(desk.document->chapters()[static_cast<size_t>(place)], moved)["start"]);
+        }
         note("person", "moved a cut");
     }
     const auto exported = [&]() {
@@ -670,7 +678,7 @@ auto host(const QString& video,
     test_support::expect_true(file.open(QIODevice::WriteOnly), "the result can be written");
     file.write(QByteArray::fromStdString(Json {{"agent_edits", agent_edits},
         {"exported", finished},
-        {"dragged", dragged},
+        {"own_cuts", own_cuts},
         {"own_name", own_name},
         {"chapters", chapters},
         {"events", events}}.dump(2)));

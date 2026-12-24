@@ -36,6 +36,7 @@ auto register_window_tools(ToolRegistry& registry, const std::shared_ptr<ToolCon
 [[nodiscard]] auto resolve_window_chapters(const ToolContext& context,
     const Json& source,
     Json& chapter_source,
+    std::vector<std::string>& warnings,
     std::stop_token stop_token) -> std::optional<ToolOutcome>;
 
 // Tells every window that shows exactly these chapters of this video that they are saved now.

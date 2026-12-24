@@ -158,6 +158,8 @@ private:
     [[nodiscard]] auto revision_token(Revision revision) const -> std::string;
     [[nodiscard]] auto state() const -> Json;
     [[nodiscard]] auto conflict(const BatchResult& result, std::optional<Revision> base) const -> Failure;
+    // What everybody but this agent changed after a revision, oldest first.
+    [[nodiscard]] auto changes_by_others(Revision base, const EditOrigin& caller) const -> Json;
     auto note(const EditOrigin& caller, std::string action, Time now) -> void;
     auto announce_agents() -> void;
 

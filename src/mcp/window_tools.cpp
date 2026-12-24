@@ -49,6 +49,10 @@ constexpr auto maximum_wait_seconds = i64 {30};
         {"start", schema::string_type("Start as HH:MM:SS.mmm.", 1, 32), true},
         {"end", schema::string_type("End as HH:MM:SS.mmm.", 1, 32), true},
         {"output_name", schema::string_type("Clip name, when it is not the chapter name.", 0, 1024), false},
+        {"edited_by_person",
+            schema::boolean_type("True when the person named this chapter or moved one of its cuts. Keep it that way, "
+                                 "unless they ask for something else."),
+            false},
     });
 }
 
@@ -153,7 +157,14 @@ struct Asked {
     }
     context.windows->attend(found.window->endpoint);
     live::Answer answer = context.windows->ask(found.window->endpoint, method, std::move(parameters), stop_token);
+    // These answers hold every change the agent does not know of. The others only name the revision.
+    if (answer.ok() && (method == "state" || method == "wait" || method == "edit" || method == "undo")) {
+        context.windows->shown_to_agent(found.window->id(), (*answer.data)["revision"]);
+    }
     if (!answer.ok()) {
+        if (answer.failure.details.is_object()) {
+            context.windows->shown_to_agent(found.window->id(), answer.failure.details.value("revision", Json {}));
+        }
         return Asked {.window = std::move(found.window), .failure = window_failure(answer.failure)};
     }
     return Asked {.window = std::move(found.window), .data = std::move(answer.data)};
@@ -279,6 +290,7 @@ struct Asked {
     }
     context.windows->attend(result.window->endpoint);
     Json data = live::describe_window(result.window->state);
+    context.windows->shown_to_agent(result.window->id(), data["revision"]);
     data["started_app"] = result.started_app;
     return tool_success(
         std::move(data), result.warning.empty() ? std::vector<std::string> {} : std::vector {result.warning});
@@ -349,6 +361,7 @@ auto open_windows_json(const ToolContext& context, const std::stop_token stop_to
 auto resolve_window_chapters(const ToolContext& context,
     const Json& source,
     Json& chapter_source,
+    std::vector<std::string>& warnings,
     const std::stop_token stop_token) -> std::optional<ToolOutcome> {
     if (chapter_source.value("kind", std::string {}) != "window") {
         return std::nullopt;
@@ -366,6 +379,10 @@ auto resolve_window_chapters(const ToolContext& context,
         chapters.push_back(chapter_json(chapter));
     }
     chapter_source = Json {{"kind", "inline"}, {"chapters", std::move(chapters)}};
+    if (std::string changed = context.windows->changed_since_shown(*found.window, stop_token); !changed.empty()) {
+        warnings.push_back(std::move(changed));
+        context.windows->shown_to_agent(found.window->id(), found.window->state["revision"]);
+    }
     return std::nullopt;
 }
 
@@ -388,8 +405,8 @@ auto make_get_window_tool(std::shared_ptr<ToolContext> context) -> ToolDefinitio
     return ToolDefinition {
         .name = "get_window",
         .description =
-            "Read the VidChopper window the person has open: the video, the chapters with their ids, the revision to "
-            "edit from, what is selected, problems, output settings and the state of its export. Pass wait_seconds "
+            "Read the VidChopper window the person has open: the video, the chapters with their ids and whether the "
+            "person edited them, the revision to edit from, what is selected, problems, output settings and the state of its export. Pass wait_seconds "
             "with since_revision to wait until the person changes something. Errors: NO_WINDOW (none is open), "
             "SEVERAL_WINDOWS (pass window), AGENTS_STOPPED (the person does not want agents in it now). "
             "Example arguments: {}",
@@ -459,6 +476,15 @@ auto make_edit_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDefini
         {"changed", live_chapters_schema("The chapters this edit changed or added, as they are now."), true},
         {"removed", schema::array_type(chapter_id_type(), maximum_chapters, "Ids that are gone."), true},
         {"chapter_count", schema::integer_type("Chapters after the edit.", 1, 1000), true},
+        {"changes_by_others",
+            schema::array_type(schema::object_type({
+                                   {"revision", revision_type("The revision after the change."), true},
+                                   {"by", schema::string_type("person, or the name of an agent.", 0, 256), true},
+                                   {"change", schema::string_type("What was changed.", 0, 256), true},
+                               }),
+                1000,
+                "Changes to other chapters since base_revision that you have not seen. Keep them."),
+            false},
     };
     for (schema::Property& property : shown_properties()) {
         properties.push_back(std::move(property));

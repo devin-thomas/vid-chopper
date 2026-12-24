@@ -2,7 +2,7 @@
 """A real agent and a scripted person in one VidChopper window.
 
 The window is the shipped one, hosted by vidchopper_test_live_window --host. The person types a chapter name before the
-agent's first edit and moves a cut after it. The agent is `claude -p` with Haiku, which gets a plain request and the
+agent's first edit and moves two cuts after it. The agent is `claude -p` with Haiku, which gets a plain request and the
 VidChopper MCP server, and nothing that explains live editing beyond what the server itself says.
 
   live.py --window BIN --mcp BIN --video FILE --transcript FILE --out DIR [--record] [--repeat N] < key
@@ -141,6 +141,8 @@ def run(options, number, key):
     checks = {
         "the agent edited the open window": seen["agent_edits"] > 0,
         "the person's chapter name stayed": any(chapter["name"] == seen["own_name"] for chapter in seen["chapters"]),
+        "the person's cuts stayed": len(seen["own_cuts"]) == 2
+        and set(seen["own_cuts"]) <= {chapter["start"] for chapter in seen["chapters"]},
         "between 5 and 8 chapters": 5 <= len(seen["chapters"]) <= 8,
         "every edit was on the screen before its reply": bool(made) and all(edit.get("shown") for edit in made),
         "the export ran in the window": seen["exported"],

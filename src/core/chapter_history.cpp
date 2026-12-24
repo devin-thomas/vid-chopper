@@ -447,4 +447,17 @@ auto ChapterHistory::changes_since(const Revision revision) const -> std::vector
     return result;
 }
 
+auto ChapterHistory::edited_by_person() const -> std::vector<ChapterId> {
+    auto result = std::vector<ChapterId> {};
+    for (auto index = size_t {0}; index < position_; ++index) {
+        const Step& step = steps_[index];
+        if (step.record.origin.is_person()) {
+            const std::vector<ChapterId> changed =
+                differences(step.before->chapters, step.before->ids, step.after->chapters, step.after->ids);
+            result.insert(result.end(), changed.begin(), changed.end());
+        }
+    }
+    return result;
+}
+
 } // namespace vidchopper

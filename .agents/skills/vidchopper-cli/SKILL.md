@@ -67,7 +67,8 @@ VidChopperCLI live edit --base-revision k3f9a-12 --label "Name the chapters" --o
 VidChopperCLI live export --output-directory "/Videos/talk clips" --wait 600
 ```
 
-1. `live show` gives the chapters with their ids and the `revision` to edit from.
+1. `live show` gives the chapters with their ids and the `revision` to edit from. `edited_by_person` marks a chapter
+   the user named or cut: keep its name and times, unless they ask for something else.
 2. Send related changes in one `live edit`: all apply or none, and the user undoes them in one step. The reply comes
    when the change is on their screen, with the next `revision`.
 3. `EDIT_CONFLICT` means the user changed one of those chapters first. Nothing was changed. `error.details` has the

@@ -148,6 +148,20 @@ auto test_undo_belongs_to_its_author() -> void {
     test_support::expect_true(history.undo(), "the person can undo everything");
 }
 
+auto test_what_the_person_edited() -> void {
+    auto history = opened();
+    const auto ids = history.ids();
+    static_cast<void>(history.apply(batch(history, {RenameChapter {.id = ids[1], .name = "By an agent"}})));
+    test_support::expect_true(history.edited_by_person().empty(), "an agent's edit is not the person's");
+    rename_by_person(history, 0, "Mine");
+    test_support::expect_true(history.edited_by_person() == std::vector {ids[0]}, "the person named the first");
+    static_cast<void>(history.apply(batch(history, {RenameChapter {.id = ids[2], .name = "Beside it"}})));
+    test_support::expect_true(history.edited_by_person() == std::vector {ids[0]}, "which other edits do not change");
+    static_cast<void>(history.undo());
+    static_cast<void>(history.undo());
+    test_support::expect_true(history.edited_by_person().empty(), "an undone edit does not count");
+}
+
 auto test_gestures_and_clean_state() -> void {
     auto history = opened();
     test_support::expect_true(history.is_clean(), "a new video is clean");
@@ -444,6 +458,7 @@ auto main(int argc, char* argv[]) -> int {
         test_conflicts();
         test_existing_mistake_does_not_block();
         test_undo_belongs_to_its_author();
+        test_what_the_person_edited();
         test_gestures_and_clean_state();
         test_step_limit();
         auto counts = Counts {};

@@ -157,6 +157,8 @@ public:
 
     // The changes after `revision`, oldest first. Only the last ones are kept.
     [[nodiscard]] auto changes_since(Revision revision) const -> std::vector<ChangeRecord>;
+    // The chapters that hold an edit of the person which was not undone, in no order.
+    [[nodiscard]] auto edited_by_person() const -> std::vector<ChapterId>;
 
 private:
     struct Snapshot {

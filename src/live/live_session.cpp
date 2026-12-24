@@ -98,8 +98,13 @@ auto LiveSession::state() const -> Json {
     json["revision"] = revision_text();
     json["export_sequence"] = editor_->export_sequence();
     auto chapters = Json::array();
+    const std::vector<ChapterId> by_person = history.edited_by_person();
     for (auto index = size_t {0}; index < history.chapters().size(); ++index) {
-        chapters.push_back(chapter_json(history.chapters()[index], history.ids()[index]));
+        Json chapter = chapter_json(history.chapters()[index], history.ids()[index]);
+        if (std::ranges::find(by_person, history.ids()[index]) != by_person.end()) {
+            chapter["edited_by_person"] = true;
+        }
+        chapters.push_back(std::move(chapter));
     }
     json["chapters"] = std::move(chapters);
     json["selected"] = nullptr;
@@ -138,6 +143,20 @@ auto LiveSession::conflict(const BatchResult& result, const std::optional<Revisi
                 {"chapters", now["chapters"]},
             },
     };
+}
+
+auto LiveSession::changes_by_others(const Revision base, const EditOrigin& caller) const -> Json {
+    auto changes = Json::array();
+    for (const ChangeRecord& change : editor_->history().changes_since(base)) {
+        if (change.origin.id != caller.id) {
+            changes.push_back(Json {
+                {"revision", revision_token(change.revision)},
+                {"by", change.origin.is_person() ? "person" : change.origin.name},
+                {"change", change.label},
+            });
+        }
+    }
+    return changes;
 }
 
 auto LiveSession::announce_agents() -> void {
@@ -251,7 +270,11 @@ auto LiveSession::run(Call call, const Time now) -> void {
 
     if (call.method == "state") {
         // Looking is not working here: an agent that searches for its window looks at all of them.
-        call.reply(success_reply(state()));
+        Json now_open = state();
+        if (const std::optional<Revision> since = parse_revision(call.params, "since"); since.has_value()) {
+            now_open["changes"] = changes_by_others(*since, call.caller);
+        }
+        call.reply(success_reply(std::move(now_open)));
         return;
     }
     if (call.method == "attend") {
@@ -416,14 +439,17 @@ auto LiveSession::run_edit(Call call, const Time now) -> void {
             removed.push_back(chapter_id_text(id));
         }
     }
-    reply_when_shown(call,
-        Json {
-            {"applied", result.status == BatchStatus::Applied},
-            {"changed", std::move(changed)},
-            {"removed", std::move(removed)},
-            {"chapter_count", history.chapters().size()},
-        },
-        now);
+    auto data = Json {
+        {"applied", result.status == BatchStatus::Applied},
+        {"changed", std::move(changed)},
+        {"removed", std::move(removed)},
+        {"chapter_count", history.chapters().size()},
+    };
+    // The edit did not touch them, but the agent does not know of them yet.
+    if (Json others = changes_by_others(*base, call.caller); !others.empty()) {
+        data["changes_by_others"] = std::move(others);
+    }
+    reply_when_shown(call, std::move(data), now);
 }
 
 auto LiveSession::reply_when_shown(const Call& call, Json data, const Time now) -> void {

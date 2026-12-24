@@ -41,6 +41,10 @@ in the MCP server, where it ends with the server.
 A plan works the same way: `start_export` with its `plan_id` makes the planned files in the window. When a person changed
 the chapters since a plan of the window's chapters, it answers `PLAN_STALE` and creates nothing.
 
+An export of the open video with other chapters than the window shows is refused with `WINDOW_DIFFERS`, unless
+`in_background: true` asks for it. `plan_export`, `validate_chapters` and `start_export` add a warning when somebody
+changed the window after the agent last read it, and `edit_chapters` lists such changes in `changes_by_others`.
+
 The run of a window export is followed with the same tools as any other. Its status has `in_window: true`.
 
 ## Connection

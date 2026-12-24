@@ -287,7 +287,7 @@ auto plan_request(
     planned.from_window = jobs.size() == 1 && jobs[0]["chapter_source"]["kind"] == "window";
     for (Json& job : jobs) {
         if (std::optional<ToolOutcome> failure =
-                resolve_window_chapters(context, job["source"], job["chapter_source"], stop_token);
+                resolve_window_chapters(context, job["source"], job["chapter_source"], planned.warnings, stop_token);
             failure.has_value()) {
             return PlanningOutcome {.failure = std::move(failure)};
         }

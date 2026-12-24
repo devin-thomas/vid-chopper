@@ -362,8 +362,9 @@ auto make_validate_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDe
             const VideoMetadata& metadata = probe.probe->metadata;
             Json chapter_source = arguments["chapter_source"];
             const auto given_kind = chapter_source["kind"].get<std::string>();
+            auto warnings = std::vector<std::string> {};
             if (std::optional<ToolOutcome> failure =
-                    resolve_window_chapters(*context, arguments["source"], chapter_source, stop_token);
+                    resolve_window_chapters(*context, arguments["source"], chapter_source, warnings, stop_token);
                 failure.has_value()) {
                 return *failure;
             }
@@ -428,7 +429,7 @@ auto make_validate_chapters_tool(std::shared_ptr<ToolContext> context) -> ToolDe
             data["chapter_count"] = chapters.size();
             data["chapters"] = std::move(listed);
             data["errors"] = diagnostics_json(diagnostics);
-            return tool_success(std::move(data));
+            return tool_success(std::move(data), std::move(warnings));
         },
     };
 }

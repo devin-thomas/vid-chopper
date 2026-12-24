@@ -88,12 +88,18 @@ public:
     // Keeps a connection to the window open until this client goes away, so the window can show that the agent is here.
     auto attend(const Endpoint& window) -> void;
 
+    // The agent was given the chapters of this window as they were at this revision.
+    auto shown_to_agent(const std::string& window, const Json& revision) -> void;
+    // What others changed since then, as one sentence. Empty when nothing did, or when the agent was given none yet.
+    [[nodiscard]] auto changed_since_shown(const OpenWindow& window, std::stop_token stop_token = {}) -> std::string;
+
 private:
     [[nodiscard]] auto request_line(std::string_view method, const Json& params) -> std::string;
 
     std::mutex mutex_;
     Caller caller_;
     std::map<std::string, std::jthread> attendances_;
+    std::map<std::string, std::string> shown_;
 };
 
 [[nodiscard]] auto no_window_failure() -> Failure;

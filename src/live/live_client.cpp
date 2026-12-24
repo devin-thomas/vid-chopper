@@ -97,6 +97,35 @@ auto OpenWindow::chapters() const -> std::vector<ChapterSegment> {
     return result;
 }
 
+auto LiveClient::shown_to_agent(const std::string& window, const Json& revision) -> void {
+    if (revision.is_string()) {
+        const auto lock = std::scoped_lock {mutex_};
+        shown_[window] = revision.get<std::string>();
+    }
+}
+
+auto LiveClient::changed_since_shown(const OpenWindow& window, const std::stop_token stop_token) -> std::string {
+    auto shown = std::string {};
+    {
+        const auto lock = std::scoped_lock {mutex_};
+        const auto found = shown_.find(window.id());
+        if (found == shown_.end() || Json(found->second) == window.state["revision"]) {
+            return {};
+        }
+        shown = found->second;
+    }
+    const Answer answer = ask(window.endpoint, "state", Json {{"since", shown}}, stop_token);
+    auto changes = std::string {};
+    for (const Json& change : answer.ok() ? answer.data->value("changes", Json::array()) : Json::array()) {
+        const auto by = change.value("by", std::string {});
+        changes += (changes.empty() ? "" : ", ") + (by == "person" ? std::string {"the person"} : by) + ": "
+            + change.value("change", std::string {});
+    }
+    return changes.empty() ? std::string {}
+                           : "The window changed after you last read it (" + changes
+            + "). This uses the chapters as they are now. Keep what the person did: do not put your own values back.";
+}
+
 auto no_window_failure() -> Failure {
     return Failure {
         .code = std::string {code::no_window},

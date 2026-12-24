@@ -28,6 +28,8 @@ inline constexpr auto output_collision = std::string_view {"OUTPUT_COLLISION"};
 inline constexpr auto permission_denied = std::string_view {"PERMISSION_DENIED"};
 inline constexpr auto plan_not_found = std::string_view {"PLAN_NOT_FOUND"};
 inline constexpr auto plan_stale = std::string_view {"PLAN_STALE"};
+// The open window shows the video with other chapters than the export would make.
+inline constexpr auto window_differs = std::string_view {"WINDOW_DIFFERS"};
 inline constexpr auto queue_full = std::string_view {"QUEUE_FULL"};
 inline constexpr auto run_not_found = std::string_view {"RUN_NOT_FOUND"};
 inline constexpr auto run_limit_reached = std::string_view {"RUN_LIMIT_REACHED"};

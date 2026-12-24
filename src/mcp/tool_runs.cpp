@@ -175,6 +175,10 @@ constexpr auto maximum_wait_seconds = i64 {30};
     const live::OpenWindow& window,
     Json output,
     const std::stop_token stop_token) -> ToolOutcome {
+    auto warnings = std::vector<std::string> {};
+    if (std::string changed = context.windows->changed_since_shown(window, stop_token); !changed.empty()) {
+        warnings.push_back(std::move(changed));
+    }
     context.windows->attend(window.endpoint);
     const live::Answer answer = context.windows->ask(window.endpoint,
         "export",
@@ -195,7 +199,7 @@ constexpr auto maximum_wait_seconds = i64 {30};
     data["artifacts_omitted"] = 0;
     data["policy"] = policy_for(context);
     data["next_step"] = "The export runs in the open window, where the person sees it. " + next_step_text(status);
-    return tool_success(std::move(data));
+    return tool_success(std::move(data), std::move(warnings));
 }
 
 // Starts a job as it was requested: what it does not say is as the window has it.
@@ -249,9 +253,15 @@ struct WindowMatch {
     return match;
 }
 
-constexpr auto other_chapters_warning = std::string_view {
-    "The open window shows this video with other chapters, so this export runs in the background. To export what the "
-    "person sees, use chapter_source {\"kind\":\"window\"}."};
+// An export the person does not expect: they look at other chapters of this video.
+[[nodiscard]] auto window_differs_failure() -> ToolOutcome {
+    return tool_failure(error_code::window_differs,
+        "The open window shows this video with other chapters, so the person would get clips they do not see there. "
+        "Nothing was created.",
+        true,
+        "To export what the person sees, which includes what they changed, use chapter_source "
+        "{\"kind\":\"window\"}. Only when they want this other list too, start again with in_background true.");
+}
 
 [[nodiscard]] auto run_start(
     const ToolContext& context, const Json& arguments, const std::stop_token stop_token) -> ToolOutcome {
@@ -298,10 +308,13 @@ constexpr auto other_chapters_warning = std::string_view {
             const WindowMatch match = match_window(context, plan->resolution.jobs, stop_token);
             if (match.window.has_value()) {
                 const ResolvedExportJob& job = plan->resolution.jobs.front();
+                auto settings = ExportSettings {job.settings};
+                // The plan names the encoder. The window's own choice for Auto can be another one.
+                settings.encoder_kind = job.encoder.kind;
                 return start_in_window(context,
                     *match.window,
                     Json {{"directory", path_to_utf8(job.output_directory)},
-                        {"planned", live::planned_settings_json(job.settings)}},
+                        {"planned", live::planned_settings_json(settings)}},
                     stop_token);
             }
             if (match.other_chapters && plan->from_window) {
@@ -311,7 +324,7 @@ constexpr auto other_chapters_warning = std::string_view {
                     "Call get_window to see what changed, then plan_export again. Nothing was created.");
             }
             if (match.other_chapters) {
-                warnings.emplace_back(other_chapters_warning);
+                return window_differs_failure();
             }
         }
         submission.jobs = plan->resolution.jobs;
@@ -347,7 +360,7 @@ constexpr auto other_chapters_warning = std::string_view {
                 return start_request_in_window(context, *match.window, arguments["jobs"][0], stop_token);
             }
             if (match.other_chapters) {
-                warnings.emplace_back(other_chapters_warning);
+                return window_differs_failure();
             }
         }
     }
@@ -428,7 +441,7 @@ auto make_start_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefinit
             "from plan_export, or pass jobs or batch exactly as for plan_export. Nothing is overwritten or deleted: "
             "every clip and manifest is a new file. When the open VidChopper window shows this one video with the same "
             "chapters, the export runs there and the person sees it; chapter_source {\"kind\":\"window\"} exports what the "
-            "window shows. The export keeps running after this call returns, so do not wait "
+            "window shows. With other chapters than the window shows it fails with WINDOW_DIFFERS and creates nothing. The export keeps running after this call returns, so do not wait "
             "for it here. Next: call get_export_status with the run_id and wait_seconds 20 (it waits for progress, so "
             "do not call it back to back without wait_seconds) until terminal is true, then call get_export_result for "
             "the exact paths. A run in state queued waits for a free slot and starts by itself. Errors: OUTPUT_COLLISION (a "

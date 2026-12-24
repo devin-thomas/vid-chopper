@@ -216,8 +216,8 @@ auto test_export_in_the_window() -> void {
     Json different = job(Json {{"kind", "inline"}, {"chapters", chapters}});
     different["output_directory"] = path_to_utf8(fixture.root.path() / "third");
     const Json third = fixture.call("start_export", Json {{"jobs", Json::array({different})}});
-    test_support::expect_true(!third["data"]["run"]["in_window"].get<bool>(), "other chapters run in the background");
-    test_support::expect_true(!third["warnings"].empty(), "and the agent is told why");
+    test_support::expect_eq(
+        Fixture::error(third), std::string {"WINDOW_DIFFERS"}, "clips the person does not expect are not made");
     same["output_directory"] = path_to_utf8(fixture.root.path() / "fourth");
     const Json fourth = fixture.call("start_export", Json {{"jobs", Json::array({same})}, {"in_background", true}});
     test_support::expect_true(!fourth["data"]["run"]["in_window"].get<bool>(), "the background can be asked for");
@@ -250,6 +250,8 @@ auto test_export_a_plan_in_the_window() -> void {
         path_to_utf8(fixture.root.path() / "clips"),
         "in the folder of the plan");
     test_support::expect_eq(output["planned"]["crf"].get<int>(), 21, "with the settings of the plan");
+    test_support::expect_eq(
+        output["planned"]["encoder"].get<int>(), static_cast<int>(EncoderKind::X264), "and the encoder it names");
     fixture.window->finish_export("succeeded");
 
     const Json stale = plan_for(Json {{"kind", "window"}}, "stale");
@@ -266,10 +268,47 @@ auto test_export_a_plan_in_the_window() -> void {
     test_support::expect_eq(Fixture::error(start(stale, true)), std::string {}, "unless the background is asked for");
 
     const Json inline_plan = plan_for(Json {{"kind", "inline"}, {"chapters", other}}, "inline");
-    const Json beside = start(inline_plan);
+    test_support::expect_eq(Fixture::error(start(inline_plan)),
+        std::string {"WINDOW_DIFFERS"},
+        "nor are they from a plan of other chapters");
     test_support::expect_true(
-        !beside["data"]["run"]["in_window"].get<bool>(), "a plan with chapters of its own runs in the background");
-    test_support::expect_true(!beside["warnings"].empty(), "and the agent is told why");
+        !start(inline_plan, true)["data"]["run"]["in_window"].get<bool>(), "unless the background is asked for");
+}
+
+// An agent once took a cut that the person had just moved for a mistake, and exported its own version.
+auto test_changes_by_the_person_are_pointed_out() -> void {
+    auto fixture = Fixture {};
+    const Json job = Json {{"jobs",
+        Json::array({Json {{"source", fixture.talk()},
+            {"chapter_source", {{"kind", "window"}}},
+            {"output_directory", path_to_utf8(fixture.root.path() / "clips")}}})}};
+    // What the plan says about changes. It has other warnings too.
+    const auto told = [&fixture, &job]() -> std::string {
+        const Json plan = fixture.call("plan_export", job);
+        for (const Json& warning : plan["warnings"]) {
+            if (warning.get<std::string>().starts_with("The window changed")) {
+                return warning.get<std::string>();
+            }
+        }
+        return {};
+    };
+    const Json read = fixture.call("get_window", fixture.here());
+    test_support::expect_eq(told(), std::string {}, "nothing changed yet");
+    fixture.window->rename_first("Mine");
+    const std::string warning = told();
+    test_support::expect_true(
+        warning.find("the person: Rename") != std::string::npos, "the plan says what the person changed: " + warning);
+    test_support::expect_eq(told(), std::string {}, "once");
+    const Json seen = fixture.call("get_window", fixture.here())["data"]["chapters"];
+    test_support::expect_true(seen[0].value("edited_by_person", false) && !seen[1].contains("edited_by_person"),
+        "the chapter the person named is marked");
+
+    const Json edit = fixture.call("edit_chapters",
+        fixture.here(Json {{"base_revision", read["data"]["revision"]},
+            {"operations", Json::array({Json {{"op", "rename"}, {"id", "c2"}, {"name", "Other"}}})}}));
+    test_support::expect_eq(edit["data"]["changes_by_others"][0]["by"].get<std::string>(),
+        std::string {"person"},
+        "an edit beside the person's change names it");
 }
 
 auto test_window_closed_during_export() -> void {
@@ -323,6 +362,7 @@ auto main() -> int {
         test_window_chapters_in_other_tools();
         test_export_in_the_window();
         test_export_a_plan_in_the_window();
+        test_changes_by_the_person_are_pointed_out();
         test_window_closed_during_export();
         test_frames();
         test_names();
