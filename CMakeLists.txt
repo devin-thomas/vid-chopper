@@ -509,8 +509,9 @@ if(VIDCHOPPER_BUILD_GUI)
         list(APPEND VIDCHOPPER_PLATFORM_RESOURCES "${VIDCHOPPER_MACOS_ICON}")
     endif()
 
-    # Everything but main(), so a test can open the real window.
-    qt_add_library(vidchopper_gui OBJECT
+    # Everything but main(), so a test can open the real window. Each program adds app_icon.qrc itself: a resource in a
+    # static library is only there after a call to Q_INIT_RESOURCE.
+    qt_add_library(vidchopper_gui STATIC
         src/qt/app_settings.cpp
         src/qt/app_settings.hpp
         src/qt/demo_launch_options.hpp
@@ -571,7 +572,6 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/time_text.hpp
         src/qt/ui/zoom_policy.cpp
         src/qt/ui/zoom_policy.hpp
-        resources/app_icon.qrc
     )
     target_include_directories(vidchopper_gui PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(vidchopper_gui PUBLIC
@@ -589,6 +589,7 @@ if(VIDCHOPPER_BUILD_GUI)
 
     qt_add_executable(VidChopper ${VIDCHOPPER_GUI_EXECUTABLE_OPTIONS}
         src/qt/main.cpp
+        resources/app_icon.qrc
         ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
 
@@ -672,7 +673,7 @@ if(VIDCHOPPER_BUILD_GUI)
             LABELS "qt"
         )
 
-        add_executable(vidchopper_test_live_window tests/test_live_window.cpp)
+        add_executable(vidchopper_test_live_window tests/test_live_window.cpp resources/app_icon.qrc)
         target_include_directories(vidchopper_test_live_window PRIVATE "${PROJECT_SOURCE_DIR}/tests")
         target_link_libraries(vidchopper_test_live_window PRIVATE vidchopper_gui Qt6::Test)
         apply_vidchopper_display_version(vidchopper_test_live_window)
