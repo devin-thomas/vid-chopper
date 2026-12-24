@@ -216,7 +216,14 @@ jobs:
           $attempts = 5
           for ($i = 1; $i -le $attempts; $i++) {
             choco install ffmpeg --version=7.1.1 --yes --no-progress
-            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($LASTEXITCODE -eq 0) {
+              # Chocolatey's ffmpeg.exe starts the real one as a child, which can go on when a test stops the first.
+              # Put the folder of the real programs first on the path.
+              $program = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+              if (-not $program) { throw 'The FFmpeg package has no ffmpeg.exe.' }
+              $program.DirectoryName | Out-File $env:GITHUB_PATH -Append
+              exit 0
+            }
             Start-Sleep -Seconds 30
           }
           Write-Error "ffmpeg install failed after $attempts attempts"
@@ -248,6 +255,7 @@ jobs:
             "vcpkg=$vcpkgVersion"
             "qt=$qtVersion"
             "ffmpeg=$ffmpegVersion"
+            "ffmpeg_path=$((Get-Command ffmpeg).Source)"
             "ffprobe=$ffprobeVersion"
           ) | Tee-Object -FilePath artifacts/ci/tool-versions.txt
 
@@ -336,7 +344,14 @@ jobs:
           $attempts = 5
           for ($i = 1; $i -le $attempts; $i++) {
             choco install ffmpeg --version=7.1.1 --yes --no-progress
-            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($LASTEXITCODE -eq 0) {
+              # Chocolatey's ffmpeg.exe starts the real one as a child, which can go on when a test stops the first.
+              # Put the folder of the real programs first on the path.
+              $program = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+              if (-not $program) { throw 'The FFmpeg package has no ffmpeg.exe.' }
+              $program.DirectoryName | Out-File $env:GITHUB_PATH -Append
+              exit 0
+            }
             Start-Sleep -Seconds 30
           }
           Write-Error "ffmpeg install failed after $attempts attempts"
@@ -368,6 +383,7 @@ jobs:
             "vcpkg=$vcpkgVersion"
             "qt=$qtVersion"
             "ffmpeg=$ffmpegVersion"
+            "ffmpeg_path=$((Get-Command ffmpeg).Source)"
             "ffprobe=$ffprobeVersion"
           ) | Tee-Object -FilePath artifacts/ci/tool-versions.txt
 
