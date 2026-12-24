@@ -31,7 +31,8 @@ When `windows` lists a window with the user's video, work in it: see the next se
 You and the user share the window. They see each edit as you make it, can edit at the same time, and can undo your
 step. Use it when the window shows the video, or when they want to watch: then `open_in_window` opens the video.
 
-1. `get_window` gives the chapters with their ids and the `revision` to edit from.
+1. `get_window` gives the chapters with their ids and the `revision` to edit from. `edited_by_person` marks a chapter
+   the user named or cut: keep its name and times, unless they ask for something else.
 2. `edit_chapters` with that `base_revision`. Put related changes in one call, with a short `label` the user will read:
    all apply or none, and one Undo takes them back. The reply comes when the change is on their screen, and holds the
    next `revision`, so do not read the window again to check.
@@ -45,6 +46,7 @@ step. Use it when the window shows the video, or when they want to watch: then `
 4. Unsure whether a cut is right? `get_frames` with `cuts` shows the frame on each side. Look at the doubtful cuts only.
 5. Export with `start_export` and `"chapter_source": {"kind": "window"}`. It runs in the window, where the user sees it,
    and goes on when your session ends. Follow it like any other run. A `plan_id` for the window's chapters works too.
+   A warning says when the user changed something after you last read the window. Keep their version.
 6. `AGENTS_STOPPED`: the user pressed Stop. Stop, and tell them.
 
 ## Cut a video
