@@ -5,7 +5,8 @@
 //   vidchopper_test_live_window [--seconds N] [--seed S] [--edits N] [--within MS] [--size WxH] [--picture FILE]
 //
 // With --host VIDEO it is only the window and the person, for an agent that runs somewhere else: see
-// tools/agent-qualification/live.py. --frames FOLDER saves what the window looks like ten times a second.
+// tools/agent-qualification/live.py. --frames FOLDER saves what the window looks like ten times a second, and
+// --geometry X,Y,W,H places the window on a real screen.
 #include "live/live_client.hpp"
 #include "qt/path_utils.hpp"
 #include "qt/services/chapter_document.hpp"
@@ -76,6 +77,7 @@ auto as_agent(Work work) -> decltype(work()) {
 struct Desk {
     explicit Desk(const QString& video)
         : window {std::make_unique<MainWindow>()} {
+        window->setAttribute(Qt::WA_ShowWithoutActivating);
         window->show();
         window->open_path(qstring_to_path(video));
         document = window->findChild<ChapterDocument*>();
@@ -575,9 +577,17 @@ auto save_picture(const QString& video, const QString& file) -> void {
 
 // The window and the person, until the agent has exported or the time is up. The person names one chapter and moves one
 // cut while the agent works. Writes what came of it as JSON.
-auto host(const QString& video, const QString& result_file, const QString& frames, const int seconds) -> void {
+auto host(const QString& video,
+    const QString& result_file,
+    const QString& frames,
+    const QString& geometry,
+    const int seconds) -> void {
     auto desk = Desk {video};
-    desk.window->resize(1280, 800);
+    if (const QStringList place = geometry.split(','); place.size() == 4) {
+        desk.window->setGeometry(place[0].toInt(), place[1].toInt(), place[2].toInt(), place[3].toInt());
+    } else {
+        desk.window->resize(1280, 800);
+    }
     auto events = Json::array();
     auto clock = QElapsedTimer {};
     clock.start();
@@ -695,6 +705,7 @@ auto main(int argc, char* argv[]) -> int {
             host(hosted,
                 option(arguments, "--result", "result.json"),
                 option(arguments, "--frames", {}),
+                option(arguments, "--geometry", {}),
                 option(arguments, "--seconds", "300").toInt());
         } catch (const std::exception& error) {
             std::cerr << "FAILED: " << error.what() << '\n';

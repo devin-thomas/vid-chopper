@@ -126,6 +126,11 @@ if command -v macdeployqt >/dev/null 2>&1 \
     macdeployqt "$PACKAGE_APP" "${deploy_flags[@]}"
 fi
 
+if [[ ! -d "$PACKAGE_APP/Contents/Frameworks/QtCore.framework" ]]; then
+    echo "The app has no Qt inside. Put the folder with macdeployqt on PATH." >&2
+    exit 1
+fi
+
 # Some Qt distributions expose optional plugins even when the framework that
 # backs the plugin is not installed. Keep only plugins whose @rpath framework
 # can be satisfied by the deployed bundle.

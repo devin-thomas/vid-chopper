@@ -7,6 +7,9 @@ VidChopper MCP server, and nothing that explains live editing beyond what the se
 
   live.py --window BIN --mcp BIN --video FILE --transcript FILE --out DIR [--record] [--repeat N] < key
 
+With --screen X,Y,W,H the window opens at that place on the real screen, and the agent's steps are printed as they
+happen, so a screen recorder can film both.
+
 The Anthropic API key is read from standard input and passed on in the environment only. Exit code 0 means every run met
 every check.
 """
@@ -17,6 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 MODEL = "claude-haiku-5-5"
@@ -52,6 +56,28 @@ def events_of(path):
     return calls, results
 
 
+def print_steps(line):
+    try:
+        blocks = (json.loads(line).get("message") or {}).get("content") or []
+    except (ValueError, AttributeError):
+        return
+    for block in blocks:
+        if isinstance(block, dict) and block.get("type") == "text":
+            print("\n" + block["text"].strip(), flush=True)
+        elif isinstance(block, dict) and block.get("type") == "tool_use":
+            given = json.dumps(block["input"], ensure_ascii=False)
+            print(f"  > {block['name'].removeprefix('mcp__vidchopper__')} {given[:150]}", flush=True)
+
+
+def clean_environment(home):
+    """What a program needs to start, and nothing of the session that runs this."""
+    environment = {"PATH": os.environ["PATH"], "HOME": home, "LANG": "en_US.UTF-8"}
+    if os.name == "nt":
+        environment |= {name: os.environ[name] for name in ("SYSTEMROOT", "COMSPEC", "TEMP", "TMP", "PATHEXT")}
+        environment |= {"USERPROFILE": home, "APPDATA": home, "LOCALAPPDATA": home}
+    return environment
+
+
 def run(options, number, key):
     folder = os.path.join(options.out, f"run-{number}")
     shutil.rmtree(folder, ignore_errors=True)
@@ -63,14 +89,16 @@ def run(options, number, key):
     shutil.copyfile(options.video, video)
     transcript = os.path.join(folder, "transcript.txt")
     shutil.copyfile(options.transcript, transcript)
-    environment = {"PATH": os.environ["PATH"], "HOME": home, "LANG": "en_US.UTF-8"}
+    environment = clean_environment(home)
 
     window_command = [options.window, "--host", video, "--result", os.path.join(folder, "result.json"),
                       "--seconds", str(options.seconds)]
     if options.record:
         window_command += ["--frames", os.path.join(folder, "frames")]
+    if options.screen:
+        window_command += ["--geometry", options.screen]
     window = subprocess.Popen(window_command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                              env={**environment, "QT_QPA_PLATFORM": "offscreen"})
+                              env=environment if options.screen else {**environment, "QT_QPA_PLATFORM": "offscreen"})
     if not window.stdout.readline().startswith("ready"):
         raise SystemExit("the window did not open")
 
@@ -79,13 +107,23 @@ def run(options, number, key):
         json.dump({"mcpServers": {"vidchopper": {"command": options.mcp, "args": []}}}, stream)
     prompt = PROMPT.format(video=video, transcript=transcript, out=clips)
     started = time.time()
+    if options.screen:
+        print(f"$ claude -p --model {MODEL}\n\n{prompt}", flush=True)
     with open(os.path.join(folder, "stream.jsonl"), "w", encoding="utf-8") as stream:
-        agent = subprocess.run(
+        agent = subprocess.Popen(
             ["claude", "-p", prompt, "--model", MODEL, "--effort", "medium", "--bare", "--output-format", "stream-json",
              "--verbose", "--max-turns", "60", "--mcp-config", config, "--strict-mcp-config",
              "--allowedTools", "mcp__vidchopper,Read"],
-            stdout=stream, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=folder,
-            env={**environment, "ANTHROPIC_API_KEY": key}, timeout=options.seconds, check=False)
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=folder, text=True,
+            encoding="utf-8", env={**environment, "ANTHROPIC_API_KEY": key})
+        stop = threading.Timer(options.seconds, agent.kill)
+        stop.start()
+        for line in agent.stdout:
+            stream.write(line)
+            if options.screen:
+                print_steps(line)
+        agent.wait()
+        stop.cancel()
     seconds = time.time() - started
     window.wait(timeout=options.seconds)
     shutil.rmtree(home, ignore_errors=True)
@@ -136,7 +174,10 @@ def main():
     parser.add_argument("--seconds", type=int, default=420)
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--screen")
     options = parser.parse_args()
+    for name in ("window", "mcp", "video", "transcript", "out"):
+        setattr(options, name, os.path.abspath(getattr(options, name)))
     key = sys.stdin.readline().strip()
     if not key:
         raise SystemExit("no API key on standard input")
