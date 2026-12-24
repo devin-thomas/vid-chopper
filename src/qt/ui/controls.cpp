@@ -41,8 +41,15 @@ auto set_style_property(QWidget& widget, const char* name, const QVariant& value
         return;
     }
     widget.setProperty(name, value);
+    // This gives the widget the font back that it had when it was styled first. It may have been zoomed since.
+    const qreal size = widget.font().pointSizeF();
     widget.style()->unpolish(&widget);
     widget.style()->polish(&widget);
+    if (widget.font().pointSizeF() != size) {
+        auto font = widget.font();
+        font.setPointSizeF(size);
+        widget.setFont(font);
+    }
     widget.update();
 }
 
