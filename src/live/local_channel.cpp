@@ -860,6 +860,8 @@ auto LocalServer::stop() -> void {
     }
     implementation_->clients.clear();
     ::unlink(implementation_->address.c_str());
+    // A caller can be connected and not yet accepted. This is what tells it that nobody will answer.
+    implementation_->socket = Descriptor {};
 }
 
 namespace {

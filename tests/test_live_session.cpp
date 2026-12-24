@@ -406,8 +406,11 @@ auto test_stop_and_presence() -> void {
     auto claude = Agent {.id = "claude"};
     auto codex = Agent {.id = "codex"};
     desk.read(claude);
+    test_support::expect_true(desk.session.agents(desk.now).empty(), "an agent that only looks is not shown");
     const u64 attendance = desk.send(claude, "attend");
     desk.read(codex);
+    static_cast<void>(desk.edit(codex, rename(first_id(desk), "Intro")));
+    desk.paint();
     test_support::expect_eq(desk.session.agents(desk.now).size(), size_t {2}, "both are here");
     desk.now += LiveSession::presence_time;
     desk.session.advance(desk.now);

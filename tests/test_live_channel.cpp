@@ -79,7 +79,12 @@ struct Desk {
     [[nodiscard]] auto handlers() -> ServerHandlers {
         return ServerHandlers {
             .request =
-                [this](u64, const std::string&, const Reply& reply) {
+                [this](u64, const std::string& line, const Reply& reply) {
+                    // Another program on this computer can be looking for windows just now.
+                    if (line != "wait") {
+                        reply.send("{}");
+                        return;
+                    }
                     const auto lock = std::scoped_lock {mutex};
                     replies.push_back(reply);
                     changed.notify_all();
@@ -124,8 +129,35 @@ auto test_leaving() -> void {
     const Clock::time_point closing = Clock::now();
     server.stop();
     last.join();
-    test_support::expect_true(closed.status == CallStatus::Closed, "a window that closes ends the call");
+    test_support::expect_true(closed.status == CallStatus::Closed,
+        std::format("a window that closes ends the call (status {} after {} ms)",
+            static_cast<int>(closed.status),
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - closing).count()));
     test_support::expect_true(Clock::now() - closing < 1s, "within a second");
+}
+
+// A call that arrives while the window closes gets an answer or an end, whichever moment it hits.
+auto test_closing_race() -> void {
+    for (auto round = 0; round < 200; ++round) {
+        auto desk = Desk {};
+        auto server = LocalServer {};
+        test_support::expect_eq(server.start(desk.handlers()), std::string {}, "the server starts");
+        auto results = std::vector<CallResult>(3);
+        const Clock::time_point begin = Clock::now();
+        {
+            auto callers = std::vector<std::jthread> {};
+            for (CallResult& result : results) {
+                callers.emplace_back([&server, &result]() { result = call(server.address(), "wait", 20s); });
+            }
+            std::this_thread::sleep_for(std::chrono::microseconds {round * 5});
+            server.stop();
+        }
+        test_support::expect_true(Clock::now() - begin < 5s, "nobody is left waiting");
+        for (const CallResult& result : results) {
+            test_support::expect_true(result.status == CallStatus::Closed || result.status == CallStatus::NotFound,
+                "a call to a closing window ends as closed or not found");
+        }
+    }
 }
 
 auto measure_round_trips() -> void {
@@ -150,6 +182,7 @@ auto main() -> int {
         test_request_and_reply();
         test_many_callers();
         test_leaving();
+        test_closing_race();
         measure_round_trips();
     } catch (const std::exception& error) {
         std::cerr << "FAILED: " << error.what() << '\n';

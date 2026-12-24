@@ -676,8 +676,10 @@ if(VIDCHOPPER_BUILD_GUI)
         apply_vidchopper_display_version(vidchopper_test_live_window)
         apply_vidchopper_warnings(vidchopper_test_live_window)
         add_test(NAME qt.vidchopper_test_live_window COMMAND vidchopper_test_live_window)
+        # It measures how fast an edit is painted, which says nothing while other tests keep the computer busy.
         set_tests_properties(qt.vidchopper_test_live_window PROPERTIES
             LABELS "qt"
+            RUN_SERIAL TRUE
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
             SKIP_RETURN_CODE 77
         )

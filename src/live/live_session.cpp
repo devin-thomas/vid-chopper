@@ -250,7 +250,7 @@ auto LiveSession::run(Call call, const Time now) -> void {
     };
 
     if (call.method == "state") {
-        note(call.caller, {}, now);
+        // Looking is not working here: an agent that searches for its window looks at all of them.
         call.reply(success_reply(state()));
         return;
     }
