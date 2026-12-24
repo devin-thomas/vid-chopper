@@ -302,6 +302,7 @@ auto make_plan_export_tool(std::shared_ptr<ToolContext> context) -> ToolDefiniti
                 .aggregate_csv_path = aggregate_csv,
                 .settings_path = base.paths.cli_settings_path,
                 .settings_stamp = stamp_of(base.paths.cli_settings_path),
+                .from_window = planned.from_window,
             };
             data["plan_id"] = context->plans->add(std::move(stored));
             data["policy"] = policy_json(base);

@@ -5,9 +5,11 @@
 #include "mcp/tool_registry.hpp"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // MCP protocol layer for the stdio server.
 //
@@ -25,6 +27,7 @@ inline constexpr auto modern_protocol_version = std::string_view {"2026-07-28"};
 inline constexpr auto handshake_protocol_versions = std::to_array<std::string_view>({"2025-11-25", "2025-06-18"});
 inline constexpr auto protocol_version_meta_key = std::string_view {"io.modelcontextprotocol/protocolVersion"};
 inline constexpr auto client_capabilities_meta_key = std::string_view {"io.modelcontextprotocol/clientCapabilities"};
+inline constexpr auto client_info_meta_key = std::string_view {"io.modelcontextprotocol/clientInfo"};
 inline constexpr auto server_info_meta_key = std::string_view {"io.modelcontextprotocol/serverInfo"};
 // How long a client may cache the tool list and the discover result, in milliseconds.
 inline constexpr auto cache_lifetime_ms = i64 {300000};
@@ -62,6 +65,11 @@ class ProtocolHandler final {
 public:
     ProtocolHandler(const ToolRegistry& registry, ServerIdentity identity);
 
+    // Called with the client's name and version whenever a client says who it is.
+    auto on_client(std::function<void(const std::string&)> callback) -> void {
+        client_callback_ = std::move(callback);
+    }
+
     [[nodiscard]] auto handle(std::string_view line) -> ProtocolStep;
     [[nodiscard]] auto tool_response(const PendingToolCall& call, Json call_result) const -> Json;
 
@@ -83,12 +91,14 @@ private:
     [[nodiscard]] auto handle_tools_list(const IncomingMessage& message, ProtocolEra era) const -> Json;
     [[nodiscard]] auto handle_tools_call(const IncomingMessage& message, ProtocolEra era) const -> ProtocolStep;
     [[nodiscard]] auto server_info() const -> Json;
+    auto note_client(const Json& client_info) const -> void;
 
     const ToolRegistry* registry_ {nullptr};
     ServerIdentity identity_;
     bool handshake_complete_ {false};
     std::string negotiated_version_;
     std::string client_description_;
+    std::function<void(const std::string&)> client_callback_;
 };
 
 } // namespace vidchopper::mcp

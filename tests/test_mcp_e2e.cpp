@@ -189,7 +189,7 @@ auto main() -> int {
     const RunResult describe = run_server(work, "--describe", {}, false);
     test_support::expect_eq(describe.exit_code, 0, "--describe exits cleanly");
     const Json descriptor = Json::parse(describe.standard_output);
-    test_support::expect_eq(descriptor["tools"].size(), size_t {13}, "--describe lists the thirteen tools");
+    test_support::expect_eq(descriptor["tools"].size(), size_t {20}, "--describe lists the twenty tools");
     test_support::expect_eq(descriptor["transport"].get<std::string>(), std::string {"stdio"}, "over stdio");
     test_support::expect_eq(
         descriptor["protocol"]["current"].get<std::string>(), std::string {"2026-07-28"}, "and the protocol revisions");
@@ -247,13 +247,20 @@ auto main() -> int {
         "validate_chapters",
         "save_chapter_file",
         "plan_export",
+        "get_window",
+        "open_in_window",
+        "edit_chapters",
+        "undo_edit",
+        "show_chapter",
+        "set_window_output",
+        "get_frames",
         "start_export",
         "list_export_jobs",
         "get_export_status",
         "cancel_export",
         "get_export_result",
         "verify_outputs"};
-    test_support::expect_true(names == expected_names, "the thirteen tools are listed in order");
+    test_support::expect_true(names == expected_names, "the twenty tools are listed in order");
 
     const Json capabilities = response_for(session, 3)["result"]["structuredContent"];
     test_support::expect_true(capabilities["ok"].get<bool>(), "capabilities succeeds");

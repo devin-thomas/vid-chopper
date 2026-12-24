@@ -56,6 +56,10 @@ auto a_label_follows_the_zoom(QApplication& application) -> void {
         QApplication::processEvents();
         test_support::expect_eq(
             label->font().pointSizeF(), 5.0 * zoom / 100.0, "the label's size at " + std::to_string(zoom) + " %");
+        set_style_property(*label, "tone", zoom == 200 ? "good" : "dim");
+        test_support::expect_eq(label->font().pointSizeF(),
+            5.0 * zoom / 100.0,
+            "and with another colour at " + std::to_string(zoom) + " %");
     }
 }
 

@@ -72,6 +72,11 @@ auto run_status_schema() -> Json {
                 schema::string_type("Names this run's manifests: vidchopper-manifest-<execution_id>-<job>.json", 1, 64),
                 true},
             {"plan_id", schema::string_type("The plan this run was started from.", 1, 128), false},
+            {"in_window",
+                schema::boolean_type(
+                    "True when the export runs in the open VidChopper window. The person sees it there, and it "
+                    "goes on when this session ends."),
+                true},
             {"retry_after_seconds",
                 schema::integer_type("Call get_export_status again with wait_seconds set to this. Absent when the run "
                                      "is finished.",
@@ -191,6 +196,7 @@ auto run_status_json(const RunStatus& status) -> Json {
     }
     json["elapsed_ms"] = status.elapsed_ms;
     json["execution_id"] = status.execution_id;
+    json["in_window"] = status.in_window;
     if (!status.plan_id.empty()) {
         json["plan_id"] = status.plan_id;
     }

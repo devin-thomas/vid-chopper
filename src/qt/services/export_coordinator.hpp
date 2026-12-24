@@ -29,6 +29,13 @@ enum class ClipState : u8 {
     NotSaved = 5,
 };
 
+enum class ExportPolicy : bool {
+    // As the settings and the person's answers say.
+    Person = false,
+    // Nothing that exists is replaced or removed, whatever the settings say. For exports an agent starts.
+    CreateOnly = true,
+};
+
 class ExportCoordinator final : public QObject {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(ExportCoordinator)
@@ -44,7 +51,8 @@ public:
         const std::vector<ChapterSegment>& chapters,
         const Path& output_directory,
         const ExportSettings& settings,
-        const EncoderEnvironment& environment) -> void;
+        const EncoderEnvironment& environment,
+        ExportPolicy policy = ExportPolicy::Person) -> void;
     // After a run that did not finish: exports the clips that are not saved yet, under the names and numbers they
     // had. Returns false when there is nothing to continue.
     auto continue_export() -> bool;
@@ -54,6 +62,9 @@ public:
 
     // One state per chapter of the last run; empty when there is none.
     [[nodiscard]] auto clip_states() const noexcept -> const std::vector<ClipState>&;
+    // Where each clip of the last run goes; empty when there is none.
+    [[nodiscard]] auto clip_paths() const noexcept -> const std::vector<Path>&;
+    [[nodiscard]] auto manifest_paths() const noexcept -> const std::vector<Path>&;
     // Why the last run stopped, in one sentence for the window. The log has the full text.
     [[nodiscard]] auto failure_summary() const noexcept -> const QString&;
     [[nodiscard]] auto was_cancelled() const noexcept -> bool;
@@ -82,6 +93,8 @@ private:
     std::unique_ptr<Request> request_;
     std::unique_ptr<ExportJobResult> finished_segments_;
     std::vector<ClipState> clip_states_;
+    std::vector<Path> clip_paths_;
+    std::vector<Path> manifest_paths_;
     QString failure_summary_;
     bool cancelled_ {false};
 };

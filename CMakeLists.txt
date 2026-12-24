@@ -5,7 +5,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version for m
 
 project(
     VidChopper
-    VERSION 1.5.0
+    VERSION 2.0.0
     DESCRIPTION "Qt desktop app for splitting videos into chapter clips with ffmpeg"
     LANGUAGES CXX
 )
@@ -18,7 +18,7 @@ option(VIDCHOPPER_BUILD_QT_TESTS "Build Qt-dependent test targets" OFF)
 option(VIDCHOPPER_STATIC_RUNTIME "Link the C++ runtime into the executables, for the Linux package" OFF)
 option(VIDCHOPPER_BUILD_FUZZERS "Build the libFuzzer targets in tests/fuzz (Clang only)" OFF)
 set(VIDCHOPPER_SANITIZERS "" CACHE STRING "Sanitizers for every target, in the form -fsanitize takes (Clang and GCC)")
-set(VIDCHOPPER_DISPLAY_VERSION "1.5.0" CACHE STRING "User-facing version string")
+set(VIDCHOPPER_DISPLAY_VERSION "2.0.0" CACHE STRING "User-facing version string")
 
 if(APPLE)
     if(NOT "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
@@ -61,6 +61,8 @@ endfunction()
 add_library(vidchopper_core
     src/core/chapter_edit.cpp
     src/core/chapter_edit.hpp
+    src/core/chapter_history.cpp
+    src/core/chapter_history.hpp
     src/core/chapter_plan.cpp
     src/core/chapter_plan.hpp
     src/core/command_builder.cpp
@@ -186,6 +188,35 @@ apply_vidchopper_display_version(vidchopper_acquisition)
 target_compile_features(vidchopper_acquisition PUBLIC cxx_std_20)
 apply_vidchopper_warnings(vidchopper_acquisition)
 
+# What an open window and an agent's program say to each other. The window, the command line and the MCP server share it.
+find_package(Threads REQUIRED)
+add_library(vidchopper_live
+    src/live/launch_app.cpp
+    src/live/launch_app.hpp
+    src/live/live_client.cpp
+    src/live/live_client.hpp
+    src/live/live_protocol.cpp
+    src/live/live_protocol.hpp
+    src/live/live_session.cpp
+    src/live/live_session.hpp
+    src/live/local_channel.cpp
+    src/live/local_channel.hpp
+    src/live/planned_settings.cpp
+    src/live/planned_settings.hpp
+    src/live/window_actions.cpp
+    src/live/window_actions.hpp
+)
+
+target_include_directories(vidchopper_live PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(vidchopper_live PUBLIC vidchopper_core vidchopper_services nlohmann_json::nlohmann_json Threads::Threads)
+if(WIN32)
+    # The access rules of the named pipe.
+    target_link_libraries(vidchopper_live PUBLIC advapi32)
+endif()
+apply_vidchopper_display_version(vidchopper_live)
+target_compile_features(vidchopper_live PUBLIC cxx_std_20)
+apply_vidchopper_warnings(vidchopper_live)
+
 if(VIDCHOPPER_BUILD_CLI)
     add_library(vidchopper_cli
         src/cli/batch_resolver.hpp
@@ -202,13 +233,15 @@ if(VIDCHOPPER_BUILD_CLI)
         src/cli/command_display.hpp
         src/cli/dry_run_renderer.cpp
         src/cli/dry_run_renderer.hpp
+        src/cli/live_cli.cpp
+        src/cli/live_cli.hpp
         src/cli/safe_cli.cpp
         src/cli/safe_cli.hpp
     )
 
     target_include_directories(vidchopper_cli PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(vidchopper_cli
-        PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition
+        PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition vidchopper_live
         PRIVATE nlohmann_json::nlohmann_json
     )
     apply_vidchopper_display_version(vidchopper_cli)
@@ -263,14 +296,17 @@ if(VIDCHOPPER_BUILD_MCP)
         src/mcp/tool_registry.hpp
         src/mcp/tool_runs.cpp
         src/mcp/tool_verify.cpp
+        src/mcp/window_runs.cpp
+        src/mcp/window_runs.hpp
+        src/mcp/window_tools.cpp
+        src/mcp/window_tools.hpp
     )
 
     target_include_directories(vidchopper_mcp PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(vidchopper_mcp
         PUBLIC vidchopper_core vidchopper_services vidchopper_request vidchopper_acquisition nlohmann_json::nlohmann_json
     )
-    find_package(Threads REQUIRED)
-    target_link_libraries(vidchopper_mcp PUBLIC Threads::Threads)
+    target_link_libraries(vidchopper_mcp PUBLIC vidchopper_live Threads::Threads)
     apply_vidchopper_display_version(vidchopper_mcp)
     target_compile_features(vidchopper_mcp PUBLIC cxx_std_20)
     apply_vidchopper_warnings(vidchopper_mcp)
@@ -308,6 +344,9 @@ if(VIDCHOPPER_BUILD_TESTS)
     add_vidchopper_test(vidchopper_test_timecode_extended tests/test_timecode_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_format_parse_golden tests/test_format_parse_golden.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan tests/test_chapter_plan.cpp fast)
+    add_vidchopper_test(vidchopper_test_chapter_history tests/test_chapter_history.cpp fast)
+    add_vidchopper_test(vidchopper_test_live_session tests/test_live_session.cpp fast vidchopper_live)
+    add_vidchopper_test(vidchopper_test_live_channel tests/test_live_channel.cpp fast vidchopper_live)
     add_vidchopper_test(vidchopper_test_chapter_plan_extended tests/test_chapter_plan_extended.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_plan_golden tests/test_chapter_plan_golden.cpp fast)
     add_vidchopper_test(vidchopper_test_chapter_edit tests/test_chapter_edit.cpp fast)
@@ -359,6 +398,7 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(vidchopper_test_cli_arguments tests/test_cli_arguments.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_settings tests/test_cli_settings.cpp fast vidchopper_cli)
         add_vidchopper_test(vidchopper_test_cli_contract tests/test_cli_contract.cpp fast vidchopper_cli)
+        add_vidchopper_test(vidchopper_test_live_cli tests/test_live_cli.cpp fast vidchopper_cli)
         add_vidchopper_test(
             vidchopper_test_safe_cli tests/test_safe_cli.cpp fast vidchopper_cli nlohmann_json::nlohmann_json
         )
@@ -377,6 +417,7 @@ if(VIDCHOPPER_BUILD_TESTS)
         add_vidchopper_test(vidchopper_test_mcp_tools tests/test_mcp_tools.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_plan_store tests/test_mcp_plan_store.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_runs tests/test_mcp_runs.cpp fast vidchopper_mcp)
+        add_vidchopper_test(vidchopper_test_mcp_window_tools tests/test_mcp_window_tools.cpp fast vidchopper_mcp)
         add_vidchopper_test(vidchopper_test_mcp_e2e tests/test_mcp_e2e.cpp slow vidchopper_mcp)
         add_dependencies(vidchopper_test_mcp_e2e VidChopperMCP)
         target_compile_definitions(vidchopper_test_mcp_e2e PRIVATE VIDCHOPPER_MCP_EXECUTABLE="$<TARGET_FILE:VidChopperMCP>")
@@ -468,8 +509,9 @@ if(VIDCHOPPER_BUILD_GUI)
         list(APPEND VIDCHOPPER_PLATFORM_RESOURCES "${VIDCHOPPER_MACOS_ICON}")
     endif()
 
-    qt_add_executable(VidChopper ${VIDCHOPPER_GUI_EXECUTABLE_OPTIONS}
-        src/qt/main.cpp
+    # Everything but main(), so a test can open the real window. Each program adds app_icon.qrc itself: a resource in a
+    # static library is only there after a call to Q_INIT_RESOURCE.
+    qt_add_library(vidchopper_gui STATIC
         src/qt/app_settings.cpp
         src/qt/app_settings.hpp
         src/qt/demo_launch_options.hpp
@@ -483,6 +525,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/gpu_detector.hpp
         src/qt/services/mcp_setup_controller.cpp
         src/qt/services/mcp_setup_controller.hpp
+        src/qt/services/live_window.cpp
+        src/qt/services/live_window.hpp
         src/qt/services/media_tool_checker.cpp
         src/qt/services/media_tool_checker.hpp
         src/qt/services/probe_coordinator.cpp
@@ -493,6 +537,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/still_loader.hpp
         src/qt/theme.cpp
         src/qt/theme.hpp
+        src/qt/ui/agent_bar.cpp
+        src/qt/ui/agent_bar.hpp
         src/qt/ui/agent_dialog.cpp
         src/qt/ui/agent_dialog.hpp
         src/qt/ui/chapter_list.cpp
@@ -513,6 +559,7 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
+        src/qt/ui/main_window_agents.cpp
         src/qt/ui/notice.cpp
         src/qt/ui/notice.hpp
         src/qt/ui/presentation_controller.cpp
@@ -525,11 +572,9 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/time_text.hpp
         src/qt/ui/zoom_policy.cpp
         src/qt/ui/zoom_policy.hpp
-        resources/app_icon.qrc
-        ${VIDCHOPPER_PLATFORM_RESOURCES}
     )
-
-    target_link_libraries(VidChopper PRIVATE
+    target_include_directories(vidchopper_gui PUBLIC "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(vidchopper_gui PUBLIC
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
@@ -537,7 +582,18 @@ if(VIDCHOPPER_BUILD_GUI)
         vidchopper_services
         vidchopper_request
         vidchopper_acquisition
+        vidchopper_live
     )
+    apply_vidchopper_display_version(vidchopper_gui)
+    apply_vidchopper_warnings(vidchopper_gui)
+
+    qt_add_executable(VidChopper ${VIDCHOPPER_GUI_EXECUTABLE_OPTIONS}
+        src/qt/main.cpp
+        resources/app_icon.qrc
+        ${VIDCHOPPER_PLATFORM_RESOURCES}
+    )
+
+    target_link_libraries(VidChopper PRIVATE vidchopper_gui)
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)
 
@@ -615,6 +671,20 @@ if(VIDCHOPPER_BUILD_GUI)
         add_test(NAME qt.vidchopper_test_chapter_document COMMAND vidchopper_test_chapter_document)
         set_tests_properties(qt.vidchopper_test_chapter_document PROPERTIES
             LABELS "qt"
+        )
+
+        add_executable(vidchopper_test_live_window tests/test_live_window.cpp resources/app_icon.qrc)
+        target_include_directories(vidchopper_test_live_window PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+        target_link_libraries(vidchopper_test_live_window PRIVATE vidchopper_gui Qt6::Test)
+        apply_vidchopper_display_version(vidchopper_test_live_window)
+        apply_vidchopper_warnings(vidchopper_test_live_window)
+        add_test(NAME qt.vidchopper_test_live_window COMMAND vidchopper_test_live_window)
+        # It measures how fast an edit is painted, which says nothing while other tests keep the computer busy.
+        set_tests_properties(qt.vidchopper_test_live_window PROPERTIES
+            LABELS "qt"
+            RUN_SERIAL TRUE
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+            SKIP_RETURN_CODE 77
         )
 
         add_executable(vidchopper_test_still_loader

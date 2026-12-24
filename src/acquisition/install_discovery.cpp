@@ -479,4 +479,24 @@ auto discover_installation(const DiscoveryEnvironment& environment) -> Discovery
     return report;
 }
 
+auto find_desktop_app(const Path& running_executable) -> std::optional<Path> {
+    const DiscoveryEnvironment environment = current_discovery_environment(running_executable);
+    auto error = std::error_code {};
+    const Path resolved = std::filesystem::weakly_canonical(environment.running_executable, error);
+    const Path folder = (error ? environment.running_executable : resolved).parent_path();
+    const bool windows = environment.platform == ConfigPlatform::Windows;
+    const auto bundled = Path {"VidChopper.app"} / "Contents" / "MacOS" / "VidChopper";
+
+    auto places = std::vector<Path> {folder / (windows ? "VidChopper.exe" : "VidChopper"), folder / bundled};
+    for (const Path& applications : environment.application_directories) {
+        places.push_back(applications / bundled);
+    }
+    if (!windows) {
+        places.emplace_back("/opt/vidchopper/VidChopper");
+    }
+    const auto found = std::ranges::find_if(
+        places, [&error](const Path& place) -> bool { return std::filesystem::is_regular_file(place, error); });
+    return found == places.end() ? std::nullopt : std::optional<Path> {*found};
+}
+
 } // namespace vidchopper

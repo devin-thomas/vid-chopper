@@ -12,8 +12,8 @@ Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 # The package carries the three agent skills of the release that last changed them.
-$skillVersion = "1.4.2"
-$skillProductVersion = "1.4.0"
+$skillVersion = "2.0.0"
+$skillProductVersion = "2.0.0"
 $skillNames = @("vidchopper", "vidchopper-cli", "vidchopper-mcp")
 $archive = [IO.Path]::GetFullPath($ArchivePath)
 if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
@@ -98,7 +98,7 @@ foreach ($skillName in $skillNames) {
     $manifestPath = Join-Path $skillArtifactRoot "$skillName\manifest.json"
     $skillManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $skillManifests[$skillName] = $skillManifest
-    if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 2 -or
+    if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 3 -or
         $skillManifest.productVersion -ne $skillProductVersion) {
         throw "The $skillName skill compatibility tuple does not match skill version $skillVersion."
     }
@@ -379,6 +379,11 @@ finally {
     }
 }
 
+& python (Join-Path $PSScriptRoot "verify-live-window.py") --cli (Join-Path $packageRoot "VidChopperCLI.exe") --folder (Join-Path $workspace "live")
+if ($LASTEXITCODE -ne 0) {
+    throw "Live editing in the packaged app failed."
+}
+
 if ([string]::IsNullOrWhiteSpace($EvidencePath)) {
     $EvidencePath = Join-Path $repoRoot "artifacts\release\release-candidate-evidence.json"
 }
@@ -409,6 +414,7 @@ $evidence = [ordered]@{
     chapterBuilderExported = 16
     chapterDurationsVerified = 16
     guiReady = $true
+    liveEditingInTheApp = $true
     packagedCliQtFree = $true
     ffmpegBundled = $false
     runnerOS = [Environment]::OSVersion.VersionString

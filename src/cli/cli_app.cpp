@@ -1,6 +1,7 @@
 #include "cli/cli_app.hpp"
 
 #include "acquisition/agent_command.hpp"
+#include "cli/live_cli.hpp"
 #include "cli/chapter_source_policy.hpp"
 #include "cli/cli_arguments.hpp"
 #include "cli/cli_settings.hpp"
@@ -55,6 +56,9 @@ auto print_diagnostics(std::ostream& output, const RequestDiagnostics& diagnosti
 } // namespace
 
 auto run_cli(const CliRunRequest& request) -> CliExitCode {
+    if (is_live_command(request.arguments)) {
+        return run_live_cli(request);
+    }
     if (is_agent_command(request.arguments)) {
         auto discovery = current_discovery_environment(request.executable_path);
         discovery.executor = request.process_executor;

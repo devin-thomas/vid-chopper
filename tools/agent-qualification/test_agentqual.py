@@ -207,6 +207,11 @@ class Friction(unittest.TestCase):
         self.assertEqual(self.kinds(self.detect(calls, expects_refusal=True)), ["expected_refusal"])
         self.assertIn("product_error", self.kinds(self.detect(calls, expects_refusal=False)))
 
+    def test_looking_for_a_window_is_no_error(self):
+        text = json.dumps({"ok": False, "error": {"code": "NO_WINDOW", "message": "No VidChopper window is open."}})
+        self.assertEqual(self.detect([("mcp__vidchopper__get_window", {}, text, True)]), [])
+        self.assertIn("product_error", self.kinds(self.detect([("mcp__vidchopper__edit_chapters", {}, text, True)])))
+
     def test_error_code_is_extracted(self):
         calls = [("mcp__vidchopper__probe_video", {"source": "/x"}, json.dumps({"code": "SOURCE_NOT_FOUND"}), True)]
         self.assertEqual(self.detect(calls)[0]["code"], "SOURCE_NOT_FOUND")

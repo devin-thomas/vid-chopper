@@ -233,6 +233,7 @@ auto load_app_settings(QSettings& settings) -> SettingsLoadResult {
     values.confirm_remove_chapters = load_boolean(
         settings, "confirmations/confirmRemoveChapters", values.confirm_remove_chapters, result.diagnostics);
     values.confirm_exit = load_boolean(settings, "confirmations/confirmExit", values.confirm_exit, result.diagnostics);
+    values.agents_see_frames = load_boolean(settings, "agents/seeFrames", values.agents_see_frames, result.diagnostics);
 
     result.values.zoom_percent = ZoomPolicy::clamp(load_integer<int>(settings,
         "ui/zoomPercent",
@@ -289,6 +290,7 @@ auto save_app_settings(QSettings& settings, const AppSettingsSnapshot& snapshot)
     settings.setValue("precision/preferEmbeddedChapters", values.prefer_embedded_chapters);
     settings.setValue("confirmations/confirmRemoveChapters", values.confirm_remove_chapters);
     settings.setValue("confirmations/confirmExit", values.confirm_exit);
+    settings.setValue("agents/seeFrames", values.agents_see_frames);
 
     settings.setValue("ui/zoomPercent", ZoomPolicy::clamp(snapshot.zoom_percent));
     settings.setValue("ui/lastScreenWidth", snapshot.last_screen_size.width());

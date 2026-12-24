@@ -35,7 +35,7 @@ auto still_arguments(const StillRequest& request) -> std::vector<std::string> {
     // one per frame: a constant output rate would repeat or drop some.
     const std::string filter =
         std::format("scale=w='trunc(iw*sar/2)*2':h=ih,scale=w='min({},iw)':h=-2,setsar=1", request.maximum_width);
-    return {
+    auto arguments = std::vector<std::string> {
         "-v",
         "error",
         "-nostdin",
@@ -53,12 +53,14 @@ auto still_arguments(const StillRequest& request) -> std::vector<std::string> {
         filter,
         "-fps_mode",
         "passthrough",
-        "-c:v",
-        "bmp",
-        "-f",
-        "image2pipe",
-        "pipe:1",
     };
+    if (request.format == StillFormat::Jpeg) {
+        arguments.insert(arguments.end(), {"-pix_fmt", "yuvj420p", "-c:v", "mjpeg", "-q:v", "4"});
+    } else {
+        arguments.insert(arguments.end(), {"-c:v", "bmp"});
+    }
+    arguments.insert(arguments.end(), {"-f", "image2pipe", "pipe:1"});
+    return arguments;
 }
 
 auto split_bmp_stream(const std::string& stream) -> std::vector<std::string> {
@@ -106,7 +108,11 @@ auto StillService::read(const StillRequest& request, const std::stop_token stop_
         .stdout_limit_bytes = stream_limit_bytes_per_picture * request.count,
         .stop_token = stop_token,
     });
-    result.pictures = split_bmp_stream(result.process.standard_output);
+    if (request.format == StillFormat::Bmp) {
+        result.pictures = split_bmp_stream(result.process.standard_output);
+    } else if (!result.process.standard_output.empty()) {
+        result.pictures.push_back(std::move(result.process.standard_output));
+    }
     result.process.standard_output.clear();
     if (!result.process.ok()) {
         result.error_message = process_failure_reason(result.process);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "skillName": "vidchopper-mcp",
-  "skillBlobSha": "9943a965ca948ad0e483557da85360c9a75ffca5",
+  "skillBlobSha": "da65fd45a037c344c556f49c778b7a3ae8939047",
   "auditComplete": true,
   "resources": [
     {
@@ -37,13 +37,13 @@
     {
       "key": "reference-5",
       "path": "references/runs-and-errors.md",
-      "gitBlobSha": "7af57fad4f773fc784e02a908bfddc82cdd290e9",
+      "gitBlobSha": "eb94a846b0d1191eb0eeff47929e611a8c0a3270",
       "required": "optional"
     },
     {
       "key": "reference-6",
       "path": "references/tools.md",
-      "gitBlobSha": "4a9223f7f699737050810bd2373661d4b675ba32",
+      "gitBlobSha": "1b808a1d5827e8c3c0db5a27d2aaf767a1c23443",
       "required": "optional"
     }
   ],

@@ -62,7 +62,7 @@ export function HomePage() {
         <div>
           <p className="mb-5 max-w-prose text-dim">
             Open a video, set where each chapter starts, and save every chapter as its own file. VidChopper is a desktop
-            app for Windows, Mac and Linux, and your videos never leave your computer.
+            app for Windows, Mac and Linux. It needs no account and no internet connection.
           </p>
           <DownloadButtons />
         </div>

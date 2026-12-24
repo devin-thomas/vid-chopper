@@ -5,7 +5,7 @@ set -euo pipefail
 
 VERSION=""
 # The product version the packaged agent skills were released with.
-SKILL_PRODUCT_VERSION="1.4.0"
+SKILL_PRODUCT_VERSION="2.0.0"
 CLI_ARCHIVE_PATH=""
 EVIDENCE_PATH=""
 BARE=0
@@ -150,8 +150,10 @@ for executable in "$CLI" "$MCP"; do
     highest="$(readelf --version-info "$executable" | grep -Eo 'GLIBC_[0-9.]+' | sort -Vu | tail -n 1)"
     GLIBC_NEEDED="$(printf '%s\n%s\n' "$GLIBC_NEEDED" "${highest#GLIBC_}" | sort -V | tail -n 1)"
     if strings "$executable" | grep -En '(/home/|/root/|/tmp/|/opt/|/workspace|/build/|vcpkg)' > "$WORK_DIR/paths.txt"; then
-        # The CLI looks for Homebrew tools, and those are the only absolute folders it may name.
-        if grep -Ev '/opt/homebrew/bin|/home/linuxbrew/.linuxbrew/bin' "$WORK_DIR/paths.txt"; then
+        # The folders it may name: Homebrew's, where it looks for tools, the one the .deb installs the app in, and the
+        # one that holds the sockets of open windows.
+        if grep -Ev '/opt/homebrew/bin|/home/linuxbrew/.linuxbrew/bin|:/opt/vidchopper/VidChopper$|:/tmp/vidchopper-\{\}$' \
+            "$WORK_DIR/paths.txt"; then
             fail "$executable names a folder of the machine that built it."
         fi
     fi

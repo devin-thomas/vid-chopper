@@ -25,9 +25,9 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$skillVersion = "1.4.2"
-$productVersion = "1.4.0"
-$skillContractVersion = 2
+$skillVersion = "2.0.0"
+$productVersion = "2.0.0"
+$skillContractVersion = 3
 $packageName = "vidchopper-skills"
 $siteOrigin = "https://vidchopper.app"
 $skillsRepoRoot = ".agents/skills"
@@ -49,12 +49,12 @@ $skills = [ordered]@{
         Description = "Connect an agent to VidChopper and choose between its command line and MCP server."
         Files = @("SKILL.md", "agents/openai.yaml", "references/connect.md")
         Metadata = [ordered]@{
-            "vidchopper.skill-contract-version" = "2"
+            "vidchopper.skill-contract-version" = "3"
             "vidchopper.product-version" = $productVersion
         }
         AssetPairs = [ordered]@{}
         RequiredText = @(
-            "Keep the video, ChapterFile, paths and clips there.",
+            "It needs no account and no internet connection.",
             "Every VidChopper export is create-only",
             "agent status",
             "agent register --client",
@@ -67,10 +67,10 @@ $skills = [ordered]@{
             "SKILL.md", "agents/openai.yaml",
             "assets/chapter-config.example.json", "assets/chapter-config.example.yaml",
             "assets/chapter-config.schema.json", "assets/chapterbuilder-tns-2xko-36.json",
-            "references/chapterfile.md", "references/cli.md", "references/manifests.md"
+            "references/chapterfile.md", "references/cli.md", "references/live.md", "references/manifests.md"
         )
         Metadata = [ordered]@{
-            "vidchopper.skill-contract-version" = "2"
+            "vidchopper.skill-contract-version" = "3"
             "vidchopper.cli-version" = $productVersion
             "vidchopper.chapterfile-schema-version" = "1"
             "vidchopper.export-manifest-schema-version" = "1"
@@ -82,9 +82,8 @@ $skills = [ordered]@{
             "assets/chapterbuilder-tns-2xko-36.json" = "tests/fixtures/chapterbuilder/tns-2xko-36-chapters.json"
         }
         RequiredText = @(
-            "Keep the video, ChapterFile, paths, clips and manifests on the user's computer.",
             "Run every export with ``--non-destructive``.",
-            "Never upload them.",
+            "Work in the open window",
             "OUTPUT_COLLISION",
             "v1.2.0/SKILL.md"
         )
@@ -98,9 +97,9 @@ $skills = [ordered]@{
             "references/export-requests.md", "references/runs-and-errors.md", "references/tools.md"
         )
         Metadata = [ordered]@{
-            "vidchopper.skill-contract-version" = "2"
+            "vidchopper.skill-contract-version" = "3"
             "vidchopper.mcp-version" = $productVersion
-            "vidchopper.tool-contract-version" = "1"
+            "vidchopper.tool-contract-version" = "2"
             "vidchopper.chapterfile-schema-version" = "1"
             "vidchopper.export-manifest-schema-version" = "1"
         }
@@ -109,7 +108,7 @@ $skills = [ordered]@{
             "assets/chapter-config.example.json" = "examples/chapter-config/v1/chapter-config.json"
         }
         RequiredText = @(
-            "Keep the video, ChapterFile, paths and clips on the user's computer.",
+            "Work in the open window",
             "The server is create-only.",
             "wait_seconds",
             "get_export_result",
@@ -287,12 +286,13 @@ function Get-ProductContract {
         ForEach-Object { $_.Groups['flag'].Value } | Sort-Object -Unique)
 
     $tools = @()
-    foreach ($file in @(Get-ChildItem -LiteralPath (Get-RepoPath "src/mcp") -Filter "tool_*.cpp")) {
+    foreach ($file in @(Get-ChildItem -LiteralPath (Get-RepoPath "src/mcp") -Filter "*tool*.cpp")) {
         $text = [IO.File]::ReadAllText($file.FullName)
         $tools += @([regex]::Matches($text, '\.name = "(?<name>[a-z_]+)",\s*\.description') |
             ForEach-Object { $_.Groups['name'].Value })
     }
-    $registry = Get-SourceText "src/mcp/tool_registry.hpp"
+    $registry = @("src/mcp/tool_registry.hpp", "src/live/live_protocol.hpp", "src/live/live_client.hpp", "src/live/window_actions.hpp" |
+        ForEach-Object { Get-SourceText $_ }) -join "`n"
     $errorCodes = @([regex]::Matches($registry,
             'inline constexpr auto \w+ = std::string_view \{"(?<code>[A-Z][A-Z_]+)"\};') |
         ForEach-Object { $_.Groups['code'].Value } | Sort-Object -Unique)
@@ -511,8 +511,8 @@ function Assert-ProductReferences {
     $documentedTools = @([regex]::Matches($toolsReference, '(?m)^\| `(?<tool>[a-z_]+)` \|') |
         ForEach-Object { $_.Groups['tool'].Value })
     Assert-StringArraysEqual -Actual $documentedTools -Expected $Contract.Tools -Label "Documented MCP tools"
-    if ($Contract.Tools.Count -ne 13) {
-        throw "The MCP server must expose 13 tools; found $($Contract.Tools.Count)."
+    if ($Contract.Tools.Count -ne 20) {
+        throw "The MCP server must expose 20 tools; found $($Contract.Tools.Count)."
     }
     $mcpSkill = Get-Content -Raw -LiteralPath (Get-SkillPath "vidchopper-mcp" "SKILL.md")
     foreach ($tool in @("get_capabilities", "start_export", "get_export_status", "get_export_result")) {
@@ -530,7 +530,7 @@ function Assert-ProductReferences {
         }
     }
     foreach ($code in $documentedCodes) {
-        $found = @(& git -C $repoRoot grep -l -F "`"$code`"" -- src/mcp src/request src/services)
+        $found = @(& git -C $repoRoot grep -l -F "`"$code`"" -- src/mcp src/request src/services src/live)
         if ($found.Count -eq 0) {
             throw "references/runs-and-errors.md documents $code, which no source file defines."
         }
@@ -783,7 +783,8 @@ function Write-GeneratedArtifacts {
         }
         if ($skill -eq "vidchopper-mcp") {
             $manifest["mcpVersion"] = $productVersion
-            $manifest["toolContractVersion"] = 1
+            $manifest["toolContractVersion"] = [int][regex]::Match((Get-SourceText "src/mcp/app.cpp"),
+                '"tool_contract_version"\] = (\d+);').Groups[1].Value
         }
         if ($skill -ne "vidchopper") {
             $manifest["chapterFileSchemaVersion"] = 1

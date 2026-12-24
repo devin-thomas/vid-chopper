@@ -14,6 +14,7 @@
 #include "services/process_runner.hpp"
 
 #include <climits>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -21,10 +22,15 @@
 #include <string_view>
 #include <vector>
 
+namespace vidchopper::live {
+class LiveClient;
+}
+
 namespace vidchopper::mcp {
 
 class PlanStore;
 class RunRegistry;
+class WindowRuns;
 
 // The bounds the server reports in get_capabilities. The server fills them from its own limits.
 struct ReportedLimits {
@@ -46,6 +52,11 @@ struct ToolContext {
     std::shared_ptr<PlanStore> plans;
     // The export runs of this server process. Created by register_run_tools when the caller did not supply one.
     std::shared_ptr<RunRegistry> runs;
+    // The open VidChopper windows, and the exports that run in them. Created by register_window_tools.
+    std::shared_ptr<live::LiveClient> windows;
+    std::shared_ptr<WindowRuns> window_runs;
+    // Finds the desktop app that belongs to this server, to start it.
+    std::function<std::optional<Path>()> find_app;
 };
 
 // Limits on tool input, shared by the schemas and the handlers.

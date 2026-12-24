@@ -347,8 +347,13 @@ auto chapter_source_schema() -> Json {
                     {"kind", schema::const_type("embedded"), true},
                 },
                 "Use the chapters stored inside the video. Example: {\"kind\":\"embedded\"}"),
+            schema::object_type(
+                {
+                    {"kind", schema::const_type("window"), true},
+                },
+                "Use the chapters of the open VidChopper window that shows this video. Example: {\"kind\":\"window\"}"),
         },
-        "Where the chapters come from: inline, file or embedded.");
+        "Where the chapters come from: inline, file, embedded or window.");
 }
 
 auto settings_overrides_schema() -> Json {

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace vidchopper {
 
@@ -52,8 +53,20 @@ auto Filmstrip::set_locked(const bool locked) -> void {
         return;
     }
     locked_ = locked;
-    drag_.reset();
+    end_drag();
     unsetCursor();
+}
+
+auto Filmstrip::set_agent_marks(std::vector<ChapterId> marks) -> void {
+    agent_marks_ = std::move(marks);
+    update();
+}
+
+auto Filmstrip::end_drag() -> void {
+    if (drag_.has_value()) {
+        drag_.reset();
+        document_.set_held(false);
+    }
 }
 
 auto Filmstrip::sizeHint() const -> QSize {
@@ -201,6 +214,10 @@ void Filmstrip::paintEvent(QPaintEvent* event) {
         } else {
             chosen_rect = block;
         }
+        if (std::ranges::find(agent_marks_, document_.ids()[static_cast<size_t>(index)]) != agent_marks_.end()) {
+            const auto mark = static_cast<qreal>(theme::scaled(4));
+            painter.fillRect(QRectF {block.left(), block.bottom() - mark, block.width(), mark}, theme::agent);
+        }
         painter.restore();
     }
     painter.restore();
@@ -248,6 +265,7 @@ void Filmstrip::mousePressEvent(QMouseEvent* event) {
     if (const std::optional<int> cut = cut_at(x); cut.has_value() && !locked_) {
         const u64 start = document_.chapters()[static_cast<size_t>(*cut)].start_ms;
         drag_ = Drag {.chapter = *cut, .gesture = document_.next_gesture(), .offset = x - x_of(start)};
+        document_.set_held(true);
         document_.select(*cut);
         return;
     }
@@ -284,7 +302,7 @@ void Filmstrip::mouseMoveEvent(QMouseEvent* event) {
 
 void Filmstrip::mouseReleaseEvent(QMouseEvent* event) {
     static_cast<void>(event);
-    drag_.reset();
+    end_drag();
     update();
 }
 
@@ -292,6 +310,11 @@ void Filmstrip::leaveEvent(QEvent* event) {
     QWidget::leaveEvent(event);
     hovered_cut_.reset();
     update();
+}
+
+void Filmstrip::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    end_drag();
 }
 
 void Filmstrip::focusInEvent(QFocusEvent* event) {

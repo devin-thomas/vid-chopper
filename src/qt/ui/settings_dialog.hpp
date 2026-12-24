@@ -26,7 +26,8 @@ public:
         VideoAndAudio = 1,
         Chapters = 2,
         Exporting = 3,
-        Ffmpeg = 4,
+        Agents = 4,
+        Ffmpeg = 5,
     };
 
     // `example` turns settings into the path of the first clip, to show what the name patterns do.
@@ -69,6 +70,7 @@ private:
     auto build_video_and_audio() -> void;
     auto build_chapters() -> void;
     auto build_exporting() -> void;
+    auto build_agents() -> void;
     auto build_ffmpeg() -> void;
     auto changed() -> void;
     auto refresh() -> void;

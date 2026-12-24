@@ -2,9 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.5.0"
+VERSION="2.0.0"
 # The agent skills have their own version, and a release that does not change them keeps the latest one.
-SKILL_VERSION="1.4.2"
+SKILL_VERSION="2.0.0"
 ARCHITECTURE="arm64"
 APP_INPUT="${VIDCHOPPER_APP:-$ROOT_DIR/build/macos-gui-release/VidChopper.app}"
 CLI_INPUT=""
@@ -124,6 +124,11 @@ if command -v macdeployqt >/dev/null 2>&1 \
         deploy_flags+=(-no-codesign)
     fi
     macdeployqt "$PACKAGE_APP" "${deploy_flags[@]}"
+fi
+
+if [[ ! -d "$PACKAGE_APP/Contents/Frameworks/QtCore.framework" ]]; then
+    echo "The app has no Qt inside. Put the folder with macdeployqt on PATH." >&2
+    exit 1
 fi
 
 # Some Qt distributions expose optional plugins even when the framework that

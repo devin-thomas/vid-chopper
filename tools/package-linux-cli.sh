@@ -4,9 +4,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.5.0"
+VERSION="2.0.0"
 # The agent skills have their own version, and a release that does not change them keeps the latest one.
-SKILL_VERSION="1.4.2"
+SKILL_VERSION="2.0.0"
 BUILD_DIR="$ROOT_DIR/build/linux-package"
 CLI_BINARY="$BUILD_DIR/VidChopperCLI"
 MCP_BINARY="$BUILD_DIR/VidChopperMCP"

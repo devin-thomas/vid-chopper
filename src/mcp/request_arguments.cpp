@@ -1,5 +1,7 @@
 #include "mcp/request_arguments.hpp"
 
+#include "mcp/window_tools.hpp"
+
 #include "core/path_utils.hpp"
 #include "mcp/plan_store.hpp"
 #include "request/chapter_config.hpp"
@@ -281,7 +283,16 @@ auto plan_request(
         ResolveOptions {.bounds = DiagnosticBounds {}, .strict_local_paths = true, .create_only = true};
     const bool stop_on_first_error = arguments.value("stop_on_first_error", false);
 
-    BuiltRequest built = has_jobs ? build_jobs(arguments["jobs"], stop_on_first_error)
+    Json jobs = arguments.value("jobs", Json::array());
+    planned.from_window = jobs.size() == 1 && jobs[0]["chapter_source"]["kind"] == "window";
+    for (Json& job : jobs) {
+        if (std::optional<ToolOutcome> failure =
+                resolve_window_chapters(context, job["source"], job["chapter_source"], planned.warnings, stop_token);
+            failure.has_value()) {
+            return PlanningOutcome {.failure = std::move(failure)};
+        }
+    }
+    BuiltRequest built = has_jobs ? build_jobs(jobs, stop_on_first_error)
                                   : build_batch(arguments["batch"], stop_on_first_error, environment, options);
     if (built.failure.has_value()) {
         return PlanningOutcome {.failure = std::move(built.failure)};

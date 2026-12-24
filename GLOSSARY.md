@@ -66,6 +66,23 @@ verification evidence.
 An execution policy that permits reading existing data and creating new artifacts but never replacing
 or deleting preexisting user data.
 
+## Window
+
+An open VidChopper editor with at most one Source. It owns the Chapters it shows.
+
+## Revision
+
+An opaque name for one state of a Window's Chapters. Every change makes a new one, undo and redo included.
+
+## EditBatch
+
+One or more operations on a Window's Chapters that all apply or none do. It names the Revision it is based on and is one
+step of the undo history.
+
+## EditConflict
+
+The refusal of an EditBatch because a Chapter it touches changed after the Revision it is based on.
+
 ## Architecture Decisions
 
 Durable rationale for the system boundaries and support promise lives in the

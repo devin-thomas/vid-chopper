@@ -1,6 +1,7 @@
 #pragma once
 
-#include "core/chapter_edit.hpp"
+#include "core/chapter_history.hpp"
+#include "live/live_protocol.hpp"
 #include "qt/app_settings.hpp"
 #include "qt/demo_launch_options.hpp"
 #include "qt/services/export_coordinator.hpp"
@@ -9,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPointer>
+#include <QTimer>
 
 #include <functional>
 #include <optional>
@@ -21,6 +23,7 @@ class QStackedWidget;
 
 namespace vidchopper {
 
+class AgentBar;
 class ChapterDocument;
 class ChapterList;
 class CutView;
@@ -28,6 +31,7 @@ class DemoAutomationController;
 class ExportBar;
 class Filmstrip;
 class GpuDetector;
+class LiveWindow;
 class LogViewController;
 class MediaToolChecker;
 class Notice;
@@ -45,7 +49,11 @@ class MainWindow final : public QMainWindow {
 public:
     explicit MainWindow(DemoLaunchOptions demo_options = {}, QWidget* parent = nullptr);
 
+    // Opens the video the app was started with.
+    auto open_path(const Path& path) -> void;
+
 protected:
+    auto eventFilter(QObject* watched, QEvent* event) -> bool override;
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragLeaveEvent(QDragLeaveEvent* event) override;
@@ -102,6 +110,19 @@ private:
     auto remember_video(const Path& path) -> void;
 
     [[nodiscard]] auto settle_existing_files() -> std::optional<ExportPlan>;
+    auto begin_export(const ExportPlan& plan, ExportPolicy policy) -> void;
+
+    auto start_agent_access() -> void;
+    auto refresh_agent_bar() -> void;
+    auto show_agent_marks(const std::vector<ChapterId>& chapters) -> void;
+    [[nodiscard]] auto describe_for_agents() const -> live::Json;
+    [[nodiscard]] auto describe_export_for_agents() const -> live::Json;
+    auto open_for_agent(const std::string& path, std::function<void(std::string)> done) -> void;
+    [[nodiscard]] auto change_output_for_agent(const live::Json& changes) -> std::optional<live::Failure>;
+    [[nodiscard]] auto start_export_for_agent() -> std::optional<live::Failure>;
+    // The person's settings, with what an agent chose for this window on top.
+    [[nodiscard]] auto export_settings() const -> const ExportSettings&;
+    [[nodiscard]] auto shows_editor() const -> bool;
     [[nodiscard]] auto may_discard_changes(const QString& title, const QString& action) -> bool;
     [[nodiscard]] auto exporting() const -> bool;
     [[nodiscard]] auto current_metadata() const -> const VideoMetadata*;
@@ -118,6 +139,8 @@ private:
     QSettings* settings_store_ {nullptr};
     bool settings_store_available_ {true};
     ExportSettings settings_;
+    // Set by an agent, for this window, and never saved. Gone when the person changes a setting.
+    std::optional<ExportSettings> agent_settings_;
     EncoderEnvironment environment_;
     std::optional<ToolDiscoveryResult> tools_;
     std::vector<ChapterProblem> problems_;
@@ -131,6 +154,8 @@ private:
     PresentationController* presentation_ {nullptr};
     DemoAutomationController* demo_ {nullptr};
     LogViewController* log_ {nullptr};
+    LiveWindow* live_ {nullptr};
+    QTimer mark_timer_;
 
     QStackedWidget* pages_ {nullptr};
     StartPage* start_page_ {nullptr};
@@ -141,6 +166,7 @@ private:
     ChapterList* chapter_list_ {nullptr};
     CutView* cut_view_ {nullptr};
     ExportBar* export_bar_ {nullptr};
+    AgentBar* agent_bar_ {nullptr};
     Notice* notice_ {nullptr};
     QPointer<SettingsDialog> settings_dialog_;
 
@@ -156,6 +182,14 @@ private:
 
     QElapsedTimer export_clock_;
     quint64 export_done_ms_ {0};
+    quint64 export_total_ms_ {0};
+    QString last_load_error_;
+    // Opening a folder would come between the person and their work when they did not ask for it.
+    bool agent_export_ {false};
+    // Counts the exports of this window, and keeps how the last one ended. An agent may only ask after the person has
+    // gone on editing.
+    u64 export_run_ {0};
+    live::Json finished_export_;
     // Length of the clips this run has finished, to tell how much of the current one is written.
     quint64 finished_media_ms_ {0};
 };

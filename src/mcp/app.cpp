@@ -19,6 +19,10 @@ auto make_server_identity(std::string version) -> ServerIdentity {
             "run_id at once: call get_export_status with wait_seconds 20 (it waits for progress) until terminal is "
             "true, then "
             "get_export_result for the exact clip and manifest paths (verify_outputs checks them again from disk). "
+            "When get_capabilities lists an open window with the video, or the person wants to watch, work there: "
+            "open_in_window or get_window, then edit_chapters with the revision you read. The person sees each edit at once "
+            "and may edit too: keep what they did, in chapters with edited_by_person and after an EDIT_CONFLICT. get_frames shows the pictures at a cut. start_export "
+            "with chapter_source {\"kind\":\"window\"} exports in that window. "
             "cancel_export stops a run; list_export_jobs shows this session's runs. No tool overwrites or deletes a "
             "file: if plan_export, start_export or save_chapter_file reports OUTPUT_COLLISION, choose another path. "
             "Leave optional arguments out rather than passing null.",
@@ -39,7 +43,7 @@ auto describe_server(const ToolRegistry& registry, const std::string_view versio
     }
     protocol["handshake"] = std::move(handshake);
     descriptor["protocol"] = std::move(protocol);
-    descriptor["tool_contract_version"] = 1;
+    descriptor["tool_contract_version"] = 2;
     descriptor["requires"] = Json {{"ffmpeg", "6.1 through 9.x"}, {"gui", false}, {"network", false}};
 
     auto tools = Json::array();

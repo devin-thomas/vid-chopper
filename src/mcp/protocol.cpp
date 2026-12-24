@@ -190,6 +190,7 @@ auto ProtocolHandler::handle_initialize(const IncomingMessage& message) -> Json 
         is_handshake_version(requested) ? requested : std::string {handshake_protocol_versions.front()};
     handshake_complete_ = true;
     client_description_ = params.contains("clientInfo") ? describe_client(params["clientInfo"]) : std::string {};
+    note_client(params.value("clientInfo", Json {}));
 
     auto result = Json::object();
     result["protocolVersion"] = negotiated_version_;
@@ -199,6 +200,12 @@ auto ProtocolHandler::handle_initialize(const IncomingMessage& message) -> Json 
         result["instructions"] = identity_.instructions;
     }
     return make_result(message.id, std::move(result));
+}
+
+auto ProtocolHandler::note_client(const Json& client_info) const -> void {
+    if (const std::string client = describe_client(client_info); !client.empty() && client_callback_) {
+        client_callback_(client);
+    }
 }
 
 auto ProtocolHandler::handle_discover(const IncomingMessage& message) const -> Json {
@@ -248,6 +255,9 @@ auto ProtocolHandler::handle_tools_call(const IncomingMessage& message, const Pr
             return invalid_params(message.id, "Invalid params: arguments must be an object.");
         }
         arguments = params["arguments"];
+    }
+    if (const auto meta = params.find("_meta"); era == ProtocolEra::Modern && meta != params.end()) {
+        note_client(meta->value(std::string {client_info_meta_key}, Json {}));
     }
     const auto name = params["name"].get<std::string>();
     const ToolDefinition* const tool = registry_->find(name);

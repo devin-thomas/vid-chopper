@@ -156,6 +156,14 @@ auto apply_setting(ExportSettings& settings, std::string key, const std::string_
         if (parsed.has_value()) {
             settings.copy_source_metadata = *parsed;
         }
+        return;
+    }
+
+    if (key == "agents.seeFrames") {
+        const std::optional<bool> parsed = parse_bool_setting(value);
+        if (parsed.has_value()) {
+            settings.agents_see_frames = *parsed;
+        }
     }
 }
 

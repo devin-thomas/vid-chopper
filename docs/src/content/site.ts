@@ -1,4 +1,4 @@
-import currentRelease from "../../../packaging/releases/1.5.0.json";
+import currentRelease from "../../../packaging/releases/2.0.0.json";
 
 export const repositoryUrl = "https://github.com/devin-thomas/vid-chopper";
 export const releasesUrl = `${repositoryUrl}/releases`;
@@ -6,27 +6,27 @@ export const siteUrl = "https://vidchopper.app";
 export const docsUrl = `${siteUrl}/docs`;
 export const chapterFileSchemaUrl = `${siteUrl}/schemas/chapter-config/v1/schema.json`;
 export const chapterFileSampleUrl = `${siteUrl}/samples/chapter-config/v1/chapter-config.json`;
-export const releaseMetadataUrl = `${siteUrl}/releases/v1.5.0/manifest.json`;
-export const agentSkillVersion = "1.4.2";
+export const releaseMetadataUrl = `${siteUrl}/releases/v2.0.0/manifest.json`;
+export const agentSkillVersion = "2.0.0";
 export const agentSkillUrl = `${siteUrl}/agents/vidchopper/SKILL.md`;
 export const agentCliSkillUrl = `${siteUrl}/agents/vidchopper-cli/SKILL.md`;
 export const agentMcpSkillUrl = `${siteUrl}/agents/vidchopper-mcp/SKILL.md`;
 export const agentSkillPackageUrl = `${siteUrl}/agents/vidchopper-skills/v${agentSkillVersion}/vidchopper-skills.zip`;
 export const agentOnboardingPrompt = `Read ${agentSkillUrl}, discover my local VidChopper installation, connect the appropriate interface, and use it to process my videos.`;
-export const releaseVersion = "v1.5.0";
+export const releaseVersion = "v2.0.0";
 export const releasePageUrl = `${repositoryUrl}/releases/tag/${releaseVersion}`;
 export const releaseZipUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-windows-x64.zip";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-windows-x64.zip";
 export const releaseMacDmgUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64.dmg";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64.dmg";
 export const releaseMacCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-macos-arm64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-macos-arm64-cli.tar.gz";
 export const releaseLinuxDebUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.deb";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.deb";
 export const releaseLinuxAppImageUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64.AppImage";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64.AppImage";
 export const releaseLinuxCliUrl =
-  "https://github.com/devin-thomas/vid-chopper/releases/download/v1.5.0/VidChopper-1.5.0-linux-x64-cli.tar.gz";
+  "https://github.com/devin-thomas/vid-chopper/releases/download/v2.0.0/VidChopper-2.0.0-linux-x64-cli.tar.gz";
 
 export const versionNumber = releaseVersion.slice(1);
 
@@ -196,10 +196,8 @@ export const docsGuideposts: readonly Guide[] = [
         ],
       },
       {
-        title: "Where your videos go",
-        text: [
-          "Nowhere. Videos, chapter files and clips stay on your computer, and VidChopper sends no usage data.",
-        ],
+        title: "Work offline",
+        text: ["VidChopper needs no account and no internet connection, and it sends no usage data."],
       },
     ],
   },
@@ -347,7 +345,7 @@ export const docsGuideposts: readonly Guide[] = [
           "Use a chapter file or --embedded, not both.",
           "--crf sets the quality for x264. --cq sets it for NVENC, and doesn’t choose NVENC by itself.",
           "Without --non-destructive, an export replaces files that have the same name.",
-          "agent as the first word connects VidChopper to an agent app. If you have a folder named agent, write it as ./agent.",
+          "agent as the first word connects VidChopper to an agent app, and live works in the open window. If you have a folder with one of these names, write it as ./agent or ./live.",
           "--help lists every option of the version you have.",
         ],
       },
@@ -480,6 +478,56 @@ vidchopper chop source.mp4 chapters.json --aggregate-json source_chapters/run-ma
     ],
   },
   {
+    slug: "live-editing",
+    path: "/docs/live-editing",
+    title: "Work together in the window",
+    summary: "Watch an agent edit chapters in your open window, and edit along with it.",
+    group: "Agents",
+    sections: [
+      {
+        title: "Start",
+        steps: [
+          "Connect your agent app once, with Help, Connect an agent.",
+          "Open a video in VidChopper, or ask the agent to open it for you.",
+          "Tell the agent what you want, for example: name the chapters in the open VidChopper window.",
+        ],
+      },
+      {
+        title: "While the agent works",
+        points: [
+          "Its name and last change are at the top of the window. The chapters it changed are marked in blue for a few seconds.",
+          "The view moves to each change. It stays where you are once you click, scroll or type. Follow turns it back on.",
+          "You can edit at the same time. If you change a chapter first, the agent’s edit to it is refused and it has to look again.",
+          "Undo takes back a whole agent step.",
+          "Stop disconnects agents from this window until you choose Allow agents.",
+        ],
+      },
+      {
+        title: "Exports",
+        text: [
+          "When an agent exports what the window shows, the export runs in the window. You see each clip’s progress, and it goes on if the agent’s session ends. It never replaces a file.",
+        ],
+      },
+      {
+        title: "Frames",
+        text: [
+          "An agent can look at the frames beside a cut to check its work. To save time and tokens, turn this off in Settings, Agents.",
+        ],
+      },
+      {
+        title: "From a terminal",
+        text: [
+          "The command line can do the same with live. This shows the open window’s chapters as JSON.",
+        ],
+        command: `& "C:\\Tools\\VidChopper\\VidChopperCLI.exe" live show`,
+        macCommand: "vidchopper live show",
+        links: [
+          { label: "Every command, rule and error", href: `${repositoryUrl}/blob/main/docs/live-editing.md` },
+        ],
+      },
+    ],
+  },
+  {
     slug: "agent-skills",
     path: "/docs/agent-skills",
     title: "Agent skills",
@@ -538,9 +586,11 @@ vidchopper agent register --client claude-code`,
       {
         title: "What the agent can do",
         points: [
+          "Edit the chapters in your open window while you watch.",
+          "Look at the frames on both sides of a cut.",
           "Read a video’s length, frame rate and chapters.",
           "Make, check and save chapters.",
-          "Preview an export, start it in the background, follow it and cancel it.",
+          "Preview an export, start it, follow it and cancel it.",
           "Check each finished clip against the plan.",
         ],
       },
@@ -562,7 +612,7 @@ vidchopper agent register --client claude-code`,
     slug: "safety",
     path: "/docs/safety",
     title: "What agents can’t do",
-    summary: "The limits on files, uploads and settings.",
+    summary: "The limits on files, your open window and settings.",
     group: "Agents",
     sections: [
       {
@@ -573,9 +623,17 @@ vidchopper agent register --client claude-code`,
         ],
       },
       {
-        title: "Uploads",
+        title: "Your open window",
         text: [
-          "The MCP server opens no network port and has no way to upload a file. The agent itself may send what it reads, such as file names and chapter names, to the company that runs it.",
+          "An agent can’t change a chapter that you changed after it last looked, and nothing changes while you drag a cut. Undo takes back a whole agent step, and Stop keeps agents out.",
+          "It can’t close a video that has unsaved chapter edits, or change your own settings.",
+        ],
+      },
+      {
+        title: "Network",
+        text: [
+          "VidChopper opens no network port. Only programs that run under your account on the same computer can reach the window.",
+          "What your agent app does with the names, times and frames it reads is up to that app. Frames can be turned off in Settings, Agents.",
         ],
       },
       {
@@ -599,6 +657,19 @@ export const releases: readonly Release[] = [
   {
     version: versionNumber,
     date: releaseDate,
+    summary: "An agent can edit chapters in your open window while you watch and edit along.",
+    changes: [
+      "Each change an agent makes appears in the window at once, marked with the agent’s name.",
+      "You can edit at the same time. An agent can’t write over a change it hasn’t seen, and one Undo takes back its whole step.",
+      "Agents can look at the frames on both sides of a cut. You can turn that off.",
+      "When an agent exports what the window shows, the export runs in the window and goes on if the agent leaves.",
+      "The command line can work in the open window too, with live.",
+      "The MCP server has 20 tools. start_export now uses the open window when it shows the same chapters.",
+    ],
+  },
+  {
+    version: "1.5.0",
+    date: "December 22, 2026",
     summary: "VidChopper runs on Linux, and has a new app window that shows both sides of every cut.",
     changes: [
       "Downloads for Linux: a package for Ubuntu 24.04 and 26.04, an AppImage and a command-line archive.",

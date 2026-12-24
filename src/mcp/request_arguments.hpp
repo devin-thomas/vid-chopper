@@ -28,6 +28,8 @@ struct PlannedRequest {
     std::optional<Path> aggregate_csv_path;
     BaseSettings base;
     std::vector<std::string> warnings;
+    // The chapters of the only job were read from an open window.
+    bool from_window {false};
 };
 
 struct PlanningOutcome {

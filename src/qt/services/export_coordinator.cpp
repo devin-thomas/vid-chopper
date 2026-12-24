@@ -1,6 +1,7 @@
 #include "qt/services/export_coordinator.hpp"
 
 #include "qt/path_utils.hpp"
+#include "services/create_only_export.hpp"
 #include "services/export_engine.hpp"
 #include "services/export_planner.hpp"
 #include "services/manifest_writer.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <mutex>
 #include <stop_token>
 #include <string_view>
@@ -24,6 +26,7 @@ struct ExportCoordinator::Request {
     Path output_directory;
     ExportSettings settings;
     EncoderEnvironment environment;
+    ExportPolicy policy {ExportPolicy::Person};
 };
 
 struct ExportCoordinator::TaskState {
@@ -134,6 +137,14 @@ auto ExportCoordinator::clip_states() const noexcept -> const std::vector<ClipSt
     return clip_states_;
 }
 
+auto ExportCoordinator::clip_paths() const noexcept -> const std::vector<Path>& {
+    return clip_paths_;
+}
+
+auto ExportCoordinator::manifest_paths() const noexcept -> const std::vector<Path>& {
+    return manifest_paths_;
+}
+
 auto ExportCoordinator::failure_summary() const noexcept -> const QString& {
     return failure_summary_;
 }
@@ -146,7 +157,8 @@ auto ExportCoordinator::start_export(const VideoMetadata& metadata,
     const std::vector<ChapterSegment>& chapters,
     const Path& output_directory,
     const ExportSettings& settings,
-    const EncoderEnvironment& environment) -> void {
+    const EncoderEnvironment& environment,
+    const ExportPolicy policy) -> void {
     if (busy()) {
         emit log_message(LogCategory::Warning, "Export is already running.");
         return;
@@ -157,7 +169,10 @@ auto ExportCoordinator::start_export(const VideoMetadata& metadata,
         .output_directory = output_directory,
         .settings = settings,
         .environment = environment,
+        .policy = policy,
     });
+    clip_paths_.clear();
+    manifest_paths_.clear();
     finished_segments_ = std::make_unique<ExportJobResult>(ExportJobResult {.source_path = metadata.source_path});
     clip_states_.assign(chapters.size(), ClipState::Waiting);
     run();
@@ -180,6 +195,8 @@ auto ExportCoordinator::forget_run() -> void {
     request_.reset();
     finished_segments_.reset();
     clip_states_.clear();
+    clip_paths_.clear();
+    manifest_paths_.clear();
     failure_summary_.clear();
     cancelled_ = false;
     emit clip_states_changed();
@@ -197,6 +214,7 @@ auto ExportCoordinator::run() -> void {
         .chapters = request_->chapters,
         .settings = request_->settings,
         .environment = request_->environment,
+        .create_only = request_->policy == ExportPolicy::CreateOnly,
     }});
     if (!plan.ok()) {
         auto errors = QStringList {};
@@ -210,6 +228,10 @@ auto ExportCoordinator::run() -> void {
         return;
     }
 
+    clip_paths_.assign(clip_states_.size(), Path {});
+    for (const PlannedExportSegment& segment : plan.jobs.front().segments) {
+        clip_paths_[segment.chapter_index] = segment.output_path;
+    }
     auto state = std::make_shared<TaskState>();
     state->receiver = this;
     state_ = state;
@@ -221,6 +243,7 @@ auto ExportCoordinator::run() -> void {
                                        executor = executor_,
                                        jobs = std::move(jobs),
                                        all_jobs = std::move(plan.jobs),
+                                       policy = request_->policy,
                                        earlier = finished_segments_->segments]() mutable {
         const auto dispatch = [state](std::function<void(ExportCoordinator&)> callback) {
             const auto lock = std::scoped_lock {state->receiver_mutex};
@@ -266,13 +289,16 @@ auto ExportCoordinator::run() -> void {
                     }
                 },
             .segment_started =
-                [dispatch, &unfinished](const size_t,
+                [dispatch, policy, &unfinished](const size_t,
                     const size_t,
                     const size_t,
                     const size_t,
                     const ResolvedExportJob&,
                     const PlannedExportSegment& segment) {
-                    unfinished.started(segment.output_path);
+                    // A create-only run writes somewhere else first, so what is at the path is never its own.
+                    if (policy == ExportPolicy::Person) {
+                        unfinished.started(segment.output_path);
+                    }
                     const QString output = path_to_display(segment.output_path);
                     const auto chapter_index = size_t {segment.chapter_index};
                     dispatch([chapter_index, output](ExportCoordinator& receiver) {
@@ -308,6 +334,25 @@ auto ExportCoordinator::run() -> void {
                     });
                 },
         };
+
+        if (policy == ExportPolicy::CreateOnly) {
+            CreateOnlyExportResult result =
+                run_create_only_export(ExportEngine {executor}, jobs, CreateOnlyOptions {.run = options});
+            auto manifest_result = ManifestWriteResult {
+                .written_paths = result.manifests.written_paths,
+                .errors = result.manifests.errors,
+            };
+            std::ranges::copy(result.admission_errors, std::back_inserter(manifest_result.errors));
+            for (const OutputCollision& collision : result.admission_collisions) {
+                manifest_result.errors.push_back("already exists: " + path_to_utf8(collision.artifact.path));
+            }
+            manifest_result.success = manifest_result.errors.empty();
+            dispatch([state, run_result = std::move(result.run), manifest_result = std::move(manifest_result)](
+                         ExportCoordinator& receiver) mutable {
+                receiver.complete(state, std::move(run_result), std::move(manifest_result));
+            });
+            return;
+        }
 
         ExportRunResult run_result = ExportEngine {executor}.run(jobs, options);
         // The manifest describes the whole export, so clips saved by an earlier run stay in it.
@@ -371,6 +416,7 @@ auto ExportCoordinator::complete(
             first_error = first_error.empty() ? segment_error(segment) : first_error;
         }
     }
+    std::ranges::copy(manifest_result.written_paths, std::back_inserter(manifest_paths_));
     for (const std::string& error : manifest_result.errors) {
         errors.push_back(utf8_to_qstring(error));
     }

@@ -12,6 +12,7 @@
 #include "qt/services/session_controller.hpp"
 #include "qt/services/still_loader.hpp"
 #include "qt/theme.hpp"
+#include "qt/ui/agent_bar.hpp"
 #include "qt/ui/agent_dialog.hpp"
 #include "qt/ui/chapter_list.hpp"
 #include "qt/ui/controls.hpp"
@@ -53,7 +54,6 @@
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
-#include <QUndoStack>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -219,6 +219,7 @@ MainWindow::MainWindow(DemoLaunchOptions demo_options, QWidget* parent)
         static_cast<void>(persist_app_settings());
     }
     check_tools();
+    start_agent_access();
 
     if (demo_->enabled()) {
         QTimer::singleShot(0, this, [this]() {
@@ -284,11 +285,8 @@ auto MainWindow::create_actions() -> void {
     add(file_menu, "E&xit", QKeySequence::Quit, &QWidget::close)->setMenuRole(QAction::QuitRole);
 
     auto* edit_menu = menuBar()->addMenu("&Edit");
-    undo_ = document_->undo_stack().createUndoAction(this, "&Undo");
-    undo_->setShortcut(QKeySequence::Undo);
-    redo_ = document_->undo_stack().createRedoAction(this, "&Redo");
-    redo_->setShortcut(QKeySequence::Redo);
-    edit_menu->addActions({undo_, redo_});
+    undo_ = add(edit_menu, "&Undo", QKeySequence::Undo, [this]() { document_->undo(); });
+    redo_ = add(edit_menu, "&Redo", QKeySequence::Redo, [this]() { document_->redo(); });
     edit_menu->addSeparator();
     split_ = edits(add(edit_menu, "&Split in half", {}, &MainWindow::split_selected_chapter));
     remove_ = edits(add(edit_menu, "Remove &chapter", QKeySequence {Qt::Key_Delete}, [this]() {
@@ -412,6 +410,9 @@ auto MainWindow::build_editor() -> QWidget* {
         button->setEnabled(action->isEnabled());
         header->addWidget(button);
     };
+    agent_bar_ = new AgentBar {editor};
+    header->addWidget(agent_bar_);
+    header->addSpacing(theme::scaled(4));
     add_icon("undo-2", "Undo", undo_);
     add_icon("redo-2", "Redo", redo_);
     add_icon("search", "Find a command or chapter", command_box_);
@@ -543,6 +544,14 @@ void MainWindow::open_video() {
     }
 }
 
+auto MainWindow::open_path(const Path& path) -> void {
+    static_cast<void>(request_video_load(path));
+}
+
+auto MainWindow::shows_editor() const -> bool {
+    return current_metadata() != nullptr && pages_->currentWidget() != start_page_;
+}
+
 auto MainWindow::open_dropped_or_recent(const Path& path) -> void {
     if (exporting() || !may_discard_changes("Open another video?", "Open the other video")) {
         return;
@@ -593,6 +602,7 @@ auto MainWindow::handle_video_loaded() -> void {
 }
 
 auto MainWindow::handle_video_load_failed(const QString& error_message) -> void {
+    last_load_error_ = error_message;
     log_->append(LogCategory::Error, error_message);
     show_start_page();
     const auto message = QStringLiteral("This file couldn't be opened as a video. %1").arg(error_message);
@@ -719,7 +729,7 @@ void MainWindow::save_chapter_file() {
     const auto document = QJsonDocument {QJsonObject {{"version", 1}, {"chapters", chapters}}};
     auto file = QSaveFile {path};
     if (file.open(QIODevice::WriteOnly) && file.write(document.toJson()) >= 0 && file.commit()) {
-        document_->undo_stack().setClean();
+        document_->set_clean();
         notice_->show_message(QStringLiteral("Saved %1.").arg(QFileInfo {path}.fileName()), false);
     } else {
         notice_->show_message(QStringLiteral("The chapter file couldn't be saved. %1").arg(file.errorString()), false);
@@ -832,7 +842,7 @@ auto MainWindow::refresh_problems() -> void {
 }
 
 auto MainWindow::refresh_actions() -> void {
-    const bool has_video = current_metadata() != nullptr && pages_->currentWidget() != start_page_;
+    const bool has_video = shows_editor();
     const bool editable = has_video && !exporting();
     for (QAction* action : video_actions_) {
         action->setEnabled(has_video);
@@ -841,9 +851,21 @@ auto MainWindow::refresh_actions() -> void {
         action->setEnabled(editable);
     }
     open_video_->setEnabled(!exporting() && !session_->probe_busy());
-    const QUndoStack& stack = document_->undo_stack();
-    undo_->setEnabled(editable && stack.canUndo());
-    redo_->setEnabled(editable && stack.canRedo());
+    const auto describe = [](const QString& verb, const ChangeRecord* step) -> QString {
+        if (step == nullptr) {
+            return verb;
+        }
+        // A single & would underline the letter after it.
+        const QString change = utf8_to_qstring(step->label).replace(QLatin1Char('&'), QStringLiteral("&&"));
+        return step->origin.is_person()
+            ? QStringLiteral("%1 %2").arg(verb, change)
+            : QStringLiteral("%1 %2 by %3").arg(verb, change, utf8_to_qstring(step->origin.name));
+    };
+    const ChapterHistory& history = document_->history();
+    undo_->setText(describe("&Undo", history.undo_step()));
+    redo_->setText(describe("&Redo", history.redo_step()));
+    undo_->setEnabled(editable && history.can_undo());
+    redo_->setEnabled(editable && history.can_redo());
     filmstrip_->set_locked(exporting());
     cut_view_->set_locked(exporting());
 }
@@ -866,6 +888,7 @@ auto MainWindow::change_settings(const ExportSettings& settings) -> void {
     const bool tools_changed =
         settings.ffmpeg_path != settings_.ffmpeg_path || settings.ffprobe_path != settings_.ffprobe_path;
     settings_ = settings;
+    agent_settings_.reset();
     if (!persist_app_settings()) {
         notice_->show_message("These settings work now but couldn't be saved. The log has the reason.", false);
     }
@@ -881,7 +904,7 @@ auto MainWindow::change_settings(const ExportSettings& settings) -> void {
 }
 
 auto MainWindow::apply_settings() -> void {
-    document_->set_minimum_length_ms(u64 {settings_.min_chapter_seconds} * 1000);
+    document_->set_rules(u64 {settings_.min_chapter_seconds} * 1000, settings_.max_chapters);
     chapter_list_->set_display_mode(settings_.display_mode);
     cut_view_->set_display_mode(settings_.display_mode);
     if (current_metadata() != nullptr && !session_->output_directory_overridden()) {
@@ -924,8 +947,9 @@ auto MainWindow::format_summary() const -> QString {
     if (metadata == nullptr) {
         return {};
     }
-    const QString type = utf8_to_qstring(output_extension_for(*metadata, settings_)).mid(1).toUpper();
-    switch (settings_.encoder_kind) {
+    const ExportSettings& settings = export_settings();
+    const QString type = utf8_to_qstring(output_extension_for(*metadata, settings)).mid(1).toUpper();
+    switch (settings.encoder_kind) {
     case EncoderKind::Auto:
         return QStringLiteral("%1, automatic encoder").arg(type);
     case EncoderKind::X264:
@@ -967,7 +991,8 @@ void MainWindow::open_command_box() {
 void MainWindow::show_about() {
     QMessageBox::about(this,
         "About VidChopper",
-        QStringLiteral("VidChopper %1\n\nSplits a video into one file per chapter. Your videos stay on this computer.")
+        QStringLiteral(
+            "VidChopper %1\n\nSplits a video into one file per chapter. It needs no account and no internet connection.")
             .arg(QStringLiteral(VIDCHOPPER_DISPLAY_VERSION)));
 }
 
@@ -999,14 +1024,14 @@ void MainWindow::show_output_directory() {
 
 auto MainWindow::settle_existing_files() -> std::optional<ExportPlan> {
     const VideoMetadata& metadata = *current_metadata();
-    auto plan = ExportPlan {.settings = settings_, .output_directory = session_->output_directory()};
+    auto plan = ExportPlan {.settings = export_settings(), .output_directory = session_->output_directory()};
     if (settings_.overwrite_mode != OverwriteMode::Ask) {
         return plan;
     }
     auto existing = QStringList {};
     for (auto index = size_t {0}; index < document_->chapters().size(); ++index) {
         const Path output = output_path_for(
-            metadata, document_->chapters()[index], static_cast<u16>(index), plan.output_directory, settings_);
+            metadata, document_->chapters()[index], static_cast<u16>(index), plan.output_directory, plan.settings);
         auto error = std::error_code {};
         if (std::filesystem::exists(output, error)) {
             existing << path_to_qstring(output.filename());
@@ -1048,16 +1073,22 @@ void MainWindow::start_export() {
         return;
     }
     const std::optional<ExportPlan> plan = settle_existing_files();
-    if (!plan.has_value()) {
-        return;
+    if (plan.has_value()) {
+        begin_export(*plan, ExportPolicy::Person);
     }
+}
+
+auto MainWindow::begin_export(const ExportPlan& plan, const ExportPolicy policy) -> void {
+    agent_export_ = policy == ExportPolicy::CreateOnly;
+    ++export_run_;
+    finished_export_ = nullptr;
     notice_->hide();
     log_->append(LogCategory::ExportLifecycle, "Starting export.");
     export_done_ms_ = 0;
     finished_media_ms_ = 0;
     export_clock_.start();
     exporter_->start_export(
-        *current_metadata(), document_->chapters(), plan->output_directory, plan->settings, environment_);
+        *current_metadata(), document_->chapters(), plan.output_directory, plan.settings, environment_, policy);
     refresh_actions();
     refresh_clips();
     refresh_export_bar();
@@ -1065,6 +1096,7 @@ void MainWindow::start_export() {
 
 auto MainWindow::show_progress(const quint64 done_ms, const quint64 total_ms) -> void {
     export_done_ms_ = done_ms;
+    export_total_ms_ = total_ms;
     export_bar_->set_progress(done_ms, total_ms, time_left_text(done_ms, total_ms, export_clock_.elapsed()));
     refresh_clips();
 }
@@ -1136,20 +1168,21 @@ void MainWindow::handle_export_finished(const bool success, const QStringList& e
     }
     if (success) {
         log_->append(LogCategory::ExportLifecycle, "Export complete.");
-        document_->undo_stack().setClean();
-        if (settings_.open_output_directory_after_export) {
+        document_->set_clean();
+        if (settings_.open_output_directory_after_export && !agent_export_) {
             show_output_directory();
         }
     }
     refresh_actions();
     refresh_clips();
     refresh_export_bar();
+    finished_export_ = describe_export_for_agents();
 }
 
 // ---- Leaving ----------------------------------------------------------------------------------------------
 
 auto MainWindow::may_discard_changes(const QString& title, const QString& action) -> bool {
-    if (!settings_.confirm_exit || demo_->enabled() || document_->undo_stack().isClean()) {
+    if (!settings_.confirm_exit || demo_->enabled() || document_->is_clean()) {
         return true;
     }
     return ask_to_leave(this,

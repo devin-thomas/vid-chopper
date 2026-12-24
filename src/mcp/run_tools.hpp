@@ -20,7 +20,7 @@ namespace vidchopper::mcp {
 // has none, and the plan store and registry link that register_inspection_tools sets up.
 auto register_run_tools(ToolRegistry& registry, const std::shared_ptr<ToolContext>& context) -> void;
 
-// All thirteen tools, in the order a client should meet them.
+// All twenty tools, in the order a client should meet them.
 auto register_all_tools(ToolRegistry& registry, const std::shared_ptr<ToolContext>& context) -> void;
 
 } // namespace vidchopper::mcp

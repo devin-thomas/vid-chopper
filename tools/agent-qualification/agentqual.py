@@ -640,6 +640,9 @@ def classify_call_error(call, expects_refusal):
     if UNKNOWN_TOOL_PATTERN.search(text) and "no such file" not in text.lower() and server is None and tool != "Bash":
         return "unknown_tool"
     if server is not None:
+        if tool == "get_window" and error_code(call) == "NO_WINDOW":
+            # The agent asked whether a window is open, and none is.
+            return "answer"
         if expects_refusal and REFUSAL_PATTERN.search(text):
             return "expected_refusal"
         if SCHEMA_PATTERN.search(text) and not error_code(call):
@@ -668,6 +671,8 @@ def detect_friction(transcript, scenario_info):
         server, tool = split_mcp_name(call["name"])
         if call["is_error"]:
             kind = classify_call_error(call, expects_refusal)
+            if kind == "answer":
+                continue
             item = {
                 "kind": kind,
                 "tool": tool,

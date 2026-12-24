@@ -470,7 +470,7 @@ function tokenizePowerShell(line) {
   return tokens;
 }
 
-function validateCliCommand(line, flagArity) {
+function validateCliCommand(line, flagArity, liveContract) {
   const tokens = tokenizePowerShell(line);
   assert(
     tokens[0] === "&",
@@ -490,6 +490,20 @@ function validateCliCommand(line, flagArity) {
       `${standaloneFlags[0]} must be a standalone invocation: ${line}`,
     );
     return standaloneFlags[0] === "--version" ? "version" : "help";
+  }
+
+  if (argumentsOnly[0] === "live") {
+    assert(
+      liveContract.commands.includes(argumentsOnly[1]),
+      `CLI example uses an unknown live command: ${line}`,
+    );
+    for (const flag of argumentsOnly.filter((argument) => argument.startsWith("--"))) {
+      assert(
+        liveContract.source.includes(`"${flag}"`),
+        `CLI example uses an unknown live option ${flag}: ${line}`,
+      );
+    }
+    return "live";
   }
 
   const usesChop = argumentsOnly[0] === "chop";
@@ -894,6 +908,7 @@ try {
     "VidChopperCLI.exe <input-video> <chapters.json|chapters.yaml> [options]",
     "VidChopperCLI.exe <input-video> --embedded [options]",
     "VidChopperCLI.exe chop <input-video> <chapters.json|chapters.yaml> [options]",
+    "VidChopperCLI.exe live list|open|show|edit|undo|select|output|export|cancel|frames",
     "VidChopperCLI.exe agent status|register|unregister|manifest",
   ];
   const usageExpression = cliArguments.match(
@@ -917,6 +932,17 @@ try {
     ),
     "Released chop subcommand drifted.",
   );
+
+  const liveContract = {
+    commands: usageLines
+      .find((line) => line.startsWith("VidChopperCLI.exe live "))
+      .slice("VidChopperCLI.exe live ".length)
+      .split("|"),
+    source: await readFile(
+      path.join(repositoryRoot, "src", "cli", "live_cli.cpp"),
+      "utf8",
+    ),
+  };
 
   const flagArity = new Map();
   for (const line of usageLines) {
@@ -948,9 +974,9 @@ try {
   // The application release version and the agent-skill version are separate
   // streams. The skill set of a version is published once and then never
   // changes; earlier versions stay on their immutable routes.
-  const skillVersion = "1.4.2";
-  const skillProductVersion = "1.4.0";
-  const skillContractVersion = 2;
+  const skillVersion = "2.0.0";
+  const skillProductVersion = "2.0.0";
+  const skillContractVersion = 3;
   const skillNames = ["vidchopper", "vidchopper-cli", "vidchopper-mcp"];
   const packageName = "vidchopper-skills";
   const skillIndexRoute = "/.well-known/agent-skills/index.json";
@@ -977,7 +1003,7 @@ try {
 
   const mcpToolSources = [];
   for (const entry of await readdir(path.join(repositoryRoot, "src", "mcp"))) {
-    if (/^tool_.*\.cpp$/.test(entry)) {
+    if (/tool.*\.cpp$/.test(entry)) {
       mcpToolSources.push(
         await readFile(path.join(repositoryRoot, "src", "mcp", entry), "utf8"),
       );
@@ -990,7 +1016,7 @@ try {
       ),
     )
     .sort();
-  assert(mcpTools.length === 13, "The MCP server must expose 13 tools.");
+  assert(mcpTools.length === 20, "The MCP server must expose 20 tools.");
   const acceptedFlags = [...currentFlags].sort();
 
   const skillManifests = new Map();
@@ -1188,13 +1214,14 @@ try {
     .flatMap((command) => command.split(/\r?\n/))
     .filter((line) => line.includes("VidChopperCLI.exe"));
   const documentedForms = new Set(
-    cliLines.map((line) => validateCliCommand(line, flagArity)),
+    cliLines.map((line) => validateCliCommand(line, flagArity, liveContract)),
   );
   for (const expectedForm of [
     "version",
     "direct-config",
     "direct-embedded",
     "chop-config",
+    "live",
   ]) {
     assert(
       documentedForms.has(expectedForm),

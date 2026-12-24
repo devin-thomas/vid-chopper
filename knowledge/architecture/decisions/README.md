@@ -23,6 +23,7 @@ to reverse. Domain terms in every ADR use the canonical definitions in
 | [0005](0005-non-destructive-agent-execution.md) | Agent capability is create-only: existing user data is never replaced or deleted. |
 | [0006](0006-process-scoped-concurrency.md) | ExportRuns are asynchronous and scoped to one process, with a configurable worker pool. |
 | [0007](0007-agent-first-discovery-skills.md) | Agents acquire the MCP conversationally through three routed skills. |
+| [0008](0008-live-window-editing.md) | Agents edit the open window, which owns its chapters and refuses stale edits. |
 
 ## Historical Material
 

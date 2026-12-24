@@ -35,6 +35,9 @@ will converge on the shared engine recorded in ADR 0001.
   - JSON/YAML ChapterFile parsing, from a path or from memory
   - batch pairing and settings path resolution
   - typed Job and Batch requests, bounded diagnostics, and Source identity
+- `src/live/`
+  - Qt-free live editing: the rules of a shared window, the local connection, and the agent's side of it
+  - described in [live editing](../../docs/live-editing.md)
 - `src/cli/`
   - no-Qt command-line entry point and CLI-specific orchestration
   - command parsing
@@ -45,7 +48,8 @@ will converge on the shared engine recorded in ADR 0001.
   - main window
   - theme, start page, cut view, filmstrip, chapter list and export bar
   - settings and Connect an agent dialogs
-  - `ChapterDocument`: the edited chapters, the selection and the undo history
+  - `ChapterDocument`: the edited chapters for the views, on top of the Qt-free `ChapterHistory`
+  - `LiveWindow`: lets agents on this computer edit the window
   - `StillLoader`: frame pictures read with FFmpeg off the UI thread
   - app settings persistence
   - queued `ProbeCoordinator` adapter
@@ -73,6 +77,8 @@ will converge on the shared engine recorded in ADR 0001.
 - `src/services` must remain Qt-free and may depend on `src/core`.
 - `src/request` must remain Qt-free and may depend on `src/services` and `src/core`.
 - `src/cli` must remain Qt-free and may depend on `src/request`, `src/services` and `src/core`.
+- `src/live` must remain Qt-free and may depend on `src/services` and `src/core`.
+- `src/cli`, `src/mcp` and `src/qt` may depend on `src/live`.
 - `src/qt` may depend on `src/request`, `src/services` and `src/core`; the reverse is forbidden.
 - Core types should remain standard C++ types:
   - `std::string`

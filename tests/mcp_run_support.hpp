@@ -254,7 +254,7 @@ private:
     std::shared_ptr<State> state_;
 };
 
-// A registry of all thirteen tools wired to the fake world.
+// A registry of all twenty tools wired to the fake world.
 struct RunHarness {
     std::shared_ptr<vidchopper::mcp::ToolContext> context;
     vidchopper::mcp::ToolRegistry registry;

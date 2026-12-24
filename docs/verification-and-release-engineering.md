@@ -11,9 +11,9 @@ repository-owned commands first, diagnose the first failing stage, and preserve 
 claim to one commit and one candidate artifact. GitHub Actions confirms a clean runner; it does not
 replace local diagnosis.
 
-## 1.5.0 Support Boundary
+## 2.0.0 Support Boundary
 
-`1.5.0` publishes Windows 10/11 x64, Apple Silicon macOS and Ubuntu x86-64 binaries after the exact packages
+`2.0.0` publishes Windows 10/11 x64, Apple Silicon macOS and Ubuntu x86-64 binaries after the exact packages
 pass the Full verification tier, the packaged-archive checks and the agent qualification runs on their
 platform. All three ship in the same release: a release with a platform missing
 fails the release checks and is not published.
@@ -21,7 +21,7 @@ fails the release checks and is not published.
 The required release lanes are Windows x64, macOS arm64 and Ubuntu x86-64, each run outside hosted
 automation. A failure in an assigned lane blocks publication. Use the
 [support matrix](support-matrix.md) for the platform table and the
-[1.5.0 evidence record](1.5.0-release-evidence.md) for package identity and the checks that ran. The
+[2.0.0 evidence record](2.0.0-release-evidence.md) for package identity and the checks that ran. The
 [1.2.0 evidence record](1.2.0-release-evidence.md) keeps the earlier release's gate fields.
 
 Local runs are the evidence. No hosted workflow builds, qualifies or publishes a release. The files are
@@ -231,6 +231,7 @@ sequence is authoritative:
 | `1.2.0` | stable release | Cumulative Windows plus Apple Silicon macOS GUI and CLI release |
 | `1.4.0` | stable release | Adds the safe CLI mode, the MCP server and three agent skills on both platforms |
 | `1.5.0` | stable release | Linux packages, and a new app window that shows both sides of every cut |
+| `2.0.0` | stable release | A person and agents edit the same open window. MCP tool contract 2 |
 
 Do not relabel history to fit obsolete shorthand. Publish stable releases without
 `--prerelease` and check that `isPrerelease` is `false`.

@@ -160,6 +160,8 @@ struct RunStatus {
     u64 sequence {0};
     std::string execution_id;
     std::string plan_id;
+    // The export runs in the open window, where the person sees it, and not in this server.
+    bool in_window {false};
     RunState state {RunState::Queued};
     bool terminal {false};
     // "queued", "encoding", "verifying" or "finished"
