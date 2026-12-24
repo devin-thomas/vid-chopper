@@ -44,6 +44,8 @@ enum class CreateStatus : u8 {
 struct EntryIdentity {
     u64 device {0};
     u64 index {0};
+    // Linux only, 0 when unknown. Linux can give a deleted file's index to the next new file, which has a later time.
+    u64 creation_time_ns {0};
     bool valid {false};
 };
 

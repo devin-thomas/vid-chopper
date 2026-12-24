@@ -113,12 +113,32 @@ private:
     return std::format("{}: {}", operation, std::strerror(error_number));
 }
 
-[[nodiscard]] auto identity_of(const struct stat& status) -> EntryIdentity {
+// The creation time of `path`, or of the open file `descriptor` when `path` is empty. 0 when it is not recorded.
+[[nodiscard]] auto creation_time_ns(
+    [[maybe_unused]] const int descriptor, [[maybe_unused]] const char* const path) noexcept -> u64 {
+#ifdef __linux__
+    struct statx details {};
+    if (::statx(descriptor, path, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_BTIME, &details) == 0
+        && (details.stx_mask & STATX_BTIME) != 0) {
+        return static_cast<u64>(details.stx_btime.tv_sec) * 1'000'000'000 + details.stx_btime.tv_nsec;
+    }
+#endif
+    return 0;
+}
+
+[[nodiscard]] auto identity_of(const struct stat& status, const u64 creation_time) -> EntryIdentity {
     return EntryIdentity {
         .device = static_cast<u64>(status.st_dev),
         .index = static_cast<u64>(status.st_ino),
+        .creation_time_ns = creation_time,
         .valid = true,
     };
+}
+
+[[nodiscard]] auto is_same_entry(const EntryIdentity& current, const EntryIdentity& created) noexcept -> bool {
+    const bool times_differ = current.creation_time_ns != 0 && created.creation_time_ns != 0
+        && current.creation_time_ns != created.creation_time_ns;
+    return current.valid && current.device == created.device && current.index == created.index && !times_differ;
 }
 
 // Flushes file data to stable storage. Filesystems that cannot flush (EINVAL, ENOTSUP) are not an error.
@@ -455,7 +475,9 @@ auto create_file_exclusive(const Path& path, const std::string_view content) -> 
         };
     }
     struct stat status {};
-    const EntryIdentity identity = ::fstat(descriptor.get(), &status) == 0 ? identity_of(status) : EntryIdentity {};
+    const EntryIdentity identity = ::fstat(descriptor.get(), &status) == 0
+        ? identity_of(status, creation_time_ns(descriptor.get(), ""))
+        : EntryIdentity {};
     auto written_total = size_t {0};
     while (written_total < content.size()) {
         const ssize_t written =
@@ -509,7 +531,8 @@ auto copy_access_rights(const Path& from, const Path& to) -> std::string {
 
 auto entry_identity(const Path& path) -> EntryIdentity {
     struct stat status {};
-    return ::lstat(path.c_str(), &status) == 0 ? identity_of(status) : EntryIdentity {};
+    return ::lstat(path.c_str(), &status) == 0 ? identity_of(status, creation_time_ns(AT_FDCWD, path.c_str()))
+                                               : EntryIdentity {};
 }
 
 auto remove_owned_file(const Path& path, const EntryIdentity& identity) -> std::string {
@@ -520,8 +543,7 @@ auto remove_owned_file(const Path& path, const EntryIdentity& identity) -> std::
     if (!S_ISREG(status.st_mode)) {
         return std::format("Not removing '{}': it is no longer a regular file.", path_to_utf8(path));
     }
-    if (identity.valid
-        && (identity_of(status).device != identity.device || identity_of(status).index != identity.index)) {
+    if (identity.valid && !is_same_entry(entry_identity(path), identity)) {
         return std::format("Not removing '{}': it is no longer the file this run created.", path_to_utf8(path));
     }
     if (::unlink(path.c_str()) != 0 && errno != ENOENT) {
@@ -538,8 +560,7 @@ auto remove_owned_directory(const Path& path, const EntryIdentity& identity) -> 
     if (!S_ISDIR(status.st_mode)) {
         return std::format("Not removing '{}': it is no longer a directory.", path_to_utf8(path));
     }
-    if (identity.valid
-        && (identity_of(status).device != identity.device || identity_of(status).index != identity.index)) {
+    if (identity.valid && !is_same_entry(entry_identity(path), identity)) {
         return std::format("Not removing '{}': it is no longer the directory this run created.", path_to_utf8(path));
     }
     if (::rmdir(path.c_str()) != 0 && errno != ENOENT) {
