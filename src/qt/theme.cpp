@@ -158,6 +158,11 @@ QFrame#ChapterRow QWidget { background: transparent; }
 QFrame#ChapterRow QLineEdit:focus { background-color: #121115; }
 QFrame#ChapterRow[chosen="true"] { background-color: @accentSoft; }
 QFrame#ChapterRow[chosen="false"]:hover { background-color: @panel; }
+QFrame#AgentBar { background-color: @panel; border: 1px solid @line; border-radius: {8}px; }
+QFrame#AgentBar QWidget { background: transparent; }
+QFrame#AgentBar QPushButton:hover { background-color: @raised; }
+QFrame#AgentBar QPushButton:checked { color: @agent; }
+QLabel[tone="agent"] { color: @agent; }
 QFrame#Notice { background-color: @raised; border: 1px solid #4a4953; border-radius: {8}px; }
 QFrame#Notice QLabel { background: transparent; }
 QFrame#DropZone { border: 1px dashed @strongLine; border-radius: {10}px; }
@@ -182,6 +187,7 @@ QProgressBar::chunk { background-color: @accentText; border-radius: {2}px; }
         {"@accentSoft", accent_soft},
         {"@accentText", accent_text},
         {"@accent", accent},
+        {"@agent", agent},
         {"@good", good},
         {"@bad", bad},
     });

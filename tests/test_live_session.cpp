@@ -278,6 +278,8 @@ auto test_reply_waits_for_the_paint() -> void {
     auto desk = Desk {};
     auto claude = Agent {.id = "claude"};
     desk.read(claude);
+    const u64 state = desk.send(claude, "state");
+    test_support::expect_eq(desk.replies[state]["data"]["selected"], Json(first_id(desk)), "the state names the choice");
     const u64 edit = desk.edit(claude, rename(first_id(desk), "Intro"));
     test_support::expect_eq(desk.name(0), std::string {"Intro"}, "the edit is made at once");
     test_support::expect_eq(desk.error(edit), std::string {"none"}, "but the reply waits");

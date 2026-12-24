@@ -9,10 +9,12 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <unordered_map>
 #include <utility>
 
 namespace vidchopper {
@@ -156,6 +158,54 @@ auto ChapterRow::show_content(const Content& content, const TimeText& times, con
     update_remove_button();
 }
 
+auto ChapterRow::chapter_id() const noexcept -> ChapterId {
+    return chapter_id_;
+}
+
+auto ChapterRow::set_chapter_id(const ChapterId id) -> void {
+    if (id == chapter_id_) {
+        return;
+    }
+    chapter_id_ = id;
+    // Text being typed for one chapter must never land on another.
+    for (InlineEdit* edit : {name_, start_, end_}) {
+        edit->restore();
+        if (edit->hasFocus()) {
+            edit->clearFocus();
+        }
+    }
+}
+
+auto ChapterRow::set_agent_mark(const bool marked) -> void {
+    if (marked != agent_mark_) {
+        agent_mark_ = marked;
+        update();
+    }
+}
+
+auto ChapterRow::tab_stops() const -> std::vector<QWidget*> {
+    return {name_, start_, end_, remove_};
+}
+
+void ChapterRow::paintEvent(QPaintEvent* event) {
+    QFrame::paintEvent(event);
+    if (!agent_mark_) {
+        return;
+    }
+    auto painter = QPainter {this};
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    const auto radius = static_cast<qreal>(theme::scaled(6));
+    auto tint = theme::agent;
+    tint.setAlpha(28);
+    painter.setBrush(tint);
+    painter.drawRoundedRect(QRectF {rect()}, radius, radius);
+    const auto width = static_cast<qreal>(theme::scaled(3));
+    const auto inset = static_cast<qreal>(theme::scaled(4));
+    painter.setBrush(theme::agent);
+    painter.drawRoundedRect(QRectF {0, inset, width, height() - 2 * inset}, width / 2, width / 2);
+}
+
 auto ChapterRow::show_clip_state(const Content& content) -> void {
     const bool shown = content.clip.has_value();
     clip_->setVisible(shown);
@@ -237,27 +287,93 @@ auto ChapterList::time_text() const -> TimeText {
     return TimeText {.mode = mode_, .frame_rate = document_.frame_rate()};
 }
 
-auto ChapterList::add_row() -> void {
+auto ChapterList::set_agent_marks(std::vector<ChapterId> marks) -> void {
+    agent_marks_ = std::move(marks);
+    for (ChapterRow* row : rows_) {
+        row->set_agent_mark(std::ranges::find(agent_marks_, row->chapter_id()) != agent_marks_.end());
+    }
+}
+
+auto ChapterList::new_row() -> ChapterRow* {
     auto* row = new ChapterRow {widget()};
-    const auto index = static_cast<int>(rows_.size());
-    connect(row, &ChapterRow::chosen, this, [this, index]() { document_.select(index); });
-    connect(row, &ChapterRow::renamed, this, [this, index](const QString& name) { document_.rename(index, name); });
+    // The list can change between the first letter and the last, so a row always speaks for its chapter, not its place.
+    const auto index = [this, row]() -> int { return document_.index_of(row->chapter_id()); };
+    connect(row, &ChapterRow::chosen, this, [this, index]() { document_.select(index()); });
+    connect(row, &ChapterRow::renamed, this, [this, index](const QString& name) { document_.rename(index(), name); });
     connect(row, &ChapterRow::time_entered, this, [this, index](const ChapterEdge edge, const QString& text) {
         // Text that is not a time changes nothing, and the field shows the old time again.
         if (const std::optional<u64> time = time_text().parse(text); time.has_value()) {
-            document_.set_edge(index, edge, *time);
+            document_.set_edge(index(), edge, *time);
         }
     });
-    connect(row, &ChapterRow::remove_requested, this, [this, index]() { emit remove_requested(index); });
-    rows_layout_->insertWidget(index, row);
-    rows_.push_back(row);
+    connect(row, &ChapterRow::remove_requested, this, [this, index]() { emit remove_requested(index()); });
+    return row;
+}
+
+auto ChapterList::match_rows() -> void {
+    const std::vector<ChapterId>& ids = document_.ids();
+    const auto same = [&ids, this]() -> bool {
+        for (auto index = size_t {0}; index < ids.size(); ++index) {
+            if (index >= rows_.size() || rows_[index]->chapter_id() != ids[index]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (same()) {
+        for (auto index = ids.size(); index < rows_.size(); ++index) {
+            rows_[index]->set_chapter_id(0);
+        }
+        return;
+    }
+
+    auto places = std::unordered_map<ChapterId, size_t> {};
+    for (auto index = size_t {0}; index < ids.size(); ++index) {
+        places.emplace(ids[index], index);
+    }
+    auto next = std::vector<ChapterRow*>(ids.size(), nullptr);
+    auto spare = std::vector<ChapterRow*> {};
+    for (ChapterRow* row : rows_) {
+        const auto place = places.find(row->chapter_id());
+        if (place != places.end() && next[place->second] == nullptr) {
+            next[place->second] = row;
+        } else {
+            spare.push_back(row);
+        }
+    }
+    auto taken = size_t {0};
+    for (auto index = size_t {0}; index < next.size(); ++index) {
+        if (next[index] == nullptr) {
+            next[index] = taken < spare.size() ? spare[taken++] : new_row();
+            next[index]->set_chapter_id(ids[index]);
+        }
+    }
+    for (; taken < spare.size(); ++taken) {
+        spare[taken]->set_chapter_id(0);
+        next.push_back(spare[taken]);
+    }
+    for (auto index = size_t {0}; index < next.size(); ++index) {
+        const auto place = static_cast<int>(index);
+        if (rows_layout_->indexOf(next[index]) != place) {
+            rows_layout_->removeWidget(next[index]);
+            rows_layout_->insertWidget(place, next[index]);
+        }
+    }
+    QWidget* before = nullptr;
+    for (const ChapterRow* row : next) {
+        for (QWidget* stop : row->tab_stops()) {
+            if (before != nullptr) {
+                QWidget::setTabOrder(before, stop);
+            }
+            before = stop;
+        }
+    }
+    rows_ = std::move(next);
 }
 
 auto ChapterList::sync() -> void {
     const std::vector<ChapterSegment>& chapters = document_.chapters();
-    while (rows_.size() < chapters.size()) {
-        add_row();
-    }
+    match_rows();
     const TimeText times = time_text();
     const QString widest = times.widest(document_.duration_ms());
     for (auto index = size_t {0}; index < rows_.size(); ++index) {
@@ -280,6 +396,7 @@ auto ChapterList::sync() -> void {
             },
             times,
             widest);
+        row->set_agent_mark(std::ranges::find(agent_marks_, row->chapter_id()) != agent_marks_.end());
     }
     // After the layout has placed new rows.
     QTimer::singleShot(0, this, [this]() {

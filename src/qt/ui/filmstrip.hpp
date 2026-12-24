@@ -1,11 +1,12 @@
 #pragma once
 
-#include "core/types.hpp"
+#include "core/chapter_history.hpp"
 
 #include <QTimer>
 #include <QWidget>
 
 #include <optional>
+#include <vector>
 
 namespace vidchopper {
 
@@ -22,6 +23,8 @@ public:
     Filmstrip(ChapterDocument& document, StillLoader& loader, QWidget* parent = nullptr);
 
     auto set_locked(bool locked) -> void;
+    // Chapters an agent just changed.
+    auto set_agent_marks(std::vector<ChapterId> marks) -> void;
 
     [[nodiscard]] auto sizeHint() const -> QSize override;
     [[nodiscard]] auto minimumSizeHint() const -> QSize override;
@@ -33,6 +36,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
 
@@ -53,12 +57,14 @@ private:
     [[nodiscard]] auto tile_frames(int chapter) const -> QList<u64>;
     [[nodiscard]] auto nearest_thumbnail(u64 frame, u64 first, u64 end) const -> QImage;
     auto request_thumbnails() -> void;
+    auto end_drag() -> void;
 
     ChapterDocument& document_;
     StillLoader& loader_;
     QTimer settle_timer_;
     std::optional<Drag> drag_;
     std::optional<int> hovered_cut_;
+    std::vector<ChapterId> agent_marks_;
     bool locked_ {false};
     // Reached with Tab, so the outline helps. After a click or on opening a video it would only be noise.
     bool shows_focus_ {false};

@@ -508,6 +508,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/gpu_detector.hpp
         src/qt/services/mcp_setup_controller.cpp
         src/qt/services/mcp_setup_controller.hpp
+        src/qt/services/live_window.cpp
+        src/qt/services/live_window.hpp
         src/qt/services/media_tool_checker.cpp
         src/qt/services/media_tool_checker.hpp
         src/qt/services/probe_coordinator.cpp
@@ -518,6 +520,8 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/services/still_loader.hpp
         src/qt/theme.cpp
         src/qt/theme.hpp
+        src/qt/ui/agent_bar.cpp
+        src/qt/ui/agent_bar.hpp
         src/qt/ui/agent_dialog.cpp
         src/qt/ui/agent_dialog.hpp
         src/qt/ui/chapter_list.cpp
@@ -538,6 +542,7 @@ if(VIDCHOPPER_BUILD_GUI)
         src/qt/ui/log_view_controller.hpp
         src/qt/ui/main_window.cpp
         src/qt/ui/main_window.hpp
+        src/qt/ui/main_window_agents.cpp
         src/qt/ui/notice.cpp
         src/qt/ui/notice.hpp
         src/qt/ui/presentation_controller.cpp
@@ -562,6 +567,7 @@ if(VIDCHOPPER_BUILD_GUI)
         vidchopper_services
         vidchopper_request
         vidchopper_acquisition
+        vidchopper_live
     )
     apply_vidchopper_display_version(VidChopper)
     apply_vidchopper_warnings(VidChopper)

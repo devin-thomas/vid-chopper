@@ -330,9 +330,13 @@ CutView::CutView(ChapterDocument& document, StillLoader& loader, QWidget* parent
     connect(time_, &InlineEdit::committed, this, [this](const QString& text) {
         const auto times = TimeText {.mode = mode_, .frame_rate = document_.frame_rate()};
         if (const std::optional<u64> time = times.parse(text); time.has_value()) {
-            document_.set_edge(document_.selected(), edge_, *time);
+            document_.set_edge(document_.index_of(typed_chapter_), typed_edge_, *time);
         }
         time_->restore();
+    });
+    connect(time_, &InlineEdit::focused, this, [this]() {
+        typed_chapter_ = document_.selected_id();
+        typed_edge_ = edge_;
     });
     connect(frames_, &FrameRow::frame_chosen, this, &CutView::choose_frame);
     connect(&document_, &ChapterDocument::changed, this, &CutView::refresh);
@@ -369,6 +373,10 @@ auto CutView::show_edge(const ChapterEdge edge) -> void {
     preferred_edge_ = edge;
     edge_ = edge;
     refresh();
+}
+
+auto CutView::is_typing() const -> bool {
+    return time_->hasFocus() && time_->isModified();
 }
 
 auto CutView::choose_edge_for_selection() -> void {
@@ -417,6 +425,10 @@ auto CutView::refresh() -> void {
     const ChapterSegment* chapter = document_.selected_chapter();
     if (chapter == nullptr) {
         return;
+    }
+    if (!is_typing()) {
+        typed_chapter_ = document_.selected_id();
+        typed_edge_ = edge_;
     }
     const bool at_start = edge_ == ChapterEdge::Start;
     const auto index = static_cast<size_t>(document_.selected());

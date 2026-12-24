@@ -155,6 +155,8 @@ struct ExportSettings {
     bool prefer_embedded_chapters {true};
     bool confirm_remove_chapters {true};
     bool confirm_exit {true};
+    // Whether an agent may look at pictures from the video.
+    bool agents_see_frames {true};
 
     [[nodiscard]] auto operator==(const ExportSettings&) const -> bool = default;
 };

@@ -103,9 +103,10 @@ auto LiveSession::state() const -> Json {
         chapters.push_back(chapter_json(history.chapters()[index], history.ids()[index]));
     }
     json["chapters"] = std::move(chapters);
-    json["selected"] = history.selected() < 0
-        ? Json {}
-        : Json {chapter_id_text(history.ids()[static_cast<size_t>(history.selected())])};
+    json["selected"] = nullptr;
+    if (history.selected() >= 0) {
+        json["selected"] = chapter_id_text(history.ids()[static_cast<size_t>(history.selected())]);
+    }
     json["unsaved_changes"] = !history.is_clean();
     return json;
 }

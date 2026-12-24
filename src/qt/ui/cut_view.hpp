@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/chapter_edit.hpp"
+#include "core/chapter_history.hpp"
 #include "qt/ui/time_text.hpp"
 
 #include <QElapsedTimer>
@@ -103,6 +103,7 @@ public:
     [[nodiscard]] auto shows_pictures() const noexcept -> bool;
 
 private:
+    [[nodiscard]] auto is_typing() const -> bool;
     [[nodiscard]] auto cut_frame() const -> u64;
     [[nodiscard]] auto frame_count() const -> u64;
     auto choose_frame(u64 frame) -> void;
@@ -126,6 +127,9 @@ private:
     TextLabel* failure_ {nullptr};
     QElapsedTimer last_step_;
     int gesture_ {0};
+    // The cut whose time is being typed. The view can move on to another one before the typing is done.
+    ChapterId typed_chapter_ {0};
+    ChapterEdge typed_edge_ {ChapterEdge::Start};
     TimestampDisplayMode mode_ {TimestampDisplayMode::Milliseconds};
     // What the person last chose, and what is shown: the first chapter shows its end, because nothing is before it.
     ChapterEdge preferred_edge_ {ChapterEdge::Start};

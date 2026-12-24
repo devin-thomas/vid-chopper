@@ -73,6 +73,7 @@ SettingsDialog::SettingsDialog(
     build_video_and_audio();
     build_chapters();
     build_exporting();
+    build_agents();
     build_ffmpeg();
     refresh();
 
@@ -369,6 +370,15 @@ auto SettingsDialog::build_exporting() -> void {
     add_switch(
         page, "Open the folder when the export finishes", {}, &ExportSettings::open_output_directory_after_export);
     add_switch(page, "Ask before closing a video with unexported changes", {}, &ExportSettings::confirm_exit);
+    page.addStretch(1);
+}
+
+auto SettingsDialog::build_agents() -> void {
+    QVBoxLayout& page = *add_page("Agents");
+    add_switch(page,
+        "Let agents look at frames",
+        "An agent can then check its cuts by looking. Turn this off to save time and tokens.",
+        &ExportSettings::agents_see_frames);
     page.addStretch(1);
 }
 

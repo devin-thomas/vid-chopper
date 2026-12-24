@@ -21,6 +21,8 @@ inline constexpr auto faint_text = QColor {0x93, 0x91, 0xa0};
 inline constexpr auto accent = QColor {0x7a, 0x4b, 0xe0};
 inline constexpr auto accent_soft = QColor {0x2f, 0x25, 0x47};
 inline constexpr auto accent_text = QColor {0xbf, 0xa6, 0xff};
+// What an agent changed.
+inline constexpr auto agent = QColor {0x5c, 0xc8, 0xe6};
 inline constexpr auto good = QColor {0x66, 0xcf, 0xa3};
 inline constexpr auto warning = QColor {0xeb, 0xb8, 0x68};
 inline constexpr auto bad = QColor {0xff, 0x94, 0x90};
