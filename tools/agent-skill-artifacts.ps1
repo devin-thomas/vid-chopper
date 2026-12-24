@@ -783,7 +783,8 @@ function Write-GeneratedArtifacts {
         }
         if ($skill -eq "vidchopper-mcp") {
             $manifest["mcpVersion"] = $productVersion
-            $manifest["toolContractVersion"] = 1
+            $manifest["toolContractVersion"] = [int][regex]::Match((Get-SourceText "src/mcp/app.cpp"),
+                '"tool_contract_version"\] = (\d+);').Groups[1].Value
         }
         if ($skill -ne "vidchopper") {
             $manifest["chapterFileSchemaVersion"] = 1

@@ -98,7 +98,7 @@ foreach ($skillName in $skillNames) {
     $manifestPath = Join-Path $skillArtifactRoot "$skillName\manifest.json"
     $skillManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $skillManifests[$skillName] = $skillManifest
-    if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 2 -or
+    if ($skillManifest.skillName -ne $skillName -or $skillManifest.skillContractVersion -ne 3 -or
         $skillManifest.productVersion -ne $skillProductVersion) {
         throw "The $skillName skill compatibility tuple does not match skill version $skillVersion."
     }
