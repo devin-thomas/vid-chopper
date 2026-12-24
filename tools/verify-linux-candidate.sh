@@ -5,7 +5,7 @@ set -euo pipefail
 
 VERSION=""
 # The product version the packaged agent skills were released with.
-SKILL_PRODUCT_VERSION="1.4.0"
+SKILL_PRODUCT_VERSION="2.0.0"
 CLI_ARCHIVE_PATH=""
 EVIDENCE_PATH=""
 BARE=0

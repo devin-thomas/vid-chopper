@@ -3,7 +3,7 @@ set -euo pipefail
 
 VERSION=""
 # The VidChopper version the bundled agent skills were written for.
-SKILL_PRODUCT_VERSION="1.4.0"
+SKILL_PRODUCT_VERSION="2.0.0"
 DMG_PATH=""
 CLI_ARCHIVE_PATH=""
 EVIDENCE_PATH=""
