@@ -719,7 +719,7 @@ auto test_capabilities_report_the_runs() -> void {
     test_support::expect_true(data["features"]["export_execution"].get<bool>(), "exports can run");
     test_support::expect_eq(data["runs"]["concurrent_limit"].get<int>(), 3, "the active limit is reported");
     test_support::expect_eq(data["runs"]["waiting_limit"].get<int>(), 5, "and the queue bound");
-    test_support::expect_eq(data["server"]["tools"].size(), size_t {13}, "all thirteen tools are listed");
+    test_support::expect_eq(data["server"]["tools"].size(), size_t {20}, "all twenty tools are listed");
     test_support::expect_true(data["runs"]["child_containment"].contains("method"), "and how children are contained");
 }
 

@@ -181,7 +181,9 @@ constexpr auto maximum_wait_seconds = i64 {30};
         }
         output["directory"] = path_to_utf8(*directory.path);
     }
-    for (const auto& [name, value] : job.value("settings", Json::object()).items()) {
+    // Kept in a variable: items() only refers to the object it is called on.
+    const Json settings = job.value("settings", Json::object());
+    for (const auto& [name, value] : settings.items()) {
         // The window checks the length of its clips as its own settings say, and get_export_result checks them again.
         if (name != "verify") {
             output[name] = value;

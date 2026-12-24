@@ -511,8 +511,8 @@ function Assert-ProductReferences {
     $documentedTools = @([regex]::Matches($toolsReference, '(?m)^\| `(?<tool>[a-z_]+)` \|') |
         ForEach-Object { $_.Groups['tool'].Value })
     Assert-StringArraysEqual -Actual $documentedTools -Expected $Contract.Tools -Label "Documented MCP tools"
-    if ($Contract.Tools.Count -ne 13) {
-        throw "The MCP server must expose 13 tools; found $($Contract.Tools.Count)."
+    if ($Contract.Tools.Count -ne 20) {
+        throw "The MCP server must expose 20 tools; found $($Contract.Tools.Count)."
     }
     $mcpSkill = Get-Content -Raw -LiteralPath (Get-SkillPath "vidchopper-mcp" "SKILL.md")
     foreach ($tool in @("get_capabilities", "start_export", "get_export_status", "get_export_result")) {
