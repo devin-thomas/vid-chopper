@@ -204,6 +204,8 @@ auto main(const int argument_count, char** arguments) -> int {
     test_support::expect_true(!std::filesystem::exists(root / "m.json"), "the owned file should be gone");
     const CreateResult impostor_original = create_file_exclusive(root / "o.tmp", "original");
     test_support::expect_true(std::filesystem::remove(root / "o.tmp"), "swap setup");
+    // Linux can give the new file the old index. Its creation time moves in steps of up to 10 ms.
+    std::this_thread::sleep_for(std::chrono::milliseconds {30});
     write_file(root / "o.tmp", "someone else's file");
     test_support::expect_true(!remove_owned_file(root / "o.tmp", impostor_original.identity).empty(),
         "a replaced entry should not be removed");
