@@ -6,31 +6,26 @@ The detailed local-to-release evidence contract is the
 ## Current Published State
 
 - Branch: `main`
-- Current stable tag: `v1.1.0`
-- Release URL: `https://github.com/devin-thomas/vid-chopper/releases/tag/v1.1.0`
-- Release asset: `https://github.com/devin-thomas/vid-chopper/releases/download/v1.1.0/VidChopper-1.1.0-windows-x64.zip`
-- Checksum asset: `https://github.com/devin-thomas/vid-chopper/releases/download/v1.1.0/VidChopper-1.1.0-windows-x64.zip.sha256`
-- Qualified source commit: `62ae6792d011e464f3b5553667c7933036971a4e`
-- Release target commit: `ceb104f9922efd8909a875ae0861d8e878a949fd`
-- Published at: `2026-08-11T23:04:40Z`
-- Release asset size: `49,467,494` bytes
-- Release asset SHA-256: `00efaac3ecd8cb7486f2386e79fff67f8c7110146bbe9923e2e0f7d58d60951d`
-- Checksum-file SHA-256: `bc49b8150e0bf3a19b456205f07250ad4e2b9205272a58db5ee1bc65d67642c9`
+- Current stable tag: `v1.5.0`
+- Release URL: `https://github.com/devin-thomas/vid-chopper/releases/tag/v1.5.0`
+- Release assets: six packages for Windows, macOS and Linux, each with a `.sha256` file
+- Sizes, hashes and source commit: `packaging/releases/1.5.0.json`
+- Release target commit: `8cc4309a4bfb9039b4f4d7333d09ac5e82d3d44b`
+- Published at: `2026-12-23T03:06:25Z`
+- Checks that ran: `docs/1.5.0-release-evidence.md`
 - Canonical docs URL: `https://vidchopper.app/docs`
-- Clean-runner proof: the downloaded public archive started the GUI, kept the CLI Qt-free, retained
-  the offline skill integrity tuple, and planned, exported, and duration-verified all 16
-  ChapterBuilder chapters.
-- Public verification: the downloaded GitHub ZIP matches the local Windows candidate byte-for-byte, and the
-  Windows archive verifier passes against the public asset with Qt 6.9.3 and FFmpeg/ffprobe 8.1.2.
 
 ## CI Workflow
 
 File: `.github/workflows/ci.yml`
 
+It runs on every pull request and every push to `main`. `changes` reads the changed paths and skips the jobs that the
+change can't affect.
+
 Jobs:
 
 - `lint`
-  - Ubuntu
+  - Ubuntu 24.04
   - pinned `clang-format` and `clang-tidy`
   - formatting check over `src` and `tests`
   - core-only `clang-tidy`
@@ -43,21 +38,21 @@ Jobs:
   - Windows
   - installs Qt 6.9
   - configures/builds `windows-gui-release`
+- `unix-core-tests` and `unix-gui-build`
+  - macOS 15, macOS 26 and Ubuntu 24.04
+  - the same core tests and app build as on Windows
+- `agent-skill-check`
+  - Ubuntu 24.04 and Windows
+  - compares the agent skill artifacts with their source
+- `docs-check`
+  - Ubuntu 24.04
+  - tests, type checks and builds the site
 
-## Release Workflow
+## Releases
 
-File: `.github/workflows/release.yml`
-
-Behavior:
-
-1. A maintainer manually supplies the release version and whether to publish.
-2. A Windows 2022 runner builds the GUI and CLI, runs native tests, and packages the portable ZIP.
-3. A second fresh Windows 2022 runner downloads and extracts that exact candidate artifact.
-4. The clean runner verifies the packaged GUI, isolated Qt-free CLI, version/help/direct/chop modes,
-   the 16-chapter ChapterBuilder fixture, actual exports, and manifests.
-5. Only after the archive smoke passes, the publish job pauses at the protected `release-environment`.
-6. After approval, the job creates the stable release and attaches the ZIP and SHA-256 file.
-7. The publish job downloads the remote asset again and verifies its digest matches the proven candidate.
+No workflow builds or publishes a release. The packages are built and checked on local machines, and the
+[candidate, publication and remote acceptance checklists](../../docs/verification-and-release-engineering.md#candidate-publication-and-remote-verification)
+give the order.
 
 ## Cloudflare Pages Workflow
 

@@ -24,9 +24,8 @@ automation. A failure in an assigned lane blocks publication. Use the
 [1.5.0 evidence record](1.5.0-release-evidence.md) for package identity and the checks that ran. The
 [1.2.0 evidence record](1.2.0-release-evidence.md) keeps the earlier release's gate fields.
 
-Local runs are the evidence. The release workflow qualifies Windows and aggregates a Mac candidate run from
-the same source commit when it is used, and its publish mode promotes the retained set only after every
-candidate hash matches the release manifest and the cumulative evidence.
+Local runs are the evidence. No hosted workflow builds, qualifies or publishes a release. The files are
+published only after every hash matches the release manifest and the evidence record.
 
 Canonical domain terms come from [`GLOSSARY.md`](../GLOSSARY.md). Accepted architecture boundaries are
 recorded in the [ADR index](../knowledge/architecture/decisions/README.md).
@@ -193,11 +192,6 @@ canceled by the workflow concurrency group. Never treat a canceled older run as 
 | `docs-check` | `pwsh -NoProfile -File tools/verify.ps1 -CiLane Docs` | Clean Node 22 install and npm cache |
 | agent skill matrix | `pwsh -NoProfile -File tools/agent-skill-artifacts.ps1 -Mode Check` | Both Windows and Ubuntu path/ZIP behavior |
 | Cloudflare Pages `deploy` | `pwsh -NoProfile -File tools/verify.ps1 -CiLane Docs` reproduces pre-deploy checks | Credential preflight, Pages upload, and HTTPS acceptance are remote-only |
-| Release `package-windows-candidate` | `pwsh -NoProfile -File tools/verify.ps1 -Tier Release` | Clean Windows packaging and immutable artifact upload |
-| Release `smoke-windows-candidate` | `pwsh -NoProfile -File tools/verify-release-archive.ps1 -Version <version> -ArchivePath <zip>` | A second clean Windows runner and retained JSON evidence |
-| Release `aggregate-candidates` | Verify all three checksum pairs and both source SHAs locally | One retained six-asset candidate set and cumulative automated evidence |
-| macOS Candidate `smoke-exact-candidates` | `tools/verify-macos-candidate.sh --version <version> --dmg <dmg> --cli-archive <archive> --evidence <json>` | A second Apple Silicon runner, exact DMG/CLI hashes, relocated app and real export smoke, and retained JSON evidence |
-| Release publish job | No local substitute; verify metadata/digest inputs before approving the protected job | GitHub tag/release mutation and remote asset re-download |
 
 Each CI lane writes a log under `artifacts/ci` and uploads the last bounded diagnostic section only on
 failure. Download that failure artifact, reproduce the same `-CiLane` locally, and fix the first coherent
@@ -213,9 +207,9 @@ and the candidate itself.
   The clean-archive ChapterBuilder smoke is an explicit long-timeline exception: it generates 11,392
   seconds at 160x90 and 1 fps to cover the public chapter ranges while keeping processing cost bounded.
 - Give new external-process wrappers a process-level timeout and retain stdout/stderr only within
-  bounded diagnostics. The current release smoke still uses direct PowerShell invocations, so the
-  Release workflow explicitly bounds every job with `timeout-minutes` until those wrappers are
-  migrated. A timeout is a failed gate, never a reason to publish.
+  bounded diagnostics. The current release smoke still uses direct PowerShell invocations, so stop a
+  hung step by hand until those wrappers are migrated. A timeout is a failed gate, never a reason to
+  publish.
 - Delete ordinary generated workspaces through existing scoped cleanup; retain a failing/release candidate only
   as an explicit artifact.
 
@@ -238,8 +232,8 @@ sequence is authoritative:
 | `1.4.0` | stable release | Adds the safe CLI mode, the MCP server and three agent skills on both platforms |
 | `1.5.0` | stable release | Linux packages, and a new app window that shows both sides of every cut |
 
-Do not relabel history to fit obsolete shorthand. The release workflow now publishes through the
-protected stable path without `--prerelease` and asserts `isPrerelease == false` for stable releases.
+Do not relabel history to fit obsolete shorthand. Publish stable releases without
+`--prerelease` and check that `isPrerelease` is `false`.
 
 ### Version-bump checklist
 
@@ -261,28 +255,27 @@ protected stable path without `--prerelease` and asserts `isPrerelease == false`
 1. Confirm every non-canceled roadmap blocker is Done on `main` and record any explicit deferral.
 2. Confirm the checkout is clean and `HEAD` is the reviewed release commit.
 3. Run `tools/bootstrap.ps1 -CheckOnly`, then `tools/verify.ps1 -Tier Release`.
-4. Dispatch `macOS Candidate` from `main` and record its successful run ID.
-5. Dispatch `Release` in `qualify` mode with that Mac run ID. The workflow rejects a source-SHA mismatch,
-   builds and requalifies Windows, and retains one cumulative six-asset candidate set.
-6. Run the packaged-archive checks (`tools/verify-release-archive.ps1`, `tools/verify-macos-candidate.sh`) and
-   the agent qualification runs on those exact candidates.
-7. Finalize the six asset sizes and hashes in the release manifest, set it to `release-ready`, and commit
-   the evidence record without rebuilding either platform.
+4. Build each platform's packages from that commit on its own machine: `tools/package-windows.ps1`,
+   `tools/package-macos-cli.sh`, `tools/package-macos-app.sh --sign`, `tools/package-linux-cli.sh` and
+   `tools/package-linux-app.sh`. Keep one set of files, all from the same source.
+5. Run the packaged-archive checks (`tools/verify-release-archive.ps1`, `tools/verify-macos-candidate.sh`,
+   `tools/verify-linux-candidate.sh`, `tools/verify-linux-app-candidate.sh`) and the agent qualification
+   runs on those exact candidates.
+6. Finalize every asset's size and hash in the release manifest, set it to `release-ready`, and commit
+   the evidence record without rebuilding any platform.
 
 ### Publication checklist
 
 1. Confirm the target tag and GitHub release do not already exist; never overwrite release history.
-2. Dispatch `Release` in `publish` mode with the passed cumulative and macOS candidate run IDs.
-3. Approve the protected `release-environment` job only after it validates the candidate source commit,
-   all six hashes, and cumulative evidence. Promotion never rebuilds.
-4. For every stable release, verify the stable workflow path omits `--prerelease` and checks non-draft,
-   non-prerelease metadata.
-5. Record the tag, commit, release URL, asset URL, checksum URL, and workflow run in Linear and the knowledge
-   publishing record.
+2. Get human approval once the candidate source commit, every hash and the evidence record agree.
+3. Create the release with the exact qualified files. Publishing never rebuilds.
+4. For every stable release, omit `--prerelease` and check non-draft, non-prerelease metadata.
+5. Record the tag, commit, release URL, asset URL and checksum URL in Linear and the knowledge publishing
+   record.
 
 ### Remote acceptance checklist
 
-1. Download all three binaries and their `.sha256` files from the release URL, not from the workspace.
+1. Download every package and its `.sha256` file from the release URL, not from the workspace.
 2. Verify every remote byte stream equals the retained candidate and every adjacent checksum passes.
 3. Run `tools/verify-release-archive.ps1` against the downloaded ZIP on clean supported Windows.
 4. Confirm the Windows GUI seeded startup, Qt-free CLI, version/help/direct/chop modes, ChapterBuilder export,
